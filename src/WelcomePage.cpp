@@ -12,7 +12,8 @@ WelcomePage::WelcomePage(std::string_view name, Texts t)
       m_recent_title("shell.welcome.recent_title", t.recent),
       m_recent_list("shell.welcome.recent_list", Gtk::Orientation::VERTICAL, 4),
       m_new("shell.welcome.new"),
-      m_open("shell.welcome.open") {
+      m_open("shell.welcome.open"),
+      m_open_folder("shell.welcome.open_folder") {
     set_hexpand(true);
     set_vexpand(true);
 
@@ -48,8 +49,12 @@ WelcomePage::WelcomePage(std::string_view name, Texts t)
     m_open.set_label("Open…");
     m_open.add_css_class("ghost");
     m_open.signal_clicked().connect([this] { if (on_open) on_open(); });
+    m_open_folder.set_label("Open Folder…");
+    m_open_folder.add_css_class("ghost");
+    m_open_folder.signal_clicked().connect([this] { if (on_open_folder) on_open_folder(); });
     buttons->append(m_new);
     buttons->append(m_open);
+    buttons->append(m_open_folder);
     m_column.append(*buttons);
 
     m_recent_title.add_css_class("section");

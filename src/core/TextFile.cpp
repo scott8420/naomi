@@ -124,7 +124,7 @@ bool read_text_file(const std::string& path, TextFile& out, std::string& why) {
     if (f.fd < 0) { why = reason(errno); return false; }
     struct stat st{};
     if (::fstat(f.fd, &st) != 0) { why = reason(errno); return false; }
-    if (S_ISDIR(st.st_mode))  { why = "That is a folder. Naomi opens single files for now."; return false; }
+    if (S_ISDIR(st.st_mode))  { why = "That is a folder, not a file."; return false; }
     if (!S_ISREG(st.st_mode)) { why = "That is a device or a pipe, not a file."; return false; }
 
     std::string bytes;

@@ -30,6 +30,60 @@ window.look headerbar:backdrop { opacity: 0.8; }
 window.look textview.code { font-size: 11pt; }
 window.look scrolledwindow, window.look viewport { background: transparent; }
 
+/* The folder. Every colour is said out loud: a list left to the desktop's theme
+   comes out in its colours, not the palette's. */
+window.look .tree { background-color: alpha(@code_ground, 0.35); color: @ground_text; }
+window.look .tree-head { padding: 4px 4px 4px 14px; }
+window.look .tree-head button { color: alpha(@ground_text, 0.75); padding: 4px; min-height: 22px; min-width: 22px; border-radius: 9999px; }
+window.look .tree-head button:hover { color: @ground_text; background: alpha(@ground_text, 0.14); }
+window.look .tree listview { background: transparent; color: @ground_text; padding: 0 6px 12px 6px; }
+window.look .tree listview > row { padding: 3px 8px; border-radius: 8px; color: alpha(@ground_text, 0.88); background: transparent; }
+window.look .tree listview > row:hover { background-color: alpha(@ground_text, 0.08); }
+window.look .tree listview > row:selected { background-color: alpha(@ground_text, 0.15); color: @ground_text; }
+window.look .tree listview:focus-within > row:selected { background-color: alpha(@accent, 0.45); }
+window.look .tree listview > row:focus-visible { outline: 1px solid alpha(@ground_text, 0.55); outline-offset: -1px; }
+window.look .tree listview image { color: alpha(@ground_text, 0.60); }
+window.look paned > separator {
+  background: alpha(@ground_text, 0.10); min-width: 1px; margin: 0; padding: 0;
+}
+
+/* The tabs. The one in front sits on the code's own ground. */
+window.look notebook, window.look notebook > stack { background: transparent; }
+window.look notebook > header { background-color: alpha(@code_ground, 0.35); border: none; box-shadow: none; padding: 0; }
+window.look notebook > header > tabs { margin: 0; }
+window.look notebook > header tab {
+  min-height: 24px; padding: 5px 6px 5px 14px; margin: 0; border: none; border-radius: 10px 10px 0 0; box-shadow: none;
+  background: transparent; color: alpha(@ground_text, 0.68); font-weight: 400;
+}
+window.look notebook > header tab:hover { background-color: alpha(@ground_text, 0.08); color: @ground_text; }
+window.look notebook > header tab:checked {
+  background-color: @code_ground; color: @code_text; box-shadow: inset 0 2px @accent;
+}
+window.look notebook > header tab .dot { color: @code_keyword; font-size: 0.75em; }
+window.look notebook > header tab button {
+  color: inherit; background: transparent; padding: 0; min-height: 20px; min-width: 20px; border-radius: 9999px; opacity: 0.55;
+}
+window.look notebook > header tab button:hover { opacity: 1; background: alpha(@ground_text, 0.18); }
+window.look notebook > header > tabs > arrow { color: @ground_text; }
+
+/* Text boxes, and going to a file by name. */
+window.look entry {
+  background: alpha(@ground_text, 0.10); color: @ground_text; caret-color: @ground_text;
+  border: none; box-shadow: none; border-radius: 9px; min-height: 32px;
+  outline: 1px solid alpha(@ground_text, 0.20); outline-offset: -1px;
+}
+window.look entry:focus-within { outline: 2px solid alpha(@accent, 0.90); }
+window.look entry > text > placeholder { color: alpha(@ground_text, 0.55); }
+window.look entry > text > selection { background-color: @code_selection; color: @code_selection_text; }
+window.look .quick-open {
+  background-color: @menu; color: @ground_text; padding: 10px; border-radius: 14px;
+  border: 1px solid alpha(@ground_text, 0.16); box-shadow: 0 10px 34px alpha(black, 0.45);
+}
+window.look .quick-open list { background: transparent; color: @ground_text; }
+window.look .quick-open row { padding: 5px 10px; border-radius: 8px; color: @ground_text; background: transparent; }
+window.look .quick-open row:hover { background-color: alpha(@ground_text, 0.08); }
+window.look .quick-open row:selected { background-color: alpha(@accent, 0.45); color: @ground_text; }
+
 /* The status line. */
 window.look .status-line {
   padding: 5px 14px; font-size: 0.88em; color: alpha(@ground_text, 0.75);
@@ -51,6 +105,7 @@ window.look button.ghost:hover { background: alpha(@ground_text, 0.14); }
 window.look button.act {
   border: none; font-weight: 700; color: @button_text; background-image: linear-gradient(160deg, @button 0%, @button_end 100%);
 }
+window.look button.act:disabled { opacity: 0.4; }
 window.look button.act:hover { background-image: linear-gradient(160deg, shade(@button, 1.12) 0%, shade(@button_end, 1.12) 100%); }
 window.look button.recent {
   border-radius: 12px; padding: 7px 14px; color: @ground_text; box-shadow: none;

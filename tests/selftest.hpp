@@ -9,5 +9,7 @@ void test_text_codec();   // test_textcodec.cpp   bytes <-> text
 void test_text_file();    // test_textfile.cpp    reading and saving real files
 void test_app();          // test_app.cpp         FILE:LINE, titles, recents, shortcuts, the skin
 void test_palette();      // test_palette.cpp     the palette file, its scheme, the shelf
-void test_settings();     // test_settings.cpp    settings.json, and the choices behind undo
+void test_settings();     // test_settings.cpp    settings.json
+void test_files();        // test_files.cpp       every choice behind undo; new, rename, duplicate, Trash
+void test_folder();       // test_folder.cpp      the tree, quick open, the session
 void test_undo();         // test_undo.cpp        the journal, on the seed's demo model

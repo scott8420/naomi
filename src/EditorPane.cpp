@@ -61,6 +61,8 @@ GtkSourceStyleScheme* make_scheme(const core::Palette& p) {
     return nullptr;
 }
 
+GtkSourceStyleScheme* g_scheme = nullptr;   // what mix() made last; ours to keep
+
 void call(gpointer slot) {
     const auto& f = *static_cast<std::function<void()>*>(slot);
     if (f) f();
@@ -121,6 +123,7 @@ EditorPane::EditorPane(std::string_view name)
     const auto watch = [this](const char* signal, std::function<void()>& slot) {
         m->signals.push_back(g_signal_connect_swapped(m->buffer, signal, G_CALLBACK(call), &slot));
     };
+    wear();
     watch("modified-changed", on_modified);
     watch("notify::cursor-position", on_caret);
     watch("notify::can-undo", on_undo_state);
@@ -133,14 +136,19 @@ EditorPane::~EditorPane() {
     g_object_unref(m->buffer);
 }
 
-bool EditorPane::wear(const core::Palette& p) {
+bool EditorPane::mix(const core::Palette& p) {
+    gtk_source_init();
     auto* scheme = make_scheme(p);
     const bool ours = scheme != nullptr;
     if (!ours)   // never dark text on a dark ground: GTK's own, light or dark to match
         scheme = gtk_source_style_scheme_manager_get_scheme(gtk_source_style_scheme_manager_get_default(),
                                                             p.light() ? "Adwaita" : "Adwaita-dark");
-    gtk_source_buffer_set_style_scheme(m->buffer, scheme);
+    g_set_object(&g_scheme, scheme);
     return ours;
+}
+
+void EditorPane::wear() {
+    if (g_scheme) gtk_source_buffer_set_style_scheme(m->buffer, g_scheme);
 }
 
 void EditorPane::load(const std::string& text, const std::string& path, bool plain) {

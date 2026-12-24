@@ -30,9 +30,11 @@ public:
     void set_language_for(const std::string& path);
     std::string language() const;           // "C++", "sh", or "Plain text"
 
-    // Paint the code. False if the colours could not be put where GtkSourceView
-    // reads them (~/.cache/naomi/styles); a plain look stands in.
-    bool wear(const core::Palette& p);
+    // Mix the code's colours once, for every pane there is and every one to
+    // come; then each pane wears them. False if they could not be put where
+    // GtkSourceView reads them (~/.cache/naomi/styles); a plain look stands in.
+    static bool mix(const core::Palette& p);
+    void wear();                            // a new pane does this itself
 
     bool modified() const;
     void set_saved();                       // this text is what's on disk now

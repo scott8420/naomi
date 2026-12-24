@@ -1,10 +1,10 @@
 #pragma once
 // WelcomePage -- s002, the document-lifecycle stone (from Noodle s016): what
 // the window shows while no file is open. Centred on the skin's gradient: the
-// app logo, a heading, a line under it, New / Open..., and
+// app logo, a heading, a line under it, New / Open... / Open Folder..., and
 // the recent documents (the same list and labels as File > Open recent).
 //
-// It owns no rules. The Shell wires the three callbacks to its own verbs, so
+// It owns no rules. The Shell wires the callbacks to its own verbs, so
 // "Save changes?" and "a gone recent is pruned" stay where they already are.
 // A seeded app changes the words in Texts and keeps the rest.
 #include "widgets/Widgets.hpp"
@@ -32,7 +32,7 @@ public:
     void set_recents(const std::vector<std::string>& paths, const std::vector<std::string>& labels);
     void focus_first();   // the keyboard on New
 
-    std::function<void()>                   on_new, on_open;
+    std::function<void()>                   on_new, on_open, on_open_folder;
     std::function<void(const std::string&)> on_recent;
 
 private:
@@ -41,6 +41,7 @@ private:
     widgets::Box    m_recent_list;
     widgets::Button m_new;
     widgets::Button m_open;
+    widgets::Button m_open_folder;
 };
 
 }  // namespace naomi

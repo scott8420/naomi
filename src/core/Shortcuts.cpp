@@ -108,7 +108,7 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         // ── Edit ──────────────────────────────────────────────────────────────
         // Doc-only ON PURPOSE: the text view has these keys itself, and an
         // accelerator would take them from every other text box.
-        {"Edit", "", {}, "Ctrl+Z", "Undo typing. Outside the text: undo a palette choice"},
+        {"Edit", "", {}, "Ctrl+Z", "Undo typing. In the folder tree: undo a rename, a move to Trash, a palette"},
         {"Edit", "", {}, "Ctrl+Shift+Z  /  Ctrl+Y", "Redo"},
 
         // ── File ──────────────────────────────────────────────────────────────
@@ -116,7 +116,16 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"File", "win.open",    {"<Ctrl>o"},        "", "Open a file"},
         {"File", "win.save",    {"<Ctrl>s"},        "", "Save"},
         {"File", "win.save-as", {"<Ctrl><Shift>s"}, "", "Save as"},
-        {"File", "win.close",   {"<Ctrl>w"},        "", "Close the file (the window stays)"},
+        {"File", "win.close",   {"<Ctrl>w"},        "", "Close the tab (the window stays)"},
+        {"File", "win.quick-open", {"<Ctrl>p"},     "", "Go to a file: part of its name, or name:line"},
+
+        // ── Folder ────────────────────────────────────────────────────────────
+        {"Folder", "win.open-folder", {"<Ctrl><Shift>o"}, "", "Open a folder"},
+        {"Folder", "win.show-tree",   {"F9", "<Ctrl>b"},  "", "Show or hide the folder tree"},
+        {"Folder", "win.focus-tree",  {"<Ctrl><Shift>e"}, "", "Go to the folder tree"},
+        {"Folder", "", {}, "F2",     "In the tree: rename"},
+        {"Folder", "", {}, "Delete", "In the tree: move to the Trash"},
+        {"Folder", "", {}, "Shift+F10", "In the tree: the menu (new file, duplicate, ...)"},
 
         // ── General ───────────────────────────────────────────────────────────
         {"General", "win.shortcuts",     {"<Ctrl>question", "<Ctrl>slash"}, "",
@@ -124,6 +133,11 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"General", "win.edit-palette",  {"<Ctrl><Alt>p"}, "", "Edit the palette (a copy, if it is one of Naomi's)"},
         {"General", "win.about",         {"F1"}, "", "About Naomi"},
         {"General", "win.quit",          {"<Ctrl>q"}, "", "Quit"},
+
+        // ── Tabs ──────────────────────────────────────────────────────────────
+        {"Tabs", "win.next-tab", {"<Ctrl>Tab", "<Ctrl>Page_Down"}, "", "Next tab"},
+        {"Tabs", "win.prev-tab", {"<Ctrl><Shift>Tab", "<Ctrl>Page_Up"}, "", "Previous tab"},
+        {"Tabs", "win.reopen",   {"<Ctrl><Shift>t"}, "", "Reopen the last closed tab"},
     };
     return kReg;
 }

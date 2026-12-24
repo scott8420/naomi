@@ -9,8 +9,15 @@ one CSS file.
 - One palette file colours the window, the code and the preview. Save it and
   the app repaints.
 
-**Status:** it opens a file, colours it, saves it safely, and wears a palette.
-The rest of the list above is on its way.
+**Status:** it opens files and a folder, colours them, saves them safely, and
+wears a palette. Formatting and preview are on their way.
+
+## The folder
+
+`naomi FOLDER` or `Ctrl+Shift+O` opens one; `F9` hides it. Right click for new,
+rename, duplicate and Trash; `Ctrl+Z` in the tree undoes them. `Ctrl+P` goes to a
+file by part of its name (`main.cpp:120` goes to the line). `Ctrl+Shift+T`
+reopens a closed tab. Next time, the folder and the tabs are as you left them.
 
 ## Palettes
 
@@ -22,7 +29,7 @@ has a mistake the last good look stays and the status line names the line.
 ## Build
 
     ./build.sh            # says what to install if something is missing
-    ./build/naomi FILE    # or FILE:LINE
+    ./build/naomi FILE    # or FILE:LINE, or a folder
     ./install.sh --release
 
 `./build/naomi_selftest` checks the core without a display. `NAOMI_LOG=info

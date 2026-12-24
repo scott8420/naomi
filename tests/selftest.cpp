@@ -29,6 +29,10 @@ int main() {
     test_palette();
     std::cout << "\n-- settings --\n";
     test_settings();
+    std::cout << "\n-- files --\n";
+    test_files();
+    std::cout << "\n-- folder --\n";
+    test_folder();
     std::cout << "\n-- undo --\n";
     test_undo();
     std::cout << "-----------------------------------------------\n"

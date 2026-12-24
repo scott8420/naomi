@@ -1,4 +1,4 @@
-#include "core/Settings.hpp"
+#include "core/Choices.hpp"
 #include "selftest.hpp"
 
 #include <filesystem>
@@ -8,7 +8,7 @@
 
 #include <unistd.h>
 
-// settings.json, and the choices that go through the undo journal.
+// settings.json. The gate that walks every choice is in test_files.cpp.
 
 namespace core = naomi::core;
 namespace fs = std::filesystem;
@@ -24,28 +24,12 @@ void test_settings() {
     const auto spill = [&](const std::string& s) { std::ofstream(file, std::ios::binary) << s; };
     std::string why;
 
-    // THE GATE: every choice is one step, through the door, and comes back.
-    for (const auto& v : core::choices::verbs()) {
-        core::Settings s;
-        core::Choices j{s};
-        s.set_door([&] { return j.open(); });
-        const auto now = [&] { return s.get(core::choices::kPalette); };
-        const auto before = now();
-        v.run(j, s);
-        const auto after = now();
-        check("gate/" + v.name + ": one step, through the door", s.strays() == 0 && j.size() == 1 && before != after);
-        j.undo();
-        check("gate/" + v.name + ": undo puts it back", now() == before);
-        j.redo();
-        check("gate/" + v.name + ": redo does it again", now() == after && s.strays() == 0);
-        v.run(j, s);
-        check("gate/" + v.name + ": the same choice again is no step", j.size() == 1);
-    }
-
     core::Settings s;
-    core::Choices j{s};
+    core::Files none([](const std::string&, std::string&, std::string&) { return false; });
+    core::Desk d{s, none};
+    core::Choices j{d};
     check("settings: no file is a first run", s.load(file, why) && !s.get("palette"));
-    core::choices::palette(j, s, "morning", "Morning");
+    core::choices::palette(j, d, "morning", "Morning");
     check("choice: the step is named", j.undo_label() == "Palette “Morning”", j.undo_label());
     check("settings: saved, folder and all", s.save(file, why), why);
     core::Settings t;
@@ -64,12 +48,12 @@ void test_settings() {
         spill(bad);
         why.clear();
         check("settings: not JSON is reported: " + bad, !t.load(file, why) && !why.empty(), why);
-        core::choices::palette(j, s, "harbor", "Harbor");
+        core::choices::palette(j, d, "harbor", "Harbor");
         check("settings: and never written over: " + bad, !s.save(file, why) && slurp() == bad);
         j.undo();
     }
     spill("");
-    core::choices::palette(j, s, "harbor", "Harbor");
+    core::choices::palette(j, d, "harbor", "Harbor");
     check("settings: an empty file is as good as none", s.save(file, why) && t.load(file, why) && t.get("palette") == "harbor");
     fs::remove_all(root);
 }

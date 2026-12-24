@@ -1,6 +1,4 @@
 #pragma once
-#include "core/Undo.hpp"
-
 #include <functional>
 #include <map>
 #include <optional>
@@ -9,9 +7,10 @@
 #include <vector>
 
 // ─────────────────────────────────────────────────────────────────────────────
-// core/Settings -- the app's own choices, by name, in settings.json. It is the
-// store behind the undo journal: choosing goes through Journal::run and nothing
-// else writes (put() counts a write made with the door shut, as Stones does).
+// core/Settings -- the app's own choices, by name, in settings.json. It is a
+// store behind the undo journal (core/Choices has the verbs): choosing goes
+// through Journal::run and nothing else writes (put() counts a write made with
+// the door shut, as Stones does).
 //
 // The file is also yours. Saving changes only the settings chosen here, leaves
 // anything else in it alone, and refuses to touch a file it can't read.
@@ -42,21 +41,5 @@ private:
     std::function<bool()>          m_door;
     std::function<void(const Id&)> m_changed;
 };
-
-using Choices = Journal<Settings>;
-
-// ── the verbs: every choice the app offers ─────────────────────────────────
-namespace choices {
-inline constexpr const char* kPalette = "palette";
-
-bool palette(Choices& j, Settings& s, const std::string& id, const std::string& title);
-
-// The selftest walks this. A new verb goes in with the button that calls it.
-struct Verb {
-    std::string name;
-    std::function<void(Choices&, Settings&)> run;
-};
-const std::vector<Verb>& verbs();
-}  // namespace choices
 
 }  // namespace naomi::core

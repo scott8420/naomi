@@ -64,18 +64,4 @@ bool Settings::save(const std::string& file, std::string& why) const {
     return write_text_file(file, text, raw.format, &raw.stamp, now, why) == Save::Ok;
 }
 
-namespace choices {
-
-bool palette(Choices& j, Settings& s, const std::string& id, const std::string& title) {
-    return j.run("Palette “" + title + "”", {kPalette}, [&] { s.put(kPalette, id); });
-}
-
-const std::vector<Verb>& verbs() {
-    static const std::vector<Verb> table = {
-        {"palette", [](Choices& j, Settings& s) { palette(j, s, "harbor", "Harbor"); }},
-    };
-    return table;
-}
-
-}  // namespace choices
 }  // namespace naomi::core

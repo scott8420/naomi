@@ -7,8 +7,12 @@
 namespace naomi {
 
 void Shell::build_header() {  // zone
-    set_default_size(1000, 720);
     auto header = Gtk::make_managed<Gtk::HeaderBar>();
+
+    m_tree_button.set_icon_name("sidebar-show-symbolic");
+    m_tree_button.set_action_name("win.show-tree");
+    m_tree_button.set_tooltip_text("Show or hide the folder (F9)");
+    header->pack_start(m_tree_button);
 
     m_open_button.set_label("Open…");
     m_open_button.set_action_name("win.open");
@@ -28,13 +32,27 @@ void Shell::build_header() {  // zone
     set_titlebar(*header);
 }
 
-void Shell::build_body() {  // zone: welcome | editor, over the status line
+void Shell::build_body() {  // zone: tree | tabs or welcome, over the status line
+    m_strip.set_scrollable(true);
+    m_strip.set_show_border(false);
+    m_strip.set_focusable(false);   // Ctrl+Z must stay the text's after a click on a tab
+    m_strip.popup_enable();         // right click: the list of them all
     m_stack.set_transition_type(Gtk::StackTransitionType::CROSSFADE);
     m_stack.set_transition_duration(120);
     m_stack.add(m_welcome, "welcome");
-    m_stack.add(m_editor, "editor");
-    m_stack.set_vexpand(true);
-    m_body.append(m_stack);
+    m_stack.add(m_strip, "tabs");
+    m_stack.set_hexpand(true);
+
+    m_tree.set_size_request(120, -1);
+    m_paned.set_start_child(m_tree);
+    m_paned.set_end_child(m_stack);
+    m_paned.set_resize_start_child(false);   // a wider window is more text, not more tree
+    m_paned.set_shrink_start_child(false);
+    m_paned.set_shrink_end_child(false);
+    m_overlay.set_child(m_paned);
+    m_overlay.add_overlay(m_quick);
+    m_overlay.set_vexpand(true);
+    m_body.append(m_overlay);
 
     m_status.add_css_class("status-line");
     m_status_left.set_xalign(0.0f);
@@ -55,18 +73,28 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     open->append("Open…", "win.open");
     m_recents_menu = Gio::Menu::create();
     open->append_submenu("Open Recent", m_recents_menu);
+    open->append("Go to File…", "win.quick-open");
+    open->append("Reopen Closed Tab", "win.reopen");
     menu->append_section(open);
+
+    auto folder = Gio::Menu::create();
+    folder->append("Open Folder…", "win.open-folder");
+    folder->append("Close Folder", "win.close-folder");
+    folder->append("Show Folder", "win.show-tree");
+    menu->append_section(folder);
 
     auto keep = Gio::Menu::create();
     keep->append("Save", "win.save");
     keep->append("Save As…", "win.save-as");
-    keep->append("Close", "win.close");
+    keep->append("Close Tab", "win.close");
     menu->append_section(keep);
 
     auto edit = Gio::Menu::create();
     edit->append("Undo", "win.undo");
     edit->append("Redo", "win.redo");
     menu->append_section(edit);
+    m_choice_menu = Gio::Menu::create();   // "Undo Rename ...", when there is one
+    menu->append_section(m_choice_menu);
 
     auto look = Gio::Menu::create();
     m_palette_menu = Gio::Menu::create();

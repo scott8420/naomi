@@ -3,9 +3,13 @@
 
 #include <gtkmm/box.h>
 #include <gtkmm/button.h>
+#include <gtkmm/entry.h>
 #include <gtkmm/image.h>
 #include <gtkmm/label.h>
 #include <gtkmm/menubutton.h>
+#include <gtkmm/notebook.h>
+#include <gtkmm/overlay.h>
+#include <gtkmm/paned.h>
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/stack.h>
 
@@ -15,9 +19,13 @@ namespace naomi::widgets {
 
 using Box            = Named<Gtk::Box>;
 using Button         = Named<Gtk::Button>;
+using Entry          = Named<Gtk::Entry>;
 using Image          = Named<Gtk::Image>;
 using Label          = Named<Gtk::Label>;
 using MenuButton     = Named<Gtk::MenuButton>;
+using Notebook       = Named<Gtk::Notebook>;
+using Overlay        = Named<Gtk::Overlay>;
+using Paned          = Named<Gtk::Paned>;
 using ScrolledWindow = Named<Gtk::ScrolledWindow>;
 using Stack          = Named<Gtk::Stack>;
 

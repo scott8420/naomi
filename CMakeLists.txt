@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.2.0 LANGUAGES C CXX)
+project(naomi VERSION 0.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -25,7 +25,12 @@ add_library(naomi_core STATIC
     src/core/Recents.cpp
     src/core/Palette.cpp       # the palette file: names -> the code's colours
     src/core/PaletteShelf.cpp  # which palettes there are; copying a shipped one
-    src/core/Settings.cpp      # settings.json, behind the undo journal
+    src/core/Settings.cpp      # settings.json
+    src/core/Files.cpp         # new, rename, duplicate, Trash; never over anything
+    src/core/Choices.cpp       # both of those behind one undo journal
+    src/core/Workspace.cpp     # the open folder and the tree's rows
+    src/core/QuickOpen.cpp     # part of a name -> the file you meant
+    src/core/Session.cpp       # the folder and tabs, as you left them
     src/core/Shortcuts.cpp     # one list: the keys, and the window that shows them
 )
 target_include_directories(naomi_core PUBLIC include)
@@ -39,6 +44,8 @@ add_executable(naomi_selftest
     tests/test_app.cpp
     tests/test_palette.cpp
     tests/test_settings.cpp
+    tests/test_files.cpp
+    tests/test_folder.cpp
     tests/test_undo.cpp
     tests/Stones.cpp           # the undo journal's demo model
 )
@@ -77,7 +84,14 @@ add_executable(naomi
     src/Shell_zones.cpp
     src/Shell_bindings.cpp
     src/Shell_handlers.cpp
+    src/Shell_files.cpp
+    src/Shell_tabs.cpp
+    src/Shell_folder.cpp
     src/Shell_helpers.cpp
+    src/Tab.cpp
+    src/FolderPane.cpp         # the tree; follows the disk
+    src/QuickOpenBox.cpp       # Ctrl+P
+    src/Trash.cpp              # the desktop's Trash, for core/Files
     src/EditorPane.cpp         # the only file that includes gtksourceview/
     src/WelcomePage.cpp
     src/AboutWindow.cpp

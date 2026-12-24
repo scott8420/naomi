@@ -24,7 +24,7 @@ Glib::RefPtr<App> App::create() {
 }
 
 App::App() : Gtk::Application("io.github.scott8420.Naomi", Gio::Application::Flags::HANDLES_OPEN) {
-    set_option_context_parameter_string("[FILE[:LINE[:COLUMN]]]");
+    set_option_context_parameter_string("[FILE[:LINE[:COLUMN]] | FOLDER]...");
     set_option_context_summary("A code editor for GNOME.");
 }
 

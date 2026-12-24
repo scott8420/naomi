@@ -11,85 +11,85 @@
 #include <filesystem>
 
 // Shell_handlers.cpp -- HANDLERS. What a user action does. Anything that would
-// replace or drop the text goes through confirm_discard first.
+// drop unsaved text goes through confirm_close or save_all_then first.
 
 namespace fs = std::filesystem;
 
 namespace naomi {
 
 void Shell::open_from_outside(const std::vector<std::string>& args) {  // handler
-    if (args.empty()) return;
-    auto t = core::parse_target(args.front(), [](const std::string& p) {
-        std::error_code ec;
-        return fs::exists(p, ec);
-    });
-    t.path = core::tidy_path(t.path);
-    // A question is already up: this file waits for its answer.
-    if (m_dialogs > 0) m_waiting = t;
-    else open_target(t);
-    if (args.size() > 1) say("One file at a time for now: opened the first of " + std::to_string(args.size()));
+    for (const auto& arg : args) {
+        auto t = core::parse_target(arg, [](const std::string& p) {
+            std::error_code ec;
+            return fs::exists(p, ec);
+        });
+        t.path = core::tidy_path(t.path);
+        m_waiting.push_back(t);   // a question may be up already: then they wait for its answer
+    }
+    dialog_done();
 }
 
 void Shell::on_new() {  // handler
-    confirm_discard([this] {
-        m_doc = {true, "", false};
-        m_format = {};
-        m_stamp = {};
-        m_editor.load("", "", false);
-        set_closed(false);
-    });
+    show_tab(add_tab());
 }
 
 void Shell::on_open() {  // handler
-    // The file first, "Save changes?" after: backing out of the file dialog
-    // must leave everything as it was.
     auto dialog = Gtk::FileDialog::create();
-    dialog->set_title("Open a file");
+    dialog->set_title("Open files");
     dialog->set_modal(true);
-    if (!m_doc.path.empty())
-        dialog->set_initial_folder(Gio::File::create_for_path(fs::path(m_doc.path).parent_path().string()));
+    if (m_tab && !m_tab->doc.path.empty())
+        dialog->set_initial_folder(Gio::File::create_for_path(fs::path(m_tab->doc.path).parent_path().string()));
+    else if (!m_tree.root().empty()) dialog->set_initial_folder(Gio::File::create_for_path(m_tree.root()));
     ++m_dialogs;
-    dialog->open(*this, [this, dialog](const Glib::RefPtr<Gio::AsyncResult>& result) {
-        std::string path;
+    dialog->open_multiple(*this, [this, dialog](const Glib::RefPtr<Gio::AsyncResult>& result) {
         try {
-            if (auto file = dialog->open_finish(result)) path = file->get_path();
+            for (const auto& file : dialog->open_multiple_finish(result))
+                if (!file->get_path().empty()) m_waiting.push_back({core::tidy_path(file->get_path()), 0, 0});
         } catch (const Glib::Error&) {}   // dismissed
         --m_dialogs;
-        if (!path.empty()) open_target({core::tidy_path(path), 0, 0});
         dialog_done();
     });
 }
 
 void Shell::on_save() {  // handler
-    if (!m_doc.open) return;
-    if (m_doc.path.empty()) save_as_then([] {});
-    else save_to(m_doc.path, [] {});
+    if (!m_tab) return;
+    if (m_tab->doc.path.empty()) save_as_then(m_tab, [] {});
+    else save_to(m_tab, m_tab->doc.path, [] {});
 }
 
 void Shell::on_save_as() {  // handler
-    if (m_doc.open) save_as_then([] {});
-}
-
-void Shell::on_close() {  // handler
-    if (!m_doc.open) return;
-    confirm_discard([this] {
-        m_doc = {};
-        m_format = {};
-        m_stamp = {};
-        m_editor.load("", "", false);
-        set_closed(true);
-    });
+    if (m_tab) save_as_then(m_tab, [] {});
 }
 
 bool Shell::on_close_request() {  // handler: true = not yet
-    if (m_quitting || !m_doc.open || !m_doc.dirty) return false;
-    // Closing from the idle loop: the question is still on its way out here, and
-    // GTK complains if its parent window goes first.
-    if (m_dialogs == 0) confirm_discard([this] {
+    // Closing from the idle loop: the question is still on its way out, and GTK
+    // complains if its parent window goes first.
+    const auto quit = [this] {
         m_quitting = true;
         Glib::signal_idle().connect_once([this] { close(); });
-    });
-    return true;
+    };
+    const auto dirty = unsaved();
+    if (!m_quitting && !dirty.empty()) {
+        if (m_dialogs > 0) return true;
+        if (dirty.size() == 1) {
+            show_tab(dirty.front());
+            confirm_close(dirty.front(), quit);
+            return true;
+        }
+        std::string names;
+        for (std::size_t i = 0; i < dirty.size() && i < 8; ++i) names += core::doc_display_name(dirty[i]->doc) + "\n";
+        if (dirty.size() > 8) names += "and " + std::to_string(dirty.size() - 8) + " more\n";
+        ask("Save changes to " + std::to_string(dirty.size()) + " files?",
+            names + "\nYour changes will be lost if you don't save them.", {"Cancel", "Don't Save", "Save All"},
+            [this, quit, front = m_tab](int answer) {
+                if (answer == 1) quit();
+                // Saving goes through the tabs; next time starts on the one you left.
+                if (answer == 2) save_all_then([this, quit, front] { show_tab(front); quit(); });
+            });
+        return true;
+    }
+    save_session();
+    return false;
 }
 
 void Shell::on_recent_open(const std::string& path) {  // handler
@@ -115,7 +115,7 @@ void Shell::on_palette(const std::string& id) {  // handler
     std::string title = id;
     for (const auto& p : core::shipped_palettes()) if (p.id == id) title = p.title;
     for (const auto& p : m_palettes.mine())        if (p.id == id) title = p.title;
-    core::choices::palette(m_choices, m_settings, id, title);
+    core::choices::palette(m_choices, m_desk, id, title);
     paint_palettes();   // the same one again is no step, and still needs its dot
 }
 
@@ -127,19 +127,21 @@ void Shell::on_edit_palette() {  // handler
         else open_target({file, 0, 0});
         return;
     }
-    // Asked first: "Cancel" must not leave a copy behind.
-    confirm_discard([this, id] {
-        std::string why;
-        const std::string made = m_palettes.copy(id, why);
-        if (made.empty()) { show_error("Could not copy the palette", why); return; }
-        on_palette(made);
-        if (open_document(m_palettes.file_of(made))) m_editor.focus_text();
-    });
+    std::string why;
+    const std::string made = m_palettes.copy(id, why);
+    if (made.empty()) { show_error("Could not copy the palette", why); return; }
+    on_palette(made);
+    open_target({m_palettes.file_of(made), 0, 0});
 }
 
 void Shell::on_undo_choice(bool redo) {  // handler
+    const bool in_tree = get_focus() && get_focus()->is_ancestor(m_tree);
     const auto r = redo ? m_choices.redo() : m_choices.undo();
-    if (r.done && m_trouble.empty()) say((redo ? "Redone: " : "Undone: ") + r.label);
+    if (!r.done) return;
+    if (in_tree) m_tree.focus_list();   // its row may be gone, and a tab with it
+    if (const auto why = m_files.trouble(); !why.empty())
+        show_error(std::string("Could not ") + (redo ? "redo" : "undo") + " “" + r.label + "”", why);
+    else if (m_trouble.empty()) say((redo ? "Redone: " : "Undone: ") + r.label);
 }
 
 void Shell::on_shortcuts() {  // handler

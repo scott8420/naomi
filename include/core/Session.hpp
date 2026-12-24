@@ -1,0 +1,30 @@
+#pragma once
+#include <string>
+#include <vector>
+
+// core/Session -- how the window was left: the folder, the tabs in order, where
+// the caret was, the tree. Kept in ~/.local/share/naomi/session.json.
+namespace naomi::core {
+
+struct Session {
+    struct Tab {
+        std::string path;
+        int line = 1, column = 1;
+        bool operator==(const Tab&) const = default;
+    };
+    std::vector<Tab>         tabs;
+    int                      active = -1;      // into tabs; -1 = none
+    std::string              folder;           // "" = no folder open
+    std::vector<std::string> expanded;
+    bool                     tree_shown = true;
+    int                      tree_width = 250;
+    int                      width = 1100, height = 760;
+    bool                     maximized = false;
+    bool operator==(const Session&) const = default;
+};
+
+// No file, or one that makes no sense: a fresh Session. Never throws.
+Session load_session(const std::string& file);
+bool    save_session(const std::string& file, const Session& s, std::string& why);
+
+}  // namespace naomi::core

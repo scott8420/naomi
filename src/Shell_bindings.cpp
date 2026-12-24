@@ -1,10 +1,14 @@
 #include "Shell.hpp"
+#include "core/OpenTarget.hpp"
 
+#include <gdkmm/clipboard.h>
 #include <giomm/simpleactiongroup.h>
 #include <glibmm/main.h>
 #include <glibmm/variant.h>
 #include <gtkmm/eventcontrollerkey.h>
 #include <gtkmm/popover.h>
+
+#include <filesystem>
 
 // Shell_bindings.cpp -- BINDINGS. What is wired to what; no behaviour here.
 // The keys themselves are in core/Shortcuts, set by App::on_startup.
@@ -16,12 +20,16 @@ void Shell::bind_actions() {  // bindings
     add_action("open",      sigc::mem_fun(*this, &Shell::on_open));
     add_action("save",      sigc::mem_fun(*this, &Shell::on_save));
     add_action("save-as",   sigc::mem_fun(*this, &Shell::on_save_as));
-    add_action("close",     sigc::mem_fun(*this, &Shell::on_close));
+    add_action("close",     [this] { if (m_tab) on_close_tab(m_tab); });
+    m_act_reopen = add_action("reopen", sigc::mem_fun(*this, &Shell::on_reopen));
+    m_act_reopen->set_enabled(false);
+    add_action("next-tab",  [this] { on_step_tab(1); });
+    add_action("prev-tab",  [this] { on_step_tab(-1); });
     add_action("shortcuts", sigc::mem_fun(*this, &Shell::on_shortcuts));
     add_action("about",     sigc::mem_fun(*this, &Shell::on_about));
     add_action("quit",      [this] { close(); });
-    m_act_undo = add_action("undo", [this] { m_editor.undo(); });
-    m_act_redo = add_action("redo", [this] { m_editor.redo(); });
+    m_act_undo = add_action("undo", [this] { if (m_tab) m_tab->pane.undo(); });
+    m_act_redo = add_action("redo", [this] { if (m_tab) m_tab->pane.redo(); });
 
     // One action opens every recent; each menu row carries its path.
     auto group = Gio::SimpleActionGroup::create();
@@ -33,54 +41,114 @@ void Shell::bind_actions() {  // bindings
     insert_action_group("recents", group);
 }
 
-void Shell::bind_editor() {  // bindings
+void Shell::bind_tab(const TabPtr& tab) {  // bindings
+    // Raw: the callbacks live in the tab, and must not keep it alive.
+    Tab* t = tab.get();
     // The buffer's own flag IS the dirty flag, so undoing back to the saved
     // text makes the file clean again.
-    m_editor.on_modified = [this] {
-        m_doc.dirty = m_doc.open && m_editor.modified();
-        if (m_doc.dirty && m_said == "Saved") { m_said.clear(); update_status(); }   // not any more
+    t->pane.on_modified = [this, t] {
+        t->doc.dirty = t->pane.modified();
+        t->dot.set_visible(t->doc.dirty);
+        if (t != m_tab.get()) return;
+        if (t->doc.dirty && m_said == "Saved") { m_said.clear(); update_status(); }   // not any more
         update_title();
     };
-    m_editor.on_caret      = [this] { update_status(); };
-    m_editor.on_undo_state = [this] { update_undo(); };
+    t->pane.on_caret      = [this, t] { if (t == m_tab.get()) update_status(); };
+    t->pane.on_undo_state = [this, t] { if (t == m_tab.get()) update_undo(); };
+    // From the idle loop: closing destroys the button that was clicked.
+    t->on_shut = [this, weak = std::weak_ptr(tab)] {
+        Glib::signal_idle().connect_once([this, weak] { if (const auto alive = weak.lock()) on_close_tab(alive); });
+    };
+}
+
+void Shell::bind_strip() {  // bindings
+    m_strip.signal_switch_page().connect([this](Gtk::Widget*, guint n) { on_shown(n); });
+    m_strip.signal_page_reordered().connect([this](Gtk::Widget* page, guint to) {
+        const auto tab = tab_of(page);
+        if (!tab) return;
+        std::erase(m_tabs, tab);
+        m_tabs.insert(m_tabs.begin() + static_cast<std::ptrdiff_t>(to), tab);
+        session_changed();
+    });
 
     m_welcome.on_new    = [this] { on_new(); };
     m_welcome.on_open   = [this] { on_open(); };
+    m_welcome.on_open_folder = [this] { on_open_folder(); };
     m_welcome.on_recent = [this](const std::string& p) { on_recent_open(p); };
 }
 
-void Shell::bind_palettes() {  // bindings
-    m_act_palette = Gio::SimpleAction::create_radio_string("palette", "");
-    m_act_palette->signal_activate().connect([this](const Glib::VariantBase& v) {
-        on_palette(Glib::VariantBase::cast_dynamic<Glib::Variant<Glib::ustring>>(v).get());
-    });
-    add_action(m_act_palette);
-    add_action("edit-palette", sigc::mem_fun(*this, &Shell::on_edit_palette));
+void Shell::bind_folder() {  // bindings
+    add_action("open-folder",  sigc::mem_fun(*this, &Shell::on_open_folder));
+    add_action("close-folder", sigc::mem_fun(*this, &Shell::on_close_folder));
+    add_action("focus-tree",   sigc::mem_fun(*this, &Shell::on_focus_tree));
+    add_action("quick-open",   sigc::mem_fun(*this, &Shell::on_quick_open));
+    m_act_tree = add_action_bool("show-tree", [this] {
+        bool on = false;
+        m_act_tree->get_state(on);
+        show_tree(!on);
+    }, false);
+    m_act_show_all = add_action_bool("show-all", [this] { core::choices::show_all(m_choices, m_desk, !show_all()); }, false);
+
+    m_tree.on_say  = [this](const std::string& what) { say(what); };
+    m_tree.on_open = [this](const std::string& path) { open_target({core::tidy_path(path), 0, 0}); };
+    m_tree.on_new  = [this](const std::string& in, const std::string& name, bool folder) {
+        const std::string path = (std::filesystem::path(in) / name).string();
+        const bool kept = folder ? core::choices::new_folder(m_choices, m_desk, path)
+                                 : core::choices::new_file(m_choices, m_desk, path);
+        after_file_verb(kept);
+        if (!kept) return;
+        m_tree.select(path);
+        if (folder) m_tree.focus_list();
+        else open_target({core::tidy_path(path), 0, 0});
+    };
+    m_tree.on_rename = [this](const std::string& path, const std::string& name) {
+        after_file_verb(core::choices::rename(m_choices, m_desk, path,
+                                              (std::filesystem::path(path).parent_path() / name).string()));
+        m_tree.focus_list();
+    };
+    m_tree.on_duplicate = [this](const std::string& path) {
+        const std::string to = core::copy_name(path);
+        const bool kept = core::choices::duplicate(m_choices, m_desk, path, to);
+        after_file_verb(kept);
+        if (kept) m_tree.select(to);
+        m_tree.focus_list();
+    };
+    m_tree.on_trash = [this](const std::string& path) {
+        const bool kept = core::choices::trash(m_choices, m_desk, path);
+        after_file_verb(kept);
+        if (kept) say("Moved to the Trash. Ctrl+Z here puts it back");
+    };
+    m_tree.on_copy_path = [this](const std::string& path) {
+        get_clipboard()->set_text(path);
+        say("Copied " + path);
+    };
+
+    m_quick.on_open = [this](const std::string& path, int line, int column) {
+        open_target({core::tidy_path(path), line, column});
+    };
+    m_quick.on_closed = [this] { focus_text(); };
+}
+
+void Shell::bind_choices() {  // bindings
     m_act_undo_choice = add_action("undo-choice", [this] { on_undo_choice(false); });
     m_act_redo_choice = add_action("redo-choice", [this] { on_undo_choice(true); });
+    const auto door = [this] { return m_choices.open(); };
+    m_settings.set_door(door);
+    m_files.set_door(door);
+    m_files.set_on_change([this](const std::string& from, const std::string& to) { on_file_moved(from, to); });
+    m_choices.set_on_change([this] { paint_choices(); });
 
-    // Choosing, undoing and redoing all end here: wear it, then remember it.
-    m_settings.set_door([this] { return m_choices.open(); });
-    m_settings.set_on_change([this](const std::string&) {
-        m_palettes.wear(chosen_palette());
+    // Choosing, undoing and redoing all end here: do it, then remember it.
+    m_settings.set_on_change([this](const std::string& id) {
+        if (id == core::choices::kPalette) m_palettes.wear(chosen_palette());
+        if (id == core::choices::kShowAll) {
+            m_act_show_all->change_state(show_all());
+            m_tree.show_all(show_all());
+        }
         std::string why;
         if (!m_settings.save(settings_file(), why)) say("Your choice could not be saved: " + why);
+        paint_palettes();
     });
-    m_choices.set_on_change([this] { paint_palettes(); });
-
-    m_palettes.on_worn = [this](const core::Palette& p) {
-        const bool painted = m_editor.wear(p);
-        const auto hard = core::palette_hard_to_read(p);
-        if (!painted) say("The code's colours could not be written to ~/.cache/naomi");
-        else if (hard.size() == 1) say(hard.front());
-        else if (hard.size() > 1) say(hard.front() + ", and " + std::to_string(hard.size() - 1) + " more");
-    };
-    m_palettes.on_trouble = [this](const std::string& what) {
-        m_trouble = what;
-        if (!what.empty()) m_said.clear();   // "Saved" is old news
-        update_status();
-    };
-    m_palettes.on_shelf = [this] { paint_palettes(); };
 
     // Not an accelerator, which would take Ctrl+Z from every text box. The
     // window hears only what nothing else took (docs/seed/undo.md).
@@ -106,10 +174,33 @@ void Shell::bind_palettes() {  // bindings
             Glib::signal_idle().connect_once([this] {
                 auto* w = get_focus();
                 if (w && w->get_mapped()) return;
-                if (m_doc.open) m_editor.focus_text();
-                else m_welcome.focus_first();
+                focus_text();
             });
         });
+}
+
+void Shell::bind_palettes() {  // bindings
+    m_act_palette = Gio::SimpleAction::create_radio_string("palette", "");
+    m_act_palette->signal_activate().connect([this](const Glib::VariantBase& v) {
+        on_palette(Glib::VariantBase::cast_dynamic<Glib::Variant<Glib::ustring>>(v).get());
+    });
+    add_action(m_act_palette);
+    add_action("edit-palette", sigc::mem_fun(*this, &Shell::on_edit_palette));
+
+    m_palettes.on_worn = [this](const core::Palette& p) {
+        const bool painted = EditorPane::mix(p);
+        for (const auto& t : m_tabs) t->pane.wear();
+        const auto hard = core::palette_hard_to_read(p);
+        if (!painted) say("The code's colours could not be written to ~/.cache/naomi");
+        else if (hard.size() == 1) say(hard.front());
+        else if (hard.size() > 1) say(hard.front() + ", and " + std::to_string(hard.size() - 1) + " more");
+    };
+    m_palettes.on_trouble = [this](const std::string& what) {
+        m_trouble = what;
+        if (!what.empty()) m_said.clear();   // "Saved" is old news
+        update_status();
+    };
+    m_palettes.on_shelf = [this] { paint_palettes(); };
 }
 
 }  // namespace naomi
