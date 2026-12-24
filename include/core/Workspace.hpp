@@ -1,4 +1,6 @@
 #pragma once
+#include "core/Project.hpp"
+
 #include <cstddef>
 #include <functional>
 #include <map>
@@ -51,6 +53,7 @@ public:
         int         depth = 0;
         bool        folder = false;
         bool        expanded = false;
+        Part        part = Part::None;     // of a `<name>-project`: these come first, the code before all
         bool operator==(const Row&) const = default;
     };
 
@@ -58,6 +61,7 @@ public:
     const std::string& root() const { return m_root; }
     void show_all(bool on);
     bool showing_all() const { return m_all; }
+    const Layout& layout() const { return m_layout; }         // of the root
 
     const std::vector<Row>& rows() const { return m_rows; }
     int  find(const std::string& path) const;                 // its row, or -1
@@ -80,6 +84,7 @@ private:
 
     std::string           m_root;
     bool                  m_all = false;
+    Layout                m_layout;
     std::set<std::string> m_expanded;       // may name folders that are gone: they come back open
     std::vector<Row>      m_rows;
 };

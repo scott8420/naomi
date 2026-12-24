@@ -5,6 +5,7 @@
 #include <gtkmm/error.h>
 #include <gtkmm/urilauncher.h>
 
+#include <algorithm>
 #include <filesystem>
 
 // Shell_preview.cpp -- THE PREVIEW. One pane beside the text; it shows the tab
@@ -15,9 +16,7 @@ namespace fs = std::filesystem;
 namespace naomi {
 
 bool Shell::preview_wanted() const {  // preview
-    bool on = false;
-    m_act_preview->get_state(on);
-    return on;
+    return m_preview_on || (m_tab && m_tab->reading);
 }
 
 void Shell::on_preview() {  // preview: Ctrl+Shift+V
@@ -27,7 +26,8 @@ void Shell::on_preview() {  // preview: Ctrl+Shift+V
                                     : "No preview for this file: Markdown, HTML and SVG have one");
         return;
     }
-    m_act_preview->change_state(!preview_wanted());
+    m_preview_on = !preview_wanted();
+    m_tab->reading = false;
     follow_preview();
     session_changed();
 }
@@ -37,6 +37,7 @@ void Shell::follow_preview() {  // preview
     const auto kind = m_tab ? core::preview_kind(m_tab->doc.path) : core::PreviewKind::None;
     const bool any = kind != core::PreviewKind::None, shown = any && preview_wanted();
     m_preview_button.set_visible(any);
+    m_act_preview->change_state(any ? shown : m_preview_on);
     m_act_preview_web->set_enabled(shown);
     m_act_preview_web->change_state(shown && m_tab->preview_web);
     if (shown) {
@@ -45,7 +46,8 @@ void Shell::follow_preview() {  // preview
         return;
     }
     const bool had = get_focus() && get_focus()->is_ancestor(m_preview);
-    if (preview_wanted()) m_preview.set_visible(false);   // only until the next such tab
+    const bool later = m_preview_on || std::any_of(m_tabs.begin(), m_tabs.end(), [](const TabPtr& t) { return t->reading; });
+    if (later) m_preview.set_visible(false);   // only until the next such tab
     else m_preview.shut();
     if (had) focus_text();
 }

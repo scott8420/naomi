@@ -62,6 +62,7 @@
 //   "Why is this file indented like that?"  core/EditorConfig, by way of dress
 //   "What is a match?"                     core/Search, for the file and the folder
 //   "Which tool formats this?"           core/Formatters; run by core/Proc
+//   "What makes a folder a project?"       core/Project; the tree shows it: FolderPane
 //   "What does Build run?"                 core/Project; run by BuildPane
 //   "What is an error in its output?"      core/BuildLog
 //   "What may a previewed page do?"        PreviewPane; its links: on_preview_link
@@ -161,6 +162,7 @@ private:
     void open_folder(const std::string& path);                   // folder
     void show_tree(bool shown);                                  // folder
     void on_focus_tree();                                        // folder
+    void on_paper(const core::Paper& paper);                     // folder: HANDOFF, RULES, ARC, rendered
     void on_quick_open();                                        // folder
     void on_file_moved(const std::string& from, const std::string& to);         // folder: tabs and recents follow
     void after_file_verb(bool kept);                             // folder: say what went wrong
@@ -237,7 +239,7 @@ private:
 
     // ── the preview ────────────────────────────────────────────────────────
     void on_preview();                                           // preview: Ctrl+Shift+V
-    bool preview_wanted() const;                                 // preview: shown, when the file has one
+    bool preview_wanted() const;                                 // preview: for the tab in front, if it has one
     void follow_preview();                                       // preview: another tab, or another name
     void on_preview_web();                                       // preview: scripts and the web, for this file
     void on_preview_link(const std::string& uri);                // preview: to a heading, a tab or the browser
@@ -314,6 +316,7 @@ private:
     TabPtr              m_tab;                   // the one in front; null on the welcome page
     std::vector<core::Session::Tab> m_closed;    // for Reopen, last at the back
     bool                m_restoring = false;     // the session is being put back: nothing is news
+    bool                m_preview_on = false;    // the switch: a page beside every file that has one
     bool                m_share_set = false;     // the preview has had its width
     std::chrono::steady_clock::time_point m_preview_led;   // when the preview last scrolled the text
     core::Session       m_window;                // its size, the tree's width and the zoom, as last seen

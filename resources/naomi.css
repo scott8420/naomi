@@ -36,6 +36,13 @@ window.look .tree { background-color: alpha(@code_ground, 0.35); color: @ground_
 window.look .tree-head { padding: 4px 4px 4px 14px; }
 window.look .tree-head button { color: alpha(@ground_text, 0.75); padding: 4px; min-height: 22px; min-width: 22px; border-radius: 9999px; }
 window.look .tree-head button:hover { color: @ground_text; background: alpha(@ground_text, 0.14); }
+window.look .tree .tag { font-size: 0.82em; color: alpha(@ground_text, 0.55); }
+window.look .tree .papers { padding: 0 10px 6px 10px; }
+window.look .tree .papers button {
+  color: alpha(@ground_text, 0.88); background: alpha(@ground_text, 0.08); border: none; box-shadow: none;
+  border-radius: 9999px; padding: 2px 8px; min-height: 22px; font-size: 0.9em; font-weight: 400;
+}
+window.look .tree .papers button:hover { color: @ground_text; background: alpha(@ground_text, 0.16); }
 window.look .tree listview { background: transparent; color: @ground_text; padding: 0 6px 12px 6px; }
 window.look .tree listview > row { padding: 3px 8px; border-radius: 8px; color: alpha(@ground_text, 0.88); background: transparent; }
 window.look .tree listview > row:hover { background-color: alpha(@ground_text, 0.08); }

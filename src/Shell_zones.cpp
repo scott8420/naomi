@@ -159,6 +159,9 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     jobs->append("Previous Error", "win.prev-problem");
     jobs->append("Show or Hide the Panel", "win.show-build");
     project->append_submenu("Build", jobs);
+    auto docs = Gio::Menu::create();
+    for (const auto& p : core::papers()) docs->append(p.title, "win.paper-" + p.id);
+    project->append_submenu("Project Docs", docs);
     menu->append_section(project);
 
     auto format = Gio::Menu::create();

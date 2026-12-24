@@ -79,15 +79,45 @@ Project look(const fs::path& folder) {
     return p;
 }
 
+const std::string kTail = "-project";
+
+char low(char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; }
+std::string low(std::string s) { for (char& c : s) c = low(c); return s; }
+
+bool is_folder(const fs::path& p) { std::error_code ec; return fs::is_directory(p, ec); }
+bool is_repo(const fs::path& p)   { std::error_code ec; return fs::exists(p / ".git", ec); }
+
+std::string project_name(const fs::path& folder) {   // "" = it isn't called NAME-project
+    const auto s = folder.filename().string();
+    return s.size() > kTail.size() && s.ends_with(kTail) ? s.substr(0, s.size() - kTail.size()) : "";
+}
+
+// NAME in NAME-project; Name will do, and so will the only repository there.
+std::string code_in(const fs::path& folder) {
+    const auto name = project_name(folder);
+    if (name.empty()) return {};
+    if (is_folder(folder / name)) return (folder / name).string();
+    std::vector<std::string> alike, repos;
+    std::error_code ec;
+    for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        if (!is_folder(it->path())) continue;
+        const auto n = it->path().filename().string();
+        if (low(n) == low(name)) alike.push_back(it->path().string());
+        // The docs may have a repository of their own.
+        else if (n != "docs" && n != "scripts" && n != "backups" && is_repo(it->path())) repos.push_back(it->path().string());
+    }
+    if (!alike.empty()) return *std::min_element(alike.begin(), alike.end());
+    return repos.size() == 1 ? repos.front() : "";
+}
+
 }  // namespace
 
 Project find_project(const std::string& root) {
     if (root.empty()) return {};
     const fs::path here(root);
     if (auto p = look(here); p.any()) return p;
-    const std::string name = here.filename().string(), tail = "-project";
-    if (name.size() > tail.size() && name.ends_with(tail))
-        if (auto p = look(here / name.substr(0, name.size() - tail.size())); p.any()) return p;
+    if (const auto code = code_in(here); !code.empty())
+        if (auto p = look(code); p.any()) return p;
 
     // src/ of a repository: its scripts are at the top. Without a .git there is no
     // telling where the project ends, and a build.sh in a home folder isn't its.
@@ -108,6 +138,69 @@ Job released(Job install) {
     install.args.push_back("--release");
     install.shown += " --release";
     return install;
+}
+
+// ── A `<name>-project`, and its papers ─────────────────────────────────────
+
+Part Layout::part(const std::string& path) const {
+    if (path.empty()) return Part::None;
+    return path == code ? Part::Code : path == docs ? Part::Docs : path == scripts ? Part::Scripts
+                                     : path == backups ? Part::Backups : Part::None;
+}
+
+Layout find_layout(const std::string& folder) {
+    const fs::path here(folder);
+    Layout l;
+    if (project_name(here).empty() || is_repo(here)) return l;
+    l.code = code_in(here);
+    if (l.code.empty()) return l;
+    l.name = project_name(here);
+    const auto part = [&](const char* name) { return is_folder(here / name) && (here / name).string() != l.code ? (here / name).string() : ""; };
+    l.docs = part("docs");
+    l.scripts = part("scripts");
+    l.backups = part("backups");
+    return l;
+}
+
+const std::vector<Paper>& papers() {
+    static const std::vector<Paper> all = {
+        {"handoff", "Handoff", "HANDOFF.md"},
+        {"rules",   "Rules",   "RULES.md"},
+        {"arc",     "Arc",     "ARC.md"},
+    };
+    return all;
+}
+
+std::vector<std::string> paper_folders(const std::string& root) {
+    std::vector<std::string> out;
+    if (root.empty()) return out;
+    const auto add = [&](const fs::path& f) {
+        for (const auto& p : {(f / "docs").string(), f.string()})
+            if (std::find(out.begin(), out.end(), p) == out.end()) out.push_back(p);
+    };
+    const auto whole = [&](const fs::path& f) {   // true: that was the top
+        const auto l = find_layout(f.string());
+        if (!l) return false;
+        add(f);
+        add(l.code);
+        return true;
+    };
+    fs::path f(root);
+    add(f);
+    const auto own = out;
+    while (true) {
+        if (whole(f)) return out;
+        add(f);
+        if (is_repo(f)) { whole(f.parent_path()); return out; }
+        if (!f.has_relative_path()) return own;   // no telling where the project ends: somebody else's ARC.md isn't its
+        f = f.parent_path();
+    }
+}
+
+std::string find_paper(const std::string& root, const Paper& paper) {
+    for (const auto& folder : paper_folders(root))
+        if (const auto p = fs::path(folder) / paper.file; is_file(p)) return p.string();
+    return {};
 }
 
 }  // namespace naomi::core

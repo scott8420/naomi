@@ -12,6 +12,7 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -19,6 +20,9 @@
 // FolderPane -- the tree on the left. It shows core::FolderTree's rows in a
 // ListView (rows are recycled, so a folder of ten thousand files is fine) and
 // watches the folders that are showing, so it follows the disk by itself.
+//
+// A `<name>-project` says so: its code, docs, scripts and backups come first and
+// look like what they are. Under the title, HANDOFF, RULES and ARC, those there are.
 //
 // It changes no file. The menu, F2, Delete and the name box end in a callback,
 // and the Shell runs the verb through the undo journal.
@@ -52,6 +56,7 @@ private:
 
     void build_list();
     void build_menu();
+    void paint_head();
     void sync();                                      // the tree's rows -> the ListView's, touching only what changed
     void watch();
     void paint(Line& line);
@@ -71,8 +76,10 @@ private:
     bool              m_gone = false;
 
     widgets::Box            m_head;
-    widgets::Label          m_title;
+    widgets::Label          m_title, m_kind;
     widgets::Button         m_new_file, m_new_folder;
+    widgets::Box            m_papers;
+    std::vector<std::unique_ptr<widgets::Button>> m_paper;   // as core::papers()
     widgets::ScrolledWindow m_scroller;
     Gtk::ListView           m_list;
     Glib::RefPtr<Gio::ListStore<Item>>       m_items;

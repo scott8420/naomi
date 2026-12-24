@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.10.0 LANGUAGES C CXX)
+project(naomi VERSION 0.11.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -35,7 +35,7 @@ add_library(naomi_core STATIC
     src/core/Search.cpp        # what matches, in a text and across the folder; what a replace changes
     src/core/Diff.cpp          # one text to another in small edits
     src/core/Proc.cpp          # the one door for running a program
-    src/core/Project.cpp       # what the open folder can be asked to do: build, selftest, install
+    src/core/Project.cpp       # what the open folder is, its papers, and its build, selftest and install
     src/core/BuildLog.cpp      # what a build says, and the errors in it
     src/core/Formatters.cpp    # which one for which language, and whether to believe it
     src/core/Contents.cpp      # replacing inside files; never one that changed since

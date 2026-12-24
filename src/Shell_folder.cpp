@@ -39,7 +39,7 @@ void Shell::open_folder(const std::string& given) {  // folder: the tabs stay
     const auto real = fs::canonical(given, ec);   // one folder, one name: the tabs' paths are real ones too
     const std::string path = ec ? given : real.string();
     if (path != m_tree.root()) {
-        m_tree.open(path);
+        m_tree.open(path, {core::find_layout(path).code});   // of a project, the code is what you came for
         m_search.clear();
     }
     find_project();
@@ -75,6 +75,16 @@ void Shell::show_tree(bool shown) {  // folder
 void Shell::on_focus_tree() {  // folder
     show_tree(true);
     m_tree.focus_list();
+}
+
+void Shell::on_paper(const core::Paper& paper) {  // folder: a tab, with its page beside it
+    if (m_tree.root().empty()) { say("Open the project's folder first (Ctrl+Shift+O)"); return; }
+    const std::string path = core::find_paper(m_tree.root(), paper);
+    if (path.empty()) { say("This project has no " + paper.file); return; }
+    open_target({core::tidy_path(path), 0, 0});
+    if (!m_tab || m_tab->doc.path != core::tidy_path(path)) return;   // it has been said why
+    m_tab->reading = true;
+    follow_preview();
 }
 
 void Shell::on_quick_open() {  // folder

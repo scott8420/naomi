@@ -33,6 +33,7 @@ struct Tab {
     core::Stamp    stamp;
     bool           asleep = false;
     bool           preview_web = false;   // scripts and the web are on in its preview
+    bool           reading = false;       // its page is shown, whatever the switch says: it was opened to be read
     int            asleep_line = 1, asleep_column = 1;
 
     // The disk (Shell_disk.cpp)

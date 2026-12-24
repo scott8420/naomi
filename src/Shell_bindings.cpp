@@ -103,6 +103,7 @@ void Shell::bind_folder() {  // bindings
     add_action("close-folder", sigc::mem_fun(*this, &Shell::on_close_folder));
     add_action("focus-tree",   sigc::mem_fun(*this, &Shell::on_focus_tree));
     add_action("quick-open",   sigc::mem_fun(*this, &Shell::on_quick_open));
+    for (const auto& p : core::papers()) add_action("paper-" + p.id, [this, &p] { on_paper(p); });
     m_act_tree = add_action_bool("show-tree", [this] {
         bool on = false;
         m_act_tree->get_state(on);

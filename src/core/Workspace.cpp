@@ -183,6 +183,7 @@ void FolderTree::set_expanded(const std::vector<std::string>& paths) {
 
 void FolderTree::build() {
     m_rows.clear();
+    m_layout = find_layout(m_root);
     if (!m_root.empty()) add(m_root, 0);
 }
 
@@ -190,10 +191,17 @@ void FolderTree::add(const std::string& folder, int depth) {
     std::vector<Entry> inside;
     std::string why;
     list_folder(folder, m_all, inside, why);
+    if (depth == 0 && m_layout) {
+        const auto rank = [&](const Entry& e) {
+            const auto p = m_layout.part(child(folder, e.name));
+            return p == Part::None ? 99 : static_cast<int>(p);
+        };
+        std::stable_sort(inside.begin(), inside.end(), [&](const Entry& a, const Entry& b) { return rank(a) < rank(b); });
+    }
     for (const auto& e : inside) {
         const std::string path = child(folder, e.name);
         const bool open = e.folder && m_expanded.contains(path);
-        m_rows.push_back({path, e.name, depth, e.folder, open});
+        m_rows.push_back({path, e.name, depth, e.folder, open, depth == 0 ? m_layout.part(path) : Part::None});
         if (open) add(path, depth + 1);
     }
 }

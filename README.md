@@ -20,6 +20,12 @@ rename, duplicate and Trash; `Ctrl+Z` in the tree undoes them. `Ctrl+P` goes to 
 file by part of its name (`main.cpp:120` goes to the line). `Ctrl+Shift+T`
 reopens a closed tab. Next time, the folder and the tabs are as you left them.
 
+A `NAME-project` folder with `NAME` in it is shown as a project: the code first,
+then `docs`, `scripts` and `backups`. If it has a `HANDOFF.md`, `RULES.md` or
+`ARC.md`, each is a button above the tree (and in Menu > Project Docs) that opens it
+with its page beside the text. They are there too when only the repository inside
+is open.
+
 ## Editing
 
 `Ctrl+/` comments the lines or takes it off, `Shift+Alt+Down` duplicates them,

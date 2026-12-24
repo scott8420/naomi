@@ -1,6 +1,7 @@
 #include "core/BuildLog.hpp"
 #include "core/Proc.hpp"
 #include "core/Project.hpp"
+#include "core/Workspace.hpp"
 #include "selftest.hpp"
 
 #include <chrono>
@@ -36,6 +37,72 @@ void script(const fs::path& p, const std::string& body) {
 std::string slurp(const fs::path& p) {
     std::ifstream in(p, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), {}};
+}
+
+void test_layout(const fs::path& root) {
+    const auto space = root / "naomi-project", repo = space / "naomi";
+    for (const char* d : {"aaa", "backups/old", "docs", "scripts", "naomi/src/docs", "naomi/.git"}) fs::create_directories(space / d);
+    const auto at = [](const fs::path& p) { return p.string(); };
+    const auto paper = [&](const fs::path& from, std::size_t i = 0) { return core::find_paper(from.string(), core::papers()[i]); };
+
+    auto l = core::find_layout(at(space));
+    check("layout: a NAME-project and its parts", l && l.name == "naomi" && l.code == at(repo) && l.docs == at(space / "docs") &&
+          l.scripts == at(space / "scripts") && l.backups == at(space / "backups"));
+    check("layout: each part is what it is", l.part(at(repo)) == core::Part::Code && l.part(at(space / "docs")) == core::Part::Docs &&
+          l.part(at(space / "aaa")) == core::Part::None && l.part("") == core::Part::None);
+    check("layout: the code by itself is no such folder", !core::find_layout(at(repo)) && !core::find_layout("") && !core::find_layout("/"));
+
+    core::FolderTree t;
+    t.open(at(space));
+    std::string names;
+    for (const auto& r : t.rows()) names += r.name + " ";
+    check("layout: the tree puts the code first, the rest after", names == "naomi docs scripts backups aaa ", names);
+    std::string why;
+    t.expand(at(repo), why);
+    t.expand(at(repo / "src"), why);
+    const int deep = t.find(at(repo / "src/docs"));
+    check("layout: a docs/ further down is only a folder", deep > 0 && t.rows()[static_cast<std::size_t>(deep)].part == core::Part::None);
+    fs::rename(repo, space / "Naomi");
+    check("layout: Naomi will do for naomi", core::find_layout(at(space)).code == at(space / "Naomi"));
+    fs::rename(space / "Naomi", space / "editor");
+    fs::create_directories(space / "docs/.git");
+    check("layout: or the only repository there, which the docs' own isn't", core::find_layout(at(space)).code == at(space / "editor"));
+    fs::create_directories(space / "other/.git");
+    check("layout: of two, neither", !core::find_layout(at(space)));
+    t.refresh();
+    check("layout: the tree follows", !t.layout() && t.rows().front().name == "aaa" && t.rows().front().part == core::Part::None);
+    fs::remove_all(space / "other");
+    fs::remove_all(space / "docs/.git");
+    fs::rename(space / "editor", repo);
+    fs::create_directories(space / ".git");
+    check("layout: a repository called NAME-project is a repository", !core::find_layout(at(space)));
+    fs::remove(space / ".git");
+
+    check("papers: none yet", paper(space).empty() && paper(repo).empty() && core::find_paper("", core::papers()[0]).empty());
+    spill(root / "HANDOFF.md", "somebody else's");
+    spill(space / "docs/HANDOFF.md", "x");
+    spill(space / "docs/RULES.md", "x");
+    const auto handoff = at(space / "docs/HANDOFF.md");
+    check("papers: from the project's folder", paper(space) == handoff && paper(space, 1) == at(space / "docs/RULES.md") && paper(space, 2).empty());
+    check("papers: from the repository in it", paper(repo) == handoff);
+    check("papers: from deep in that, and from the docs", paper(repo / "src/docs") == handoff && paper(space / "docs") == handoff);
+    fs::remove(repo / ".git");
+    check("papers: from code that is no repository yet", paper(repo / "src") == handoff);
+    fs::create_directories(repo / ".git");
+    spill(repo / "docs/HANDOFF.md", "x");
+    check("papers: the nearest one wins", paper(repo) == at(repo / "docs/HANDOFF.md") && paper(space) == handoff);
+    fs::create_directories(space / "docs/ARC.md");
+    check("papers: a folder of that name is not one", paper(space, 2).empty());
+
+    const auto lone = root / "lone";
+    fs::create_directories(lone / "src");
+    fs::create_directories(lone / ".git");
+    check("papers: never from outside the repository", paper(lone).empty() && paper(lone / "src").empty());
+    spill(lone / "ARC.md", "x");
+    check("papers: beside the code, in any repository", paper(lone / "src", 2) == at(lone / "ARC.md"));
+    fs::create_directories(root / "loose/notes");
+    spill(root / "loose/ARC.md", "x");
+    check("papers: nor above a folder that is no project", paper(root / "loose/notes", 2).empty() && paper(root / "loose", 2) == at(root / "loose/ARC.md"));
 }
 
 void test_project(const fs::path& root) {
@@ -224,6 +291,7 @@ void test_build() {
     const auto root = fs::canonical(fs::temp_directory_path()) / ("naomi-build-" + std::to_string(::getpid()));
     fs::remove_all(root);
     fs::create_directories(root);
+    test_layout(root / "y");
     test_project(root / "p");
     test_live(root);
     test_log(root / "l");

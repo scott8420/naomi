@@ -38,7 +38,7 @@ private:
 struct FolderPane::Line {
     Gtk::Box   box{Gtk::Orientation::HORIZONTAL, 6};
     Gtk::Image arrow, icon;
-    Gtk::Label name;
+    Gtk::Label name, tag;
     Glib::RefPtr<Item> item;
 };
 
@@ -46,16 +46,23 @@ FolderPane::FolderPane(std::string_view name)
     : widgets::Box(name, Gtk::Orientation::VERTICAL),
       m_head("shell.tree.head", Gtk::Orientation::HORIZONTAL, 2),
       m_title("shell.tree.title"),
+      m_kind("shell.tree.kind"),
       m_new_file("shell.tree.new_file"),
       m_new_folder("shell.tree.new_folder"),
+      m_papers("shell.tree.papers", Gtk::Orientation::HORIZONTAL, 4),
       m_scroller("shell.tree.scroller") {
     add_css_class("tree");
     m_title.set_xalign(0.0f);
-    m_title.set_hexpand(true);
     m_title.set_ellipsize(Pango::EllipsizeMode::END);
     m_title.add_css_class("section");
     m_head.add_css_class("tree-head");
     m_head.append(m_title);
+    m_kind.set_text("project");
+    m_kind.add_css_class("tag");
+    m_kind.set_xalign(0.0f);
+    m_kind.set_hexpand(true);
+    m_kind.set_margin_start(6);
+    m_head.append(m_kind);
     const auto button = [this](widgets::Button& b, const char* icon, const char* tip, const char* action) {
         b.set_icon_name(icon);
         b.set_tooltip_text(tip);
@@ -69,6 +76,20 @@ FolderPane::FolderPane(std::string_view name)
     button(m_new_file, "document-new-symbolic", "New file here", "tree.new-file");
     button(m_new_folder, "folder-new-symbolic", "New folder here", "tree.new-folder");
     append(m_head);
+
+    m_papers.add_css_class("papers");
+    m_papers.set_homogeneous(true);
+    for (const auto& p : core::papers()) {
+        auto b = std::make_unique<widgets::Button>("shell.tree.paper." + p.id);
+        auto label = Gtk::make_managed<Gtk::Label>(p.title);
+        label->set_ellipsize(Pango::EllipsizeMode::END);   // or they keep the tree wide
+        b->set_child(*label);
+        b->set_action_name("win.paper-" + p.id);
+        b->set_hexpand(true);
+        m_papers.append(*b);
+        m_paper.push_back(std::move(b));
+    }
+    append(m_papers);
     build_list();
     build_menu();
 }
@@ -98,6 +119,8 @@ void FolderPane::build_list() {
         line->box.append(line->arrow);
         line->box.append(line->icon);
         line->box.append(line->name);
+        line->tag.add_css_class("tag");
+        line->box.append(line->tag);
 
         auto click = Gtk::GestureClick::create();
         click->set_button(GDK_BUTTON_PRIMARY);
@@ -169,12 +192,42 @@ void FolderPane::paint(Line& line) {
     line.box.set_margin_start(r.depth * 14);
     line.arrow.set_from_icon_name(r.expanded ? "pan-down-symbolic" : "pan-end-symbolic");
     line.arrow.set_opacity(r.folder ? 1.0 : 0.0);
-    if (r.folder) line.icon.set_from_icon_name(r.expanded ? "folder-open-symbolic" : "folder-symbolic");
+    // What a part is, where its name alone doesn't say
+    const char *icon = nullptr, *tag = "", *tip = "";
+    switch (r.part) {
+        case core::Part::Code:    icon = "applications-engineering-symbolic"; tag = "code"; tip = "The project's code"; break;
+        case core::Part::Docs:    icon = "accessories-dictionary-symbolic"; tip = "The project's documents"; break;
+        case core::Part::Scripts: icon = "utilities-terminal-symbolic"; tip = "Scripts for the project as a whole"; break;
+        case core::Part::Backups: icon = "drive-harddisk-symbolic"; tip = "The zips of earlier sessions"; break;
+        case core::Part::None: break;
+    }
+    line.tag.set_text(tag);
+    line.tag.set_visible(*tag);
+    line.box.set_tooltip_text(tip);
+    if (icon) line.icon.set_from_icon_name(icon);
+    else if (r.folder) line.icon.set_from_icon_name(r.expanded ? "folder-open-symbolic" : "folder-symbolic");
     else {
         bool unsure = false;
         line.icon.set(Gio::content_type_get_symbolic_icon(Gio::content_type_guess(r.name, nullptr, 0, unsure)));
     }
     line.name.set_text(shown(r.name));
+}
+
+void FolderPane::paint_head() {
+    const auto& project = m_tree.layout();
+    const auto name = fs::path(root()).filename().string();
+    m_title.set_text(shown(project ? project.name : name.empty() ? root() : name));
+    m_title.set_tooltip_text(shown(root()));
+    m_title.set_hexpand(!project);
+    m_kind.set_visible(static_cast<bool>(project));
+    bool any = false;
+    for (std::size_t i = 0; i < m_paper.size(); ++i) {
+        const auto path = core::find_paper(root(), core::papers()[i]);
+        m_paper[i]->set_visible(!path.empty());
+        m_paper[i]->set_tooltip_text(shown(path));
+        any = any || !path.empty();
+    }
+    m_papers.set_visible(any);
 }
 
 // Only the stretch that changed is replaced, so the scroll position, the
@@ -195,13 +248,14 @@ void FolderPane::sync() {
     for (std::size_t k = head; k < want.size() - tail; ++k) fresh.push_back(Item::create(want[k]));
     if (have - head - tail > 0 || !fresh.empty()) m_items->splice(head, have - head - tail, fresh);
 
-    for (guint i = 0; i < want.size(); ++i) m_items->get_item(i)->row.expanded = want[i].expanded;
+    for (guint i = 0; i < want.size(); ++i) m_items->get_item(i)->row = want[i];
     for (const auto& [_, line] : m_lines) if (line->item) paint(*line);
 
     if (selected() != was) {
         const int at = m_tree.find(was);
         m_selection->set_selected(at < 0 ? GTK_INVALID_LIST_POSITION : static_cast<guint>(at));
     }
+    paint_head();
     watch();
 }
 
@@ -230,9 +284,6 @@ void FolderPane::open(const std::string& root, const std::vector<std::string>& e
     m_gone = false;
     m_tree.open(root);
     if (!expanded.empty()) m_tree.set_expanded(expanded);
-    const auto name = fs::path(root).filename().string();
-    m_title.set_text(shown(name.empty() ? root : name));
-    m_title.set_tooltip_text(root);
     m_selection->set_selected(GTK_INVALID_LIST_POSITION);
     sync();
 }
@@ -462,7 +513,11 @@ void FolderPane::ask_name(const std::string& heading, const std::string& button,
 
 void FolderPane::watch() {
     std::map<std::string, Glib::RefPtr<Gio::FileMonitor>> now;
-    for (const auto& folder : m_tree.watched()) {
+    auto folders = m_tree.watched();
+    std::error_code ec;   // the papers come and go, too, in folders that may be shut or not in the tree
+    for (const auto& f : core::paper_folders(root())) if (fs::is_directory(f, ec)) folders.push_back(f);
+    for (const auto& folder : folders) {
+        if (now.contains(folder)) continue;
         if (const auto it = m_watches.find(folder); it != m_watches.end()) { now.insert(*it); continue; }
         try {
             auto m = Gio::File::create_for_path(folder)->monitor_directory(Gio::FileMonitorFlags::WATCH_MOVES);

@@ -205,7 +205,7 @@ void Shell::load_session() {  // tab
     }
     paint_tabs();
     show_tree(s.tree_shown);
-    m_act_preview->change_state(s.preview_shown);
+    m_preview_on = s.preview_shown;
     m_restoring = false;
 
     if (!m_tabs.empty()) show_tab(m_tabs[static_cast<std::size_t>(std::max(active, 0))]);
@@ -234,7 +234,7 @@ void Shell::save_session() {  // tab: now
     s.folder = m_tree.root();
     s.expanded = m_tree.expanded();
     m_act_tree->get_state(s.tree_shown);
-    s.preview_shown = preview_wanted();
+    s.preview_shown = m_preview_on;
     if (m_preview.get_visible() && m_share_set && m_pair.get_width() > 0) s.preview_share = m_pair.get_position() * 100 / m_pair.get_width();
     s.maximized = is_maximized();
     if (m_tree.get_visible()) s.tree_width = m_paned.get_position();
