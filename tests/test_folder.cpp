@@ -116,6 +116,7 @@ void test_folder() {
     s.folder = "/a";
     s.preview_shown = true;
     s.preview_share = 62;
+    s.info_shown = true;
     s.expanded = {"/a/src"};
     s.tree_shown = false;
     s.tree_width = 333;

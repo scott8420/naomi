@@ -136,9 +136,11 @@ void Shell::on_file_moved(const std::string& from, const std::string& to) {  // 
         paint_tabs();
         follow_preview();
     }
+    if (!from.empty() && !to.empty() && !m_info_of.empty()) m_info_of = core::moved_path(m_info_of, from, to);
     if (!from.empty() && !to.empty()) m_tree.moved(from, to);
     else m_tree.refresh();
     m_git.soon();
+    info_soon();
     session_changed();
 }
 

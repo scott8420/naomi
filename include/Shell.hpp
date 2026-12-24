@@ -4,6 +4,7 @@
 #include "FolderPane.hpp"
 #include "GitWatch.hpp"
 #include "GoBar.hpp"
+#include "InfoPane.hpp"
 #include "LanguageBox.hpp"
 #include "Palettes.hpp"
 #include "PreviewPane.hpp"
@@ -48,6 +49,7 @@
 //   build     src/Shell_build.cpp     the project's scripts, their errors, the space below the text
 //   format    src/Shell_format.cpp    one key, on save, what to install
 //   git       src/Shell_git.cpp       what changed since the last commit, the branch, Plunk
+//   info      src/Shell_info.cpp      the panel about the selected file
 //   disk      src/Shell_disk.cpp      files changed underneath us; unsaved text kept safe
 //   preview   src/Shell_preview.cpp   the page beside the text, and its links
 //   helper    src/Shell_helpers.cpp   painting: title, status, menus
@@ -68,6 +70,7 @@
 //   "What does Build run?"                 core/Project; run by BuildPane
 //   "What is an error in its output?"      core/BuildLog
 //   "What does git say?"                   core/Git; asked by GitWatch; shown by git_look, mark_lines
+//   "Which file is the info about?"        on_selected; what it says: core/FileInfo
 //   "How is Plunk started?"                core/Git: compare_command, from on_compare
 //   "What may a previewed page do?"        PreviewPane; its links: on_preview_link
 //   "Another program wrote to an open file?"  check_disk; the rule is core/DiskNews
@@ -95,7 +98,7 @@ private:
 
     // ── zones ──────────────────────────────────────────────────────────────
     void build_header();                                         // zone
-    void build_body();                                           // zone: tree | tabs or welcome | preview, over the search or the build; the status line
+    void build_body();                                           // zone: tree | tabs or welcome | preview, over the search or the build; the info; the status line
     Glib::RefPtr<Gio::Menu> build_menu();                        // zone
 
     // ── bindings ───────────────────────────────────────────────────────────
@@ -107,6 +110,7 @@ private:
     void bind_find();                                            // bindings: the find bar and the search panel
     void bind_build();                                           // bindings: the scripts' keys and their panel
     void bind_git();                                             // bindings: what makes the marks look again, and comparing
+    void bind_info();                                            // bindings: the panel, and what selects a file
     void bind_format();                                          // bindings: the key and the switches
     void bind_preview();                                         // bindings: the page and the text, each to the other
     void bind_disk();                                            // bindings: what looks at the disk again, and being told to stop
@@ -235,6 +239,15 @@ private:
     void mark_lines_soon();                                      // git
     void on_compare(const std::string& path);                    // git: hand it to Plunk
 
+    // ── the info ───────────────────────────────────────────────────────────
+    void show_info(bool shown);                                  // info: Shift+F9
+    void on_selected(const std::string& path);                   // info: "" is the tab in front
+    void info_soon();                                            // info
+    void look_info();                                            // info: on a thread
+    void paint_info();                                           // info
+    std::string commit_key() const;                              // info
+    void ask_commit();                                           // info: who changed it last
+
     // ── the disk ───────────────────────────────────────────────────────────
     void check_disks();                                          // disk: every tab, if its file looks touched
     void check_disk(const TabPtr& tab);                          // disk: reload, ask, or say it is gone
@@ -280,10 +293,13 @@ private:
     widgets::Button     m_save_button;
     widgets::Button     m_preview_button;
     widgets::Button     m_build_button;
+    widgets::Button     m_info_button;
     widgets::MenuButton m_menu_button;
 
     widgets::Box        m_body;
     widgets::Overlay    m_overlay;      // quick open floats here
+    widgets::Box        m_across;       // all of this | the info
+    InfoPane            m_info;
     widgets::Paned      m_paned;        // the tree | the stack
     FolderPane          m_tree;
     QuickOpenBox        m_quick;
@@ -334,6 +350,16 @@ private:
     OnThread<Lines>     m_lines_work;
     OnThread<std::string> m_compare_work;        // "" when it went well
 
+    std::string         m_info_of;               // the row of the tree it is about; "" = the tab in front
+    std::string         m_info_path;             // the file m_info_plain is about
+    core::Info          m_info_plain;            // without git's part
+    std::size_t         m_info_size = 0;         // of the text it counted
+    bool                m_info_again = false;    // something changed while it was being looked at
+    OnThread<core::Info> m_info_work;
+    std::optional<core::Commit> m_commit;        // the last one that touched it
+    std::string         m_commit_key;            // and of which file and history that is
+    OnThread<std::optional<core::Commit>> m_commit_work;
+
     std::vector<TabPtr> m_tabs;                  // as the strip shows them
     TabPtr              m_tab;                   // the one in front; null on the welcome page
     std::vector<core::Session::Tab> m_closed;    // for Reopen, last at the back
@@ -346,7 +372,7 @@ private:
     bool                m_quitting = false;   // already asked: really close now
     int                 m_dialogs = 0;        // open dialogs of ours
     std::vector<core::OpenTarget> m_waiting;  // files that arrived while one was open
-    sigc::connection    m_say_timer, m_session_timer, m_keep_timer, m_lines_soon;
+    sigc::connection    m_say_timer, m_session_timer, m_keep_timer, m_lines_soon, m_info_timer;
     bool                m_check_later = false;   // the disk had news while a question was up
     std::string         m_said;
 
@@ -357,7 +383,7 @@ private:
     Glib::RefPtr<Gio::SimpleAction> m_recents_clear, m_act_undo, m_act_redo;
     Glib::RefPtr<Gio::SimpleAction> m_act_palette, m_act_undo_choice, m_act_redo_choice;
     Glib::RefPtr<Gio::SimpleAction> m_act_tree, m_act_show_all, m_act_reopen;
-    Glib::RefPtr<Gio::SimpleAction> m_act_preview, m_act_preview_web;
+    Glib::RefPtr<Gio::SimpleAction> m_act_preview, m_act_preview_web, m_act_info;
 
     std::vector<std::pair<const core::Formatter*, Glib::RefPtr<Gio::SimpleAction>>> m_act_format;   // on save, by language
 

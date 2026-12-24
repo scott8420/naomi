@@ -145,6 +145,14 @@ window.look .preview { background-color: @code_ground; }
 window.look .preview-bar { padding: 5px 8px 5px 14px; background-color: @menu; color: @ground_text; font-size: 0.9em; }
 window.look .preview-bar button.small { padding: 0 12px; min-height: 22px; }
 
+/* About the selected file: pulled out of the right edge. */
+window.look .info-pane { background-color: alpha(@code_ground, 0.35); color: @ground_text; box-shadow: inset 1px 0 alpha(@ground_text, 0.10); }
+window.look .info-head { padding: 4px 6px 4px 16px; }
+window.look .info-list { padding: 0 16px 16px 16px; }
+window.look .info-name { font-size: 1.15em; font-weight: 700; }
+window.look .info-title { font-weight: 700; margin-top: 12px; }
+window.look .info-pane label > selection { background-color: @code_selection; color: @code_selection_text; }
+
 /* What a tab has to say about its file: it changed on disk, it is gone. */
 window.look .notice { padding: 7px 8px 7px 14px; background-color: @menu; color: @ground_text; box-shadow: inset 3px 0 @code_keyword; }
 window.look .notice button.small { padding: 0 12px; min-height: 24px; }

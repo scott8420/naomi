@@ -147,6 +147,7 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Folder", "win.open-folder", {"<Ctrl><Shift>o"}, "", "Open a folder"},
         {"Folder", "win.show-tree",   {"F9", "<Ctrl>b"},  "", "Show or hide the folder tree"},
         {"Folder", "win.focus-tree",  {"<Ctrl><Shift>e"}, "", "Go to the folder tree"},
+        {"Folder", "win.show-info",   {"<Shift>F9", "<Alt>Return"}, "", "Show or hide the info about the selected file"},
         {"Folder", "", {}, "F2",     "In the tree: rename"},
         {"Folder", "", {}, "Delete", "In the tree: move to the Trash"},
         {"Folder", "", {}, "Shift+F10", "In the tree: the menu (new file, duplicate, ...)"},

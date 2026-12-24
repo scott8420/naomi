@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.12.0 LANGUAGES C CXX)
+project(naomi VERSION 0.13.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,6 +36,7 @@ add_library(naomi_core STATIC
     src/core/Diff.cpp          # one text to another in small edits
     src/core/Proc.cpp          # the one door for running a program
     src/core/Git.cpp           # the branch, what changed since the last commit, and what it was
+    src/core/FileInfo.cpp      # what there is to know about one file
     src/core/Project.cpp       # what the open folder is, its papers, and its build, selftest and install
     src/core/BuildLog.cpp      # what a build says, and the errors in it
     src/core/Formatters.cpp    # which one for which language, and whether to believe it
@@ -71,6 +72,7 @@ add_executable(naomi_selftest
     tests/test_format.cpp
     tests/test_build.cpp
     tests/test_git.cpp
+    tests/test_info.cpp
     tests/test_edit.cpp
     tests/test_preview.cpp
     tests/test_undo.cpp
@@ -123,6 +125,7 @@ add_executable(naomi
     src/Shell_format.cpp
     src/Shell_git.cpp
     src/Shell_disk.cpp
+    src/Shell_info.cpp
     src/Shell_preview.cpp
     src/Shell_helpers.cpp
     src/Tab.cpp
@@ -135,6 +138,7 @@ add_executable(naomi
     src/FormatRun.cpp          # core/Formatters on a thread
     src/FindBar.cpp            # Ctrl+F, Ctrl+H
     src/SearchPane.cpp         # Ctrl+Shift+F: the folder, on a thread
+    src/InfoPane.cpp           # Shift+F9: about the selected file
     src/BuildPane.cpp          # Ctrl+Shift+B: the project's scripts, and their errors
     src/Trash.cpp              # the desktop's Trash, for core/Files
     src/EditorPane.cpp         # the only file that includes gtksourceview/

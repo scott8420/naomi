@@ -25,6 +25,11 @@ void Shell::build_header() {  // zone
     m_menu_button.set_primary(true);
     header->pack_end(m_menu_button);
 
+    m_info_button.set_icon_name("dialog-information-symbolic");
+    m_info_button.set_action_name("win.show-info");
+    m_info_button.set_tooltip_text("Show or hide the info about the selected file (Shift+F9)");
+    header->pack_end(m_info_button);
+
     m_preview_button.set_icon_name("sidebar-show-right-symbolic");
     m_preview_button.set_action_name("win.show-preview");
     m_preview_button.set_tooltip_text("Show or hide the preview (Ctrl+Shift+V)");
@@ -43,7 +48,7 @@ void Shell::build_header() {  // zone
     set_titlebar(*header);
 }
 
-void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the search or the build; the status line
+void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the search or the build; the info; the status line
     m_strip.set_scrollable(true);
     m_strip.set_show_border(false);
     m_strip.set_focusable(false);   // Ctrl+Z must stay the text's after a click on a tab
@@ -81,7 +86,10 @@ void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the 
     m_paned.set_resize_start_child(false);   // a wider window is more text, not more tree
     m_paned.set_shrink_start_child(false);
     m_paned.set_shrink_end_child(false);
-    m_overlay.set_child(m_paned);
+    m_paned.set_hexpand(true);
+    m_across.append(m_paned);
+    m_across.append(m_info);
+    m_overlay.set_child(m_across);
     m_overlay.add_overlay(m_quick);
     m_overlay.add_overlay(m_language_box);
     m_overlay.set_vexpand(true);
@@ -124,6 +132,7 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     folder->append("Open Folder…", "win.open-folder");
     folder->append("Close Folder", "win.close-folder");
     folder->append("Show Folder", "win.show-tree");
+    folder->append("Show File Info", "win.show-info");
     menu->append_section(folder);
 
     auto keep = Gio::Menu::create();

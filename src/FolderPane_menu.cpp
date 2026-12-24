@@ -53,6 +53,7 @@ void FolderPane::build_menu() {
         if (next >= 0) go_to_row(next, here);
         else if (here) m_list.grab_focus();
     });
+    add("info", false, [this] { if (on_info) on_info(m_target.empty() ? root() : m_target); });
     add("copy-path", false, [this] { if (on_copy_path) on_copy_path(m_target.empty() ? root() : m_target); });
     insert_action_group("tree", group);
 
@@ -70,6 +71,7 @@ void FolderPane::build_menu() {
     git->append("Compare with Last Commit", "tree.compare");
     menu->append_section(git);
     auto rest = Gio::Menu::create();
+    rest->append("Info", "tree.info");
     rest->append("Copy Path", "tree.copy-path");
     rest->append("Show Build Folders", "win.show-all");
     menu->append_section(rest);

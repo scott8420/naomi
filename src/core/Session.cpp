@@ -56,6 +56,7 @@ Session load_session(const std::string& file) {
     s.tree_width = number(j, "tree_width", s.tree_width, 120, 2000);
     s.preview_shown = yes(j, "preview_shown", s.preview_shown);
     s.preview_share = number(j, "preview_share", s.preview_share, 10, 90);
+    s.info_shown = yes(j, "info_shown", s.info_shown);
     s.width      = number(j, "width", s.width, 400, 20000);
     s.height     = number(j, "height", s.height, 300, 20000);
     s.maximized  = yes(j, "maximized", s.maximized);
@@ -68,7 +69,7 @@ bool save_session(const std::string& file, const Session& s, std::string& why) {
     for (const auto& t : s.tabs) tabs.push_back({{"path", t.path}, {"line", t.line}, {"column", t.column}, {"reading", t.reading}});
     const json j = {{"tabs", tabs},           {"active", s.active},         {"folder", s.folder},
                     {"expanded", s.expanded}, {"tree_shown", s.tree_shown}, {"tree_width", s.tree_width},
-                    {"preview_shown", s.preview_shown}, {"preview_share", s.preview_share},
+                    {"preview_shown", s.preview_shown}, {"preview_share", s.preview_share}, {"info_shown", s.info_shown},
                     {"width", s.width},       {"height", s.height},         {"maximized", s.maximized},
                     {"zoom", s.zoom}};
     std::error_code ec;

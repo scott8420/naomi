@@ -45,6 +45,8 @@ int main() {
     test_build();
     std::cout << "\n-- git --\n";
     test_git();
+    std::cout << "\n-- info --\n";
+    test_info();
     std::cout << "\n-- edit --\n";
     test_edit();
     std::cout << "\n-- preview --\n";

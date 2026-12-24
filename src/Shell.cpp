@@ -29,9 +29,12 @@ Shell::Shell()
       m_save_button("shell.save"),
       m_preview_button("shell.preview_button"),
       m_build_button("shell.build_button"),
+      m_info_button("shell.info_button"),
       m_menu_button("shell.menu_button"),
       m_body("shell.body", Gtk::Orientation::VERTICAL),
       m_overlay("shell.overlay"),
+      m_across("shell.across", Gtk::Orientation::HORIZONTAL),
+      m_info("shell.info"),
       m_paned("shell.paned", Gtk::Orientation::HORIZONTAL),
       m_tree("shell.tree"),
       m_quick("shell.quick"),
@@ -82,6 +85,7 @@ void Shell::build_ui() {
     bind_find();
     bind_build();
     bind_git();
+    bind_info();
     bind_format();
     bind_preview();
     bind_disk();

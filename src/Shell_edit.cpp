@@ -69,6 +69,7 @@ void Shell::dress(Tab& tab) {  // edit: once its text is there, and whenever its
 void Shell::check_rules() {  // edit: an .editorconfig may have been written
     for (const auto& t : m_tabs) if (!t->asleep) t->pane.set_rules(core::editor_rules(t->doc.path));
     if (m_tab) update_status();
+    info_soon();
 }
 
 std::string Shell::language_as(const Tab& tab, const std::string& path) const {  // edit
@@ -99,6 +100,7 @@ void Shell::on_language_chosen(const std::optional<std::string>& id, const std::
 void Shell::language_changed(const std::string& file) {  // edit: chosen, undone or redone
     for (const auto& t : m_tabs) if (!t->asleep && known_as(*t) == file) dress(*t);
     update_status();
+    info_soon();
     save_languages();
 }
 

@@ -18,6 +18,7 @@ void test_replace();       // test_replace.cpp     replacing inside files, tabs 
 void test_format();        // test_format.cpp      running a program, small edits, each tool's answer
 void test_build();         // test_build.cpp       a project's scripts, live output, errors to places, edited since
 void test_git();           // test_git.cpp         the branch, the marks, the last commit's text; a repository that bites
+void test_info();          // test_info.cpp        what the info panel says of a file
 void test_edit();          // test_edit.cpp        comment, duplicate, .editorconfig, languages by hand
 void test_preview();       // test_preview.cpp     Markdown to HTML and its lines, links, what a page asks for
 void test_undo();         // test_undo.cpp        the journal, on the seed's demo model

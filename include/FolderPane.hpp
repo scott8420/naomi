@@ -46,12 +46,14 @@ public:
     void moved(const std::string& from, const std::string& to);
     void select(const std::string& path);             // opens the way to it
     void focus_list();
+    std::string selected() const;                     // "" = nothing
 
     std::function<void(const std::string& path)> on_open;
     std::function<void(const std::string& folder, const std::string& name, bool is_folder)> on_new;
     std::function<void(const std::string& path, const std::string& name)> on_rename;
     std::function<void(const std::string& path)> on_duplicate, on_trash, on_copy_path;
-    std::function<void(const std::string& path)> on_compare;
+    std::function<void(const std::string& path)> on_compare, on_info;
+    std::function<void(const std::string& path)> on_selected;   // another row, or "" for none
     std::function<void(const std::string& message)> on_say;
 
     // What git says of a path; a repository's own folder has a branch, too.
@@ -74,7 +76,6 @@ private:
     void press(const std::string& path);              // open it, or open / shut it
     bool key(guint keyval, Gdk::ModifierType state);
     void toggle(const core::FolderTree::Row& row);
-    std::string selected() const;                     // "" = nothing
     void go_to_row(int row, bool focus);
     void show_menu(const std::string& path, double x, double y);
     void ask_name(const std::string& heading, const std::string& button, const std::string& folder,

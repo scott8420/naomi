@@ -104,6 +104,7 @@ void FolderPane::build_list() {
     m_selection = Gtk::SingleSelection::create(m_items);
     m_selection->set_autoselect(false);
     m_selection->set_can_unselect(true);
+    m_selection->property_selected().signal_changed().connect([this] { if (on_selected) on_selected(selected()); });
 
     auto factory = Gtk::SignalListItemFactory::create();
     factory->signal_setup().connect([this](const Glib::RefPtr<Gtk::ListItem>& li) {

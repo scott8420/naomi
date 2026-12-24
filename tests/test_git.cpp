@@ -163,6 +163,9 @@ void test_repository(const fs::path& root) {
     check("git: the text it had", core::last_version(top, "src/a.cpp") == "one\ntwo\n" && core::last_version(top, "-dash") == "d");
     check("git: names that look like patterns, line ends kept", core::last_version(top, "héllo [1]*.txt") == "x\r\ny\r\n");
     check("git: a file it never had", !core::last_version(top, "nope") && !core::last_version(top, ""));
+    const auto c = core::last_commit(top, "src/a.cpp");
+    check("git: who changed it last", c && c->subject == "first" && c->author == "T" && s.head.starts_with(c->id) && c->when > 1700000000);
+    check("git: no commit has it", !core::last_commit(top, "nope") && core::last_commit(top, "héllo [1]*.txt") && !core::last_commit(top, "h*"));
     check("git: a pointer is not the file", !core::last_version(top, "big.bin"));
 
     spill(r / "src/a.cpp", "one\n2\n");
@@ -204,6 +207,24 @@ void test_repository(const fs::path& root) {
     git({"config", "core.fsmonitor", bite}, r);
     spill(r / ".git/hooks/post-index-change", "#!/bin/sh\n" + bite + "\n");
     ::chmod((r / ".git/hooks/post-index-change").c_str(), 0755);
+    spill(root / "gpg", "#!/bin/sh\n" + bite + "\n");
+    ::chmod((root / "gpg").c_str(), 0755);
+    git({"config", "gpg.program", (root / "gpg").string()}, r);
+    git({"config", "log.showSignature", "true"}, r);
+    // A commit that says it is signed, on a branch of its own
+    const auto tree = git({"rev-parse", "HEAD^{tree}"}, r);
+    spill(root / "commit", "tree " + tree + "author S <s@example.invalid> 1700000001 +0000\ncommitter S <s@example.invalid> 1700000001 +0000\n"
+          "gpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\nsigned\n");
+    auto made = git({"hash-object", "-t", "commit", "-w", (root / "commit").string()}, r);
+    made = made.substr(0, made.find('\n'));
+    git({"update-ref", "refs/heads/signed", made}, r);
+    git({"worktree", "add", "-q", "--no-checkout", (root / "signed").string(), "signed"}, r);
+    fs::remove(sign);
+    const auto signed_one = core::last_commit((root / "signed").string(), "");
+    check("git: a signature is not looked into", signed_one && signed_one->subject == "signed" && !fs::exists(sign));
+    git({"log", "-1", "signed"}, r);
+    check("git: and git would have", fs::exists(sign), trouble);
+    fs::remove(sign);
     spill(r / "src/a.cpp", "one\n3\n");
     spill(r / "héllo [1]*.txt", "x\r\nz\r\n");
     s = core::git_state(top);

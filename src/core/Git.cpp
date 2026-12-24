@@ -5,6 +5,7 @@
 #include "core/Workspace.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <sstream>
 #include <string_view>
@@ -191,6 +192,16 @@ std::optional<std::string> last_version(const std::string& top, const std::strin
     auto r = run(git(top, {"cat-file", "--filters", "HEAD:" + name}, off), stop);
     if (!r.ok() || r.out.starts_with("version https://git-lfs.github.com/")) return std::nullopt;
     return std::move(r.out);
+}
+
+std::optional<Commit> last_commit(const std::string& top, const std::string& name, const std::function<bool()>& stop) {
+    // showSignature would start the gpg.program a repository names
+    const auto r = run(git(top, {"-c", "log.showSignature=false", "log", "-1", "--no-show-signature", "--no-color", "--no-ext-diff",
+                                 "--no-textconv", "--encoding=UTF-8", "--format=%h%x00%an%x00%at%x00%s", "HEAD", "--", name.empty() ? "." : name}), stop);
+    if (!r.ok()) return std::nullopt;
+    const auto words = pieces(r.out.substr(0, r.out.find('\n')), '\0');
+    if (words.size() < 3) return std::nullopt;   // no such commit; a subject may be empty
+    return Commit{words[0], words[1], words.size() > 3 ? words[3] : "", std::strtoll(words[2].c_str(), nullptr, 10)};
 }
 
 std::vector<std::string> compare_command(const std::string& program, const std::string& was, const std::string& now) {

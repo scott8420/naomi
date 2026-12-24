@@ -105,6 +105,7 @@ void Shell::check_disk(const TabPtr& tab) {  // disk
 }
 
 void Shell::mark_saved(const TabPtr& tab) {  // disk: this text is what the disk has
+    info_soon();
     tab->parted = false;
     tab->pane.set_saved();
     tab->pane.on_modified();   // GTK is silent if it thought so already

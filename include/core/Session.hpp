@@ -23,6 +23,7 @@ struct Session {
     int                      tree_width = 250;
     bool                     preview_shown = false;   // for the files that have one
     int                      preview_share = 50;      // the text's part of the width, in hundredths
+    bool                     info_shown = false;      // about the selected file
     int                      width = 1100, height = 760;
     bool                     maximized = false;
     int                      zoom = 100;       // the code's, in hundredths of its font's size

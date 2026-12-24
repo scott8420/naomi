@@ -50,6 +50,7 @@ void Shell::follow_git() {  // git: which repositories are in view
 
 void Shell::on_git_news() {  // git
     m_tree.repaint();
+    if (m_info.out()) { paint_info(); ask_commit(); }
     update_status();
     mark_lines();
 }

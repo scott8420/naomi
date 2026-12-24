@@ -58,6 +58,7 @@ void Shell::bind_tab(const TabPtr& tab) {  // bindings
         if (t != m_tab.get()) return;
         if (t->doc.dirty && m_said.starts_with("Saved")) { m_said.clear(); update_status(); }   // not any more
         update_title();
+        info_soon();
     };
     t->pane.on_caret      = [this, t] { if (t == m_tab.get()) update_status(); };
     t->pane.on_undo_state = [this, t] { if (t == m_tab.get()) update_undo(); };
@@ -65,6 +66,7 @@ void Shell::bind_tab(const TabPtr& tab) {  // bindings
         t->keep_due = true;
         keep_soon();
         if (t == m_tab.get()) { m_preview.text_changed(); mark_lines_soon(); }
+        if (m_info.out() && (t == m_tab.get() || t->doc.path == m_info_path)) info_soon();
     };
     t->watch.on_news = [this, weak = std::weak_ptr(tab)] { if (const auto alive = weak.lock()) check_disk(alive); };
     t->pane.on_scroll = [this, t] {
@@ -225,10 +227,24 @@ void Shell::bind_git() {  // bindings
     m_git.on_trouble   = [this](const std::string& why) { say("Changes are not marked, because git says: " + why); };
     m_tree.git_look    = [this](const std::string& path) { return git_look(path); };
     m_tree.on_folders  = [this] { follow_git(); };
-    m_tree.on_written  = [this] { m_git.soon(); };
+    m_tree.on_written  = [this] { m_git.soon(); info_soon(); };
     m_tree.on_compare  = [this](const std::string& path) { on_compare(core::tidy_path(path)); };
     // What happened in a folder that is shut, or on a disk that doesn't say.
     property_is_active().signal_changed().connect([this] { if (property_is_active()) m_git.soon(); });
+}
+
+void Shell::bind_info() {  // bindings
+    m_act_info = add_action_bool("show-info", [this] { show_info(!m_info.out()); }, false);
+    m_info.on_closed   = [this] { show_info(false); };
+    m_tree.on_selected = [this](const std::string& path) { on_selected(path); };
+    m_tree.on_info     = [this](const std::string& path) { on_selected(path); show_info(true); };
+    property_focus_widget().signal_changed().connect([this] {   // back in the text, or in the tree again
+        auto* w = get_focus();
+        if (!w) return;
+        if (w->is_ancestor(m_tree)) on_selected(m_tree.selected());
+        else if (m_tab && w->is_ancestor(m_tab->page)) on_selected("");
+    });
+    property_is_active().signal_changed().connect([this] { if (property_is_active()) info_soon(); });
 }
 
 void Shell::bind_format() {  // bindings

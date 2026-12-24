@@ -53,6 +53,11 @@ GitState parse_git_status(const std::string& top, const std::string& out);   // 
 // if it isn't there, or if git keeps only a pointer to it (LFS).
 std::optional<std::string> last_version(const std::string& top, const std::string& name, const std::function<bool()>& stop = {});
 
+// The last commit that touched a file or folder; "" is the whole repository.
+// Nothing if none did: it is new, or ignored.
+struct Commit { std::string id, author, subject; long long when = 0; };
+std::optional<Commit> last_commit(const std::string& top, const std::string& name, const std::function<bool()>& stop = {});
+
 // ── Comparing is another program's work ────────────────────────────────────
 inline constexpr const char* kComparer = "plunk";
 std::vector<std::string> compare_command(const std::string& program, const std::string& was, const std::string& now);
