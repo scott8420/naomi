@@ -22,6 +22,7 @@ DEPS=(
     "req|pc:md4c|md4c (reads Markdown)|md4c-devel|libmd4c-dev|md4c"
     "req|pc:webkitgtk-6.0|WebKitGTK 6 (shows the preview)|webkitgtk6.0-devel|libwebkitgtk-6.0-dev|webkitgtk-6.0"
     "req|pc:vte-2.91-gtk4|VTE for GTK 4 (the terminal)|vte291-gtk4-devel|libvte-2.91-gtk4-dev|vte4"
+    "opt|cmd:clangd|clangd (marks errors in C and C++ while you type)|clang-tools-extra|clangd|clang"
     "opt|cmd:clang-format|clang-format (formats C and C++)|clang-tools-extra|clang-format|clang"
     "opt|cmd:black|black (formats Python)|black|black|python-black"
     "opt|cmd:shfmt|shfmt (formats shell scripts)|-|shfmt|shfmt"

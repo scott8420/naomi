@@ -75,6 +75,21 @@ Menu > Edit > Format on Save has a switch for each. All are off but C and C++, w
 only happens in a project with a `.clang-format`. A save always saves, formatted
 or not.
 
+## Errors while you type
+
+In C and C++ they are underlined, with a dot beside the line. Rest the mouse on one to read
+it; `Ctrl+F8` goes to the next. This needs `clangd` (Fedora: `sudo dnf install
+clang-tools-extra`), and Naomi says so if it isn't there.
+
+clangd must know how the project is built: a `compile_commands.json` beside the code or in its
+`build/`. CMake writes one if `CMakeLists.txt` has this below `project()`:
+
+    set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+Without one, a file that needs only the standard headers is still checked; for any other
+the status line says "Not checked". If clangd crashes or hangs, Naomi starts it again and
+your typing goes on. Settings has a switch for it all.
+
 ## Building
 
 `Ctrl+Shift+B` saves the project's files and runs its `build.sh`; the panel also
@@ -128,7 +143,7 @@ keep.
 
 ## Settings
 
-`Ctrl+,` has the palette, the font, and what is formatted on save. They are kept
+`Ctrl+,` has the palette, the font, marking errors while you type, and what is formatted on save. They are kept
 in `~/.config/naomi/settings.json`.
 
 ## About

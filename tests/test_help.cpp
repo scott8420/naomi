@@ -1,4 +1,5 @@
 #include "core/Lsp.hpp"
+#include "core/Preview.hpp"
 #include "core/Proc.hpp"
 #include "core/Rpc.hpp"
 #include "core/Servers.hpp"
@@ -82,7 +83,7 @@ int fake_server(const std::string& mode) {
             } else if (method.empty()) {   // what we asked
                 if (m.value("id", "") != "q1" || m["result"] != json::array({nullptr, nullptr})) ++wrong;
                 put({{"jsonrpc", "2.0"}, {"id", "q2"}, {"method", "no/such"}});
-                if (m.contains("error")) return wrong == 1 ? 7 : 8;   // the second answer: a refusal, as it should be
+                if (m.contains("error") && wrong == 1) return 0;   // the second answer: a refusal, as it should be
             } else if (m.contains("id"))
                 put({{"jsonrpc", "2.0"}, {"id", m["id"]}, {"error", {{"code", -32601}, {"message", "no"}}}});
         }
@@ -193,6 +194,8 @@ void test_places() {
         check("faults: not what it should be is nothing: " + odd, core::faults_in(odd, "text", U::Utf8).empty());
     const auto bare = core::faults_in("[{\"message\": \"x\", \"range\": [1], \"severity\": \"high\", \"code\": 12}]", "text", U::Utf8);
     check("faults: only the words is enough", told(bare) == "E1:0-1 " && bare[0].code == "12", told(bare));
+    const auto promise = core::faults_in("[{\"message\": \"no 'x'; did you mean 'y'? (fix available)\\nmore\"}]", "text", U::Utf8);
+    check("faults: no word of a fix that can't be had", promise.size() == 1 && promise[0].message == "no 'x'; did you mean 'y'?\nmore", promise.empty() ? "" : promise[0].message);
     json many = json::array();
     for (int i = 0; i < 3000; ++i) many.push_back({{"message", "m"}, {"severity", i == 2999 ? 1 : 2}, {"range", {{"start", {{"line", i}, {"character", 0}}}, {"end", {{"line", i}, {"character", 1}}}}}});
     std::string lines;
@@ -219,7 +222,10 @@ void test_servers(const fs::path& dir) {
     check("flags: the nearest", core::flags_file(file) == dir / "p/src/compile_flags.txt");
     const auto& clangd = *core::server_for("cpp");
     check("flags: a guess is C++23, and only for C++", core::guessed_command(clangd, "cpp", file).at(1) == "-std=c++2b" && core::guessed_command(clangd, "c", file).empty());
-    check("flags: a header that isn't found spoils the guess", core::guess_failed({{core::Severity::Error, 0, 1, 1, "x", "pp_file_not_found"}}) && !core::guess_failed({{}}) && !core::guess_failed({}));
+    std::vector<core::Fault> faults(1);
+    const bool other = core::guess_failed(faults);
+    faults[0].code = "pp_file_not_found";
+    check("flags: a header that isn't found spoils the guess", core::guess_failed(faults) && !other && !core::guess_failed({}));
 
     core::Falls falls;
     const auto t = Clock::now();
@@ -335,7 +341,7 @@ void test_clangd(const fs::path& dir) {
     Watched w(std::move(c), 20s);
     const auto guess = core::guessed_command(s, "cpp", file);
 
-    const std::string good = "#include <expected>\n#include \"part.hpp\"\nstd::expected<int, int> f() { return part(); }\n";
+    const std::string good = "#include <string>\n#include \"part.hpp\"\nstatic_assert(__cplusplus > 202002L); std::string s(part(), 'x');\n";
     w.lsp->show(file, "cpp", 1, good, guess);
     const auto a = w.about(1, 60s);
     check("clangd: C++23 and nothing wrong", a && a->faults.empty(), a ? told(a->faults) + (a->faults.empty() ? "" : a->faults[0].message) : "nothing came");

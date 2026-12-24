@@ -94,6 +94,7 @@ void test_files() {
             all["(on save)"] = b.settings.get("format_on_save.cpp").value_or("");
             all["(font)"] = b.settings.get(choices::kFont).value_or("");
             all["(all)"] = b.settings.get(choices::kShowAll).value_or("");
+            all["(typing)"] = b.settings.get(choices::kCheckTyping).value_or("");
             all["(language)"] = b.languages.of(b.at("a.txt")).value_or("");
             return all;
         };

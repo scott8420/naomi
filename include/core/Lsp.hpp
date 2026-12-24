@@ -52,8 +52,7 @@ private:
 };
 
 // ── the pure parts (tested on their own) ───────────────────────────────────
-std::string file_uri(const std::string& path);
-std::string path_in(const std::string& uri);                 // "" if it is no file here
+std::string path_in(const std::string& uri);                 // back from core/Preview's file_uri; "" if it is no file here
 std::string lsp_language(const std::string& language, const std::string& path);   // LSP's name for GtkSourceView's id
 enum class Units { Utf8, Utf16, Utf32 };                     // what the server counts a line in
 // The "diagnostics" of a message, as JSON, about `text`. Nothing wrong with any part

@@ -189,6 +189,7 @@ void LanguageHelp::fell(const core::Server& s, const core::Lsp::Ended& e) {
             doc.report.faults.clear();
             give(path, doc);
         }
+        if (on_say) on_say(s.program + " keeps stopping, so errors aren't marked. A click on “Not checked” tries again");
         return;
     }
     r.fell = true;

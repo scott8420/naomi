@@ -16,8 +16,8 @@ namespace naomi {
 
 namespace {
 // How many files the servers are told about, those looked at last: each costs one
-// some hundred MB if it includes GTK, and a tab nobody looks at needs no errors.
-constexpr std::size_t kFollowed = 4;
+// 300 MB if it includes GTK, and a tab nobody looks at needs no errors.
+constexpr std::size_t kFollowed = 3;
 
 std::string counted(int n, const std::string& what) { return std::to_string(n) + " " + what + (n == 1 ? "" : "s"); }
 std::string install(const core::Server& s) {

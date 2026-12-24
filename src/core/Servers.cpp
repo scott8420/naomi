@@ -37,7 +37,7 @@ std::string flags_file(const std::string& path) {
 
 std::vector<std::string> guessed_command(const Server& s, const std::string& language, const std::string& path) {
     if (s.id != "clangd" || (language != "cpp" && language != "cpphdr")) return {};
-    std::vector<std::string> c{"clang++", "-std=c++2b"};   // the name every clang since 14 knows C++23 by
+    std::vector<std::string> c{"clang++", "-std=c++2b", "-Wall"};   // the name every clang since 14 knows C++23 by
     if (language == "cpphdr") c.push_back("-xc++-header");
     c.push_back(path);
     return c;

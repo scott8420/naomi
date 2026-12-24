@@ -87,7 +87,9 @@ std::string EditorPane::faults_at(int x, int y, bool keyboard) const {
     bool whole_line = false;
     if (!keyboard) {
         gtk_text_view_window_to_buffer_coords(tv, GTK_TEXT_WINDOW_WIDGET, x, y, &bx, &by);
-        whole_line = gtk_text_view_get_window_type_at(tv, x, y) == GTK_TEXT_WINDOW_LEFT;
+        GdkRectangle seen;
+        gtk_text_view_get_visible_rect(tv, &seen);
+        whole_line = bx < seen.x;   // in the margin
         if (whole_line) gtk_text_view_get_line_at_y(tv, &at, by, &top);
         else if (!gtk_text_view_get_iter_at_position(tv, &at, nullptr, bx, by)) return {};
     }

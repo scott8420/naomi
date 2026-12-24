@@ -1,5 +1,6 @@
 #include "core/Lsp.hpp"
 
+#include "core/Preview.hpp"   // file_uri
 #include "core/Rpc.hpp"
 #include "json.hpp"
 
@@ -87,6 +88,8 @@ std::vector<Fault> read_faults(const json& all, const std::string& text, Units u
     for (const auto& d : all) {
         Fault f;
         f.message = words(d, "message");
+        for (const std::string fix : {" (fix available)", " (fixes available)"})   // clangd's; a promise Naomi can't keep yet
+            if (const auto at = f.message.find(fix); at != std::string::npos) f.message.erase(at, fix.size());
         while (!f.message.empty() && (f.message.back() == '\n' || f.message.back() == ' ')) f.message.pop_back();
         if (f.message.empty()) continue;
         const auto& code = part(d, "code");
@@ -119,17 +122,6 @@ std::vector<Fault> read_faults(const json& all, const std::string& text, Units u
 }  // namespace
 
 // ── The pure parts ─────────────────────────────────────────────────────────
-
-std::string file_uri(const std::string& path) {
-    static constexpr char hex[] = "0123456789ABCDEF";
-    std::string out = "file://";
-    for (const char c : path) {
-        const auto u = static_cast<unsigned char>(c);
-        if ((u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') || (u >= '0' && u <= '9') || std::string_view("/-._~").contains(c)) out += c;
-        else { out += '%'; out += hex[u >> 4]; out += hex[u & 15]; }
-    }
-    return out;
-}
 
 std::string path_in(const std::string& uri) {
     constexpr std::string_view scheme = "file://";
