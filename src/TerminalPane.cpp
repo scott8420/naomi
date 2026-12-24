@@ -61,6 +61,7 @@ TerminalPane::TerminalPane(std::string_view name)
     m_shut.add_css_class("tool");
     for (Gtk::Widget* w : std::initializer_list<Gtk::Widget*>{&m_note, &m_home_button, &m_shut}) m_row.append(*w);
     widgets::Box::append(m_row);
+    m_row.set_size_request(-1, 38);   // the same with and without the button
     build_view();
     build_menu();
     m_scroll.set_vexpand(true);

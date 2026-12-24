@@ -128,11 +128,11 @@ EditorPane::EditorPane(std::string_view name)
     set_vexpand(true);
     gtk_scrolled_window_set_child(gobj(), GTK_WIDGET(m->view));
 
-    get_vadjustment()->signal_changed().connect([this] {
+    m->sized = get_vadjustment()->signal_changed().connect([this] {
         settle();
         if (m->driven < 0 && on_scroll) on_scroll();   // it has a size now, or another
     });
-    get_vadjustment()->signal_value_changed().connect([this] {
+    m->scrolled = get_vadjustment()->signal_value_changed().connect([this] {
         if (std::abs(get_vadjustment()->get_value() - m->driven) < 1) return;
         m->driven = -1;
         if (on_scroll) on_scroll();
@@ -181,6 +181,8 @@ EditorPane::EditorPane(std::string_view name)
 }
 
 EditorPane::~EditorPane() {
+    m->sized.disconnect();      // GTK may still be measuring the view, and says so after we have gone
+    m->scrolled.disconnect();
     m->settle_soon.disconnect();
     m->undone.disconnect();
     for (const auto id : m->signals) g_signal_handler_disconnect(m->buffer, id);

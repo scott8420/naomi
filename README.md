@@ -10,7 +10,7 @@ one CSS file.
   the app repaints.
 
 **Status:** it opens files and a folder, colours them, saves them safely, finds
-and replaces, formats, builds, marks what changed in git, wears a palette, shows Markdown, HTML and SVG beside the text,
+and replaces, formats, builds, has a terminal, marks what changed in git, wears a palette, shows Markdown, HTML and SVG beside the text,
 and keeps what you haven't saved through a crash.
 
 ## The folder
@@ -81,7 +81,17 @@ of the output that names a file can be clicked too. `Ctrl+Shift+M` shows or hide
 the panel.
 
 Naomi runs the scripts of the folder you opened, or of `NAME` inside a
-`NAME-project`. They have no terminal, so one that asks for a password fails.
+`NAME-project`. They have no terminal, so one that asks for a password fails: run
+that one in the terminal.
+
+## The terminal
+
+``Ctrl+` `` opens your own shell below the text, in the project's folder; pressed there,
+it hides it again, and what runs goes on. While you are in it, `Ctrl` and a letter,
+`Alt` and the F keys are the shell's, not Naomi's. `Ctrl+Shift+C` and
+`Ctrl+Shift+V` copy and paste. It wears the palette, the code's font and the zoom. If
+the shell is somewhere else, the Project Folder button brings it back. Quitting while
+something runs in it asks first.
 
 ## Git
 
@@ -131,4 +141,4 @@ has a mistake the last good look stays and the status line names the line.
 `./build/naomi_selftest` checks the core without a display. `NAOMI_LOG=info
 naomi FILE` says what it is doing.
 
-Built on the Cairn starter with gtkmm 4, GtkSourceView 5, WebKitGTK 6, md4c and C++23. MIT license.
+Built on the Cairn starter with gtkmm 4, GtkSourceView 5, WebKitGTK 6, VTE, md4c and C++23. MIT license.
