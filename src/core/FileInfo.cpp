@@ -167,9 +167,7 @@ Info file_info(const InfoAsk& ask) {
     if (is_link) file.rows.push_back({"Link to", to});
     file.rows.push_back({"In", ask.shown_folder.empty() ? path.parent_path().string() : ask.shown_folder});
     file.rows.push_back({"Modified", time_words(st.st_mtim.tv_sec)});
-    struct statx more{};
-    if (::statx(AT_FDCWD, ask.path.c_str(), 0, STATX_BTIME, &more) == 0 && (more.stx_mask & STATX_BTIME) && more.stx_btime.tv_sec > 0)
-        file.rows.push_back({"Created", time_words(more.stx_btime.tv_sec)});
+    // No "Created": a safe save makes a new file and swaps it in, so the disk would say the last save.
     file.rows.push_back({"You can", access_words(ask.path, folder)});
     file.rows.push_back({"Permissions", mode_words(st.st_mode)});
     const std::string user = user_name(st.st_uid), group = group_name(st.st_gid);

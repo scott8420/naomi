@@ -65,6 +65,7 @@ InfoPane::InfoPane(std::string_view name)
     m_panel.append(m_scroller);
     m_panel.add_css_class("info-pane");
     m_panel.set_size_request(290, -1);
+    set_hexpand(false);   // the labels would like it to, and it would keep half of the text's room
     set_child(m_panel);
 
     auto keys = Gtk::EventControllerKey::create();
