@@ -7,10 +7,12 @@
 #include "core/Palette.hpp"
 #include "core/Preview.hpp"
 #include "core/Search.hpp"
+#include "core/Servers.hpp"
 #include "widgets/Widgets.hpp"
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -20,7 +22,8 @@
 // strings. src/EditorPane.cpp is the ONLY file that includes gtksourceview/
 // (there is no gtkmm wrapper for GtkSourceView 5, so it uses the C API).
 //
-// src/EditorPane_text.cpp has the half that is any text view's.
+// src/EditorPane_text.cpp has the half that is any text view's, and
+// src/EditorPane_faults.cpp the errors underlined in it.
 //
 // It knows nothing about files on disk. The Shell hands it text and a name to
 // colour by, and asks for the text back.
@@ -63,6 +66,12 @@ public:
 
     // Marked in the margin: new, changed, and where lines were taken out.
     void set_changes(const std::vector<core::LineChange>& changes);
+
+    // ── what a language server finds wrong ─────────────────────────────────
+    void check(bool on);                    // is this text checked? Then there is a strip for the marks, left of the numbers
+    void set_faults(const std::vector<core::Fault>& faults);     // about the text as it is now. They move with it from here on
+    std::pair<int, int> faults() const;     // how many errors and warnings are still there
+    std::optional<core::Fault> step_fault(int by);               // to the next error or warning, round and round; nothing: there is none
 
     // Turns the pane into one side of a comparison, for good: read-only, each line
     // with its own file's number, the gaps shaded. set_language_for comes next.
@@ -119,6 +128,9 @@ private:
     void tag_side();                        // show_side's colours: where,
     void colour_side();                     // and which
     void copy_without_gaps();
+    void explain_faults();                  // when the mouse rests on one
+    std::string faults_at(int x, int y, bool keyboard) const;
+    void colour_faults();
     void recolour();                        // from scratch
     void scroll_to_caret(double down = 0.35);   // 0: the top of the view, 1: the bottom
     void scroll_to_goal();

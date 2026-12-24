@@ -56,6 +56,7 @@ Shell::Shell()
       m_status("shell.status", Gtk::Orientation::HORIZONTAL, 16),
       m_status_left("shell.status.left"),
       m_status_branch("shell.status.branch"),
+      m_status_help("shell.status.help"),
       m_status_place("shell.status.place"),
       m_status_language("shell.status.language"),
       m_status_right("shell.status.right"),
@@ -88,6 +89,7 @@ void Shell::build_ui() {
     bind_build();
     bind_terminal();
     bind_git();
+    bind_help();
     bind_info();
     bind_format();
     bind_preview();

@@ -31,6 +31,7 @@ public:
         std::string                  palette;    // its id
         std::optional<std::string>   font;
         bool                         show_all = false;
+        bool                         check_typing = true;
         std::vector<bool>            on_save;    // as core::formatters()
     };
 
@@ -41,6 +42,7 @@ public:
     std::function<void(const std::string& id)>                palette_chosen;
     std::function<void(const std::optional<std::string>&)>    font_chosen;
     std::function<void(bool)>                                 show_all_chosen;
+    std::function<void(bool)>                                 check_typing_chosen;
     std::function<void(const core::Formatter&, bool)>         on_save_chosen;
     std::function<void(bool redo)>                            undo_asked;
 
@@ -54,6 +56,7 @@ private:
     widgets::Button               m_font_back;
     std::unique_ptr<Gtk::FontDialogButton> m_font;
     widgets::Switch               m_show_all;
+    widgets::Switch               m_check_typing;
     std::vector<std::unique_ptr<widgets::Switch>> m_on_save;
 
     std::vector<core::ShelfItem>  m_shelf;

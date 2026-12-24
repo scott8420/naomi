@@ -159,6 +159,7 @@ void Shell::on_settings() {  // handler
         w->palette_chosen  = [this](const std::string& id) { on_palette(id); };
         w->font_chosen     = [this](const std::optional<std::string>& name) { core::choices::font(m_choices, m_desk, name); };
         w->show_all_chosen = [this](bool on) { core::choices::show_all(m_choices, m_desk, on); };
+        w->check_typing_chosen = [this](bool on) { core::choices::check_typing(m_choices, m_desk, on); };
         w->on_save_chosen  = [this](const core::Formatter& f, bool on) { on_format_on_save(f, on); };
         w->undo_asked      = [this](bool redo) { on_undo_choice(redo); };
         m_settings_window = std::move(w);

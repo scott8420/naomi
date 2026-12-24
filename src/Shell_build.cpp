@@ -80,6 +80,7 @@ void Shell::on_problem(const core::Problem& p) {  // build
 void Shell::on_built(const std::string& verdict) {  // build
     if (auto lg = log::get(log::Area::Io)) lg->info("{}", verdict);
     find_project();   // the selftest may be there now
+    m_help.look_again();
     say(verdict);
 }
 

@@ -48,7 +48,7 @@ GtkSourceStyleScheme* make_scheme(const core::Palette& p) {
 }
 
 GtkSourceStyleScheme* g_scheme = nullptr;   // what mix() made last; ours to keep
-GdkRGBA g_new, g_changed, g_gone, g_dim;    // and the margin's
+GdkRGBA g_new, g_changed, g_gone, g_dim, g_warning;   // and the margin's
 
 // ── The margin: a strip between the line numbers and the text ──────────────
 struct Margin {
@@ -84,6 +84,51 @@ void margin_line(GtkSourceGutterRenderer* self, GtkSnapshot* snapshot, GtkSource
 
 void margin_init(Margin*) {}
 void margin_class_init(MarginClass* c) { c->parent.snapshot_line = margin_line; }
+
+// ── The dots left of the numbers: lines with something wrong ───────────────
+struct Dots {
+    GtkSourceGutterRenderer parent;
+    const std::function<std::vector<std::pair<int, core::Severity>>()>* ask;   // the pane's: the lines, from 0, in order
+    std::vector<std::pair<int, core::Severity>>* lines;                        // as of this drawing
+};
+struct DotsClass { GtkSourceGutterRendererClass parent; };
+G_DEFINE_TYPE(Dots, dots, GTK_SOURCE_TYPE_GUTTER_RENDERER)
+
+constexpr int kDots = 14;
+
+void dots_begin(GtkSourceGutterRenderer* self, GtkSourceGutterLines*) {
+    auto* d = reinterpret_cast<Dots*>(self);
+    *d->lines = d->ask ? (*d->ask)() : std::vector<std::pair<int, core::Severity>>{};
+}
+
+void dots_line(GtkSourceGutterRenderer* self, GtkSnapshot* snapshot, GtkSourceGutterLines* lines, guint at) {
+    const auto& all = *reinterpret_cast<Dots*>(self)->lines;
+    auto worst = core::Severity::Note;   // which has no dot
+    for (auto it = std::lower_bound(all.begin(), all.end(), static_cast<int>(at), [](const auto& l, int n) { return l.first < n; });
+         it != all.end() && it->first == static_cast<int>(at); ++it) worst = std::min(worst, it->second);
+    if (worst == core::Severity::Note) return;
+    int y = 0, height = 0;
+    gtk_source_gutter_lines_get_line_yrange(lines, at, GTK_SOURCE_GUTTER_RENDERER_ALIGNMENT_MODE_FIRST, &y, &height);
+    const bool error = worst == core::Severity::Error;   // round, or a small square: not only by its colour
+    const float size = error ? 8.0f : 6.0f;
+    const graphene_rect_t r = GRAPHENE_RECT_INIT((kDots - size) / 2, static_cast<float>(y) + (static_cast<float>(height) - size) / 2, size, size);
+    GskRoundedRect round;
+    gsk_rounded_rect_init_from_rect(&round, &r, error ? size / 2 : 1.0f);
+    gtk_snapshot_push_rounded_clip(snapshot, &round);
+    gtk_snapshot_append_color(snapshot, error ? &g_gone : &g_warning, &r);
+    gtk_snapshot_pop(snapshot);
+}
+
+void dots_init(Dots* d) { d->lines = new std::vector<std::pair<int, core::Severity>>; }
+void dots_finalize(GObject* self) {
+    delete reinterpret_cast<Dots*>(self)->lines;
+    G_OBJECT_CLASS(dots_parent_class)->finalize(self);
+}
+void dots_class_init(DotsClass* c) {
+    c->parent.begin = dots_begin;
+    c->parent.snapshot_line = dots_line;
+    G_OBJECT_CLASS(c)->finalize = dots_finalize;
+}
 
 // ── A comparison's line numbers: its file's, and none beside a gap ─────────
 struct Numbers {
@@ -189,6 +234,12 @@ EditorPane::EditorPane(std::string_view name)
     reinterpret_cast<Margin*>(m->margin)->changes = &m->changes;
     gtk_widget_set_size_request(m->margin, kMargin, -1);
     gtk_source_gutter_insert(gtk_source_view_get_gutter(m->view, GTK_TEXT_WINDOW_LEFT), GTK_SOURCE_GUTTER_RENDERER(m->margin), 0);
+    m->strip = GTK_WIDGET(g_object_new(dots_get_type(), nullptr));
+    reinterpret_cast<Dots*>(m->strip)->ask = &m->fault_lines;
+    gtk_widget_set_size_request(m->strip, kDots, -1);
+    gtk_widget_set_visible(m->strip, FALSE);
+    gtk_source_gutter_insert(gtk_source_view_get_gutter(m->view, GTK_TEXT_WINDOW_LEFT), GTK_SOURCE_GUTTER_RENDERER(m->strip), -50);
+    explain_faults();
     settle_indent();
 
     auto* tv = GTK_TEXT_VIEW(m->view);
@@ -281,6 +332,7 @@ bool EditorPane::mix(const core::Palette& p) {
     gdk_rgba_parse(&g_changed, p.at("code_type").c_str());
     gdk_rgba_parse(&g_gone, p.at("code_bad").c_str());
     gdk_rgba_parse(&g_dim, p.at("code_dim").c_str());
+    gdk_rgba_parse(&g_warning, p.at("code_string").c_str());   // as in the build panel
     return ours;
 }
 
@@ -288,10 +340,12 @@ void EditorPane::wear() {
     if (g_scheme) gtk_source_buffer_set_style_scheme(m->buffer, g_scheme);
     gtk_widget_queue_draw(m->margin);
     colour_side();
+    colour_faults();
     gtk_widget_queue_draw(GTK_WIDGET(m->view));
 }
 
 GdkRGBA EditorPane::Source::mark_colour() { return thin(g_changed, 0.32f); }
+GdkRGBA EditorPane::Source::fault_colour(core::Severity s) { return s == core::Severity::Error ? g_gone : s == core::Severity::Warning ? g_warning : g_dim; }
 
 void EditorPane::show_side(const core::CompareSide& side, bool newer, bool plain) {
     const bool first = m->side.numbers.empty();
@@ -324,6 +378,7 @@ void EditorPane::set_changes(const std::vector<core::LineChange>& changes) {
 void EditorPane::load(const std::string& text, bool plain) {
     m->plain = plain;
     m->seeking = false;
+    set_faults({});
     gtk_source_buffer_set_language(m->buffer, nullptr);   // don't colour the old text on its way out
     gtk_text_buffer_begin_irreversible_action(m->text());
     gtk_text_buffer_set_text(m->text(), text.c_str(), static_cast<int>(text.size()));

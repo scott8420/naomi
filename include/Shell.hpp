@@ -6,6 +6,7 @@
 #include "GoBar.hpp"
 #include "InfoPane.hpp"
 #include "LanguageBox.hpp"
+#include "LanguageHelp.hpp"
 #include "Palettes.hpp"
 #include "PreviewPane.hpp"
 #include "QuickOpenBox.hpp"
@@ -53,6 +54,7 @@
 //   format    src/Shell_format.cpp    one key, on save, what to install
 //   git       src/Shell_git.cpp       what changed since the last commit, the branch
 //   compare   src/Shell_compare.cpp   the last commit beside the text, or in Plunk
+//   help      src/Shell_help.cpp      errors while typing: which files, the status line, stepping
 //   info      src/Shell_info.cpp      the panel about the selected file
 //   disk      src/Shell_disk.cpp      files changed underneath us; unsaved text kept safe
 //   preview   src/Shell_preview.cpp   the page beside the text, and its links
@@ -73,6 +75,7 @@
 //   "What makes a folder a project?"       core/Project; the tree shows it: FolderPane
 //   "What does Build run?"                 core/Project; run by BuildPane
 //   "What is an error in its output?"      core/BuildLog
+//   "What marks an error while I type?"    core/Lsp, kept by LanguageHelp; on_help_news; which program: core/Servers
 //   "Whose is a key in the terminal?"      core/Terminal: terminal_first
 //   "What does git say?"                   core/Git; asked by GitWatch; shown by git_look, mark_lines
 //   "Which file is the info about?"        on_selected; what it says: core/FileInfo
@@ -123,6 +126,7 @@ private:
     void bind_build();                                           // bindings: the scripts' keys and their panel
     void bind_terminal();                                        // bindings: its key, its button, and the keys it needs
     void bind_git();                                             // bindings: what makes the marks look again, and comparing
+    void bind_help();                                            // bindings: the servers' news, and the keys to it
     void bind_info();                                            // bindings: the panel, and what selects a file
     void bind_format();                                          // bindings: the key and the switches
     void bind_preview();                                         // bindings: the page and the text, each to the other
@@ -248,6 +252,8 @@ private:
     void start_format(const TabPtr& tab, const core::Formatter& f, const std::string& path, std::chrono::milliseconds most,
                       std::function<void(const core::Formatted&, bool stale)> then);
     void show_missing(const core::Formatter& f);                 // format: the line that installs it
+    void offer_line(const std::string& heading, const std::string& what, const std::string& line,
+                    const std::string& lead = "This installs it:");   // format: to copy
     void on_format_on_save(const core::Formatter& f, bool on);   // format: a switch
     void paint_format();                                         // format: the switches
 
@@ -265,6 +271,15 @@ private:
     void show_comparison(const TabPtr& tab, const std::shared_ptr<const core::Comparison>& c);           // compare
     void no_comparison(const TabPtr& tab, const std::string& why);                                       // compare
     void end_comparison(const TabPtr& tab);                      // compare: the text again
+
+    // ── language help ──────────────────────────────────────────────────────
+    bool checks_typing() const;                                  // help
+    void follow_help();                                          // help: which files the servers know of
+    void on_help_news(const std::string& path, bool faults);     // help
+    void paint_help();                                           // help: the status line's part
+    void on_help_asked();                                        // help: a click on that
+    void on_step_fault(int by);                                  // help: Ctrl+F8
+    void help_missing(const core::Server& s);                    // help
 
     // ── the info ───────────────────────────────────────────────────────────
     void show_info(bool shown);                                  // info: Shift+F9
@@ -348,6 +363,7 @@ private:
     widgets::Box        m_status;
     widgets::Label      m_status_left;  // the path, or what say() said
     widgets::Label      m_status_branch;
+    widgets::Button     m_status_help;  // "2 errors"
     widgets::Label      m_status_place; // the caret
     widgets::Button     m_status_language;
     widgets::Label      m_status_right; // indenting, encoding, line endings, zoom
@@ -386,6 +402,9 @@ private:
     enum class Handed { Yes, NotJson, Failed };
     OnThread<std::pair<Handed, std::string>> m_compare_work;   // and why
 
+    LanguageHelp        m_help;
+    std::vector<std::weak_ptr<Tab>> m_looked_at;   // the last one first
+
     std::string         m_info_of;               // the row of the tree it is about; "" = the tab in front
     std::string         m_info_path;             // the file m_info_plain is about
     core::Info          m_info_plain;            // without git's part
@@ -420,7 +439,7 @@ private:
     Glib::RefPtr<Gio::SimpleAction> m_recents_clear, m_act_undo, m_act_redo;
     Glib::RefPtr<Gio::SimpleAction> m_act_palette, m_act_undo_choice, m_act_redo_choice;
     Glib::RefPtr<Gio::SimpleAction> m_act_tree, m_act_show_all, m_act_reopen;
-    Glib::RefPtr<Gio::SimpleAction> m_act_preview, m_act_preview_web, m_act_info;
+    Glib::RefPtr<Gio::SimpleAction> m_act_preview, m_act_preview_web, m_act_info, m_act_check;
 
     std::vector<std::pair<const core::Formatter*, Glib::RefPtr<Gio::SimpleAction>>> m_act_format;   // on save, by language
 

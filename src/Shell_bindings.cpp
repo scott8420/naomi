@@ -66,6 +66,7 @@ void Shell::bind_tab(const TabPtr& tab) {  // bindings
         t->keep_due = true;
         keep_soon();
         if (t == m_tab.get()) { m_preview.text_changed(); mark_lines_soon(); }
+        m_help.changed(t->doc.path);
         if (m_info.out() && (t == m_tab.get() || t->doc.path == m_info_path)) info_soon();
     };
     t->watch.on_news = [this, weak = std::weak_ptr(tab)] { if (const auto alive = weak.lock()) check_disk(alive); };
@@ -248,6 +249,19 @@ void Shell::bind_git() {  // bindings
     property_is_active().signal_changed().connect([this] { if (property_is_active()) m_git.soon(); });
 }
 
+void Shell::bind_help() {  // bindings
+    add_action("next-fault", [this] { on_step_fault(1); });
+    add_action("prev-fault", [this] { on_step_fault(-1); });
+    m_act_check = add_action_bool("check-typing", [this] { core::choices::check_typing(m_choices, m_desk, !checks_typing()); }, true);
+    m_status_help.signal_clicked().connect([this] { on_help_asked(); });
+    m_help.text_of    = [this](const std::string& path) { const auto t = tab_of(path); return t ? t->pane.text() : std::string(); };
+    m_help.on_news    = [this](const std::string& path, bool faults) { on_help_news(path, faults); };
+    m_help.on_missing = [this](const core::Server& s) { help_missing(s); };
+    m_help.on_say     = [this](const std::string& what) { say(what); };
+    // A git pull or a build in some terminal changes what a file includes.
+    property_is_active().signal_changed().connect([this] { if (property_is_active()) m_help.look_again(); });
+}
+
 void Shell::bind_info() {  // bindings
     m_act_info = add_action_bool("show-info", [this] { show_info(!m_info.out()); }, false);
     m_info.on_closed   = [this] { show_info(false); };
@@ -309,6 +323,10 @@ void Shell::bind_choices() {  // bindings
             m_tree.show_all(show_all());
         }
         if (id == core::choices::kFont) wear_font();
+        if (id == core::choices::kCheckTyping) {
+            m_act_check->change_state(checks_typing());
+            follow_help();
+        }
         paint_format();
         paint_settings();
         std::string why;

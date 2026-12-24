@@ -108,6 +108,9 @@ void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the 
     m_status_left.set_ellipsize(Pango::EllipsizeMode::MIDDLE);
     m_status_branch.set_ellipsize(Pango::EllipsizeMode::MIDDLE);
     m_status_branch.set_max_width_chars(24);
+    m_status_help.set_has_frame(false);
+    m_status_help.set_focusable(false);   // the keyboard has Ctrl+F8
+    m_status_help.set_visible(false);
     m_status_place.add_css_class("numeric");
     m_status_right.add_css_class("numeric");
     m_status_language.set_has_frame(false);
@@ -116,6 +119,7 @@ void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the 
     m_status_language.set_tooltip_text("Colour this file as another language (Ctrl+Shift+L)");
     m_status.append(m_status_left);
     m_status.append(m_status_branch);
+    m_status.append(m_status_help);
     m_status.append(m_status_place);
     m_status.append(m_status_language);
     m_status.append(m_status_right);
@@ -256,6 +260,11 @@ Glib::RefPtr<Gio::Menu> Shell::build_jobs_menu() {  // zone
     errors->append("Next Error", "win.next-problem");
     errors->append("Previous Error", "win.prev-problem");
     menu->append_section(errors);
+    auto typing = Gio::Menu::create();
+    typing->append("Mark Errors While Typing", "win.check-typing");
+    typing->append("Next in This File", "win.next-fault");
+    typing->append("Previous in This File", "win.prev-fault");
+    menu->append_section(typing);
     return menu;
 }
 

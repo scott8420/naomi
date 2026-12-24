@@ -109,6 +109,8 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Build", "win.build",        {"<Ctrl><Shift>b"}, "", "Save the project's files and run its build.sh"},
         {"Build", "win.next-problem", {"F8"},             "", "Next error or warning"},
         {"Build", "win.prev-problem", {"<Shift>F8"},      "", "Previous error or warning"},
+        {"Build", "win.next-fault",   {"<Ctrl>F8"},       "", "Next error in this file, as marked while typing"},
+        {"Build", "win.prev-fault",   {"<Ctrl><Shift>F8"}, "", "Previous error in this file"},
         {"Build", "win.show-build",   {"<Ctrl><Shift>m"}, "", "Show or hide the build panel"},
 
         // ── Compare ───────────────────────────────────────────────────────────

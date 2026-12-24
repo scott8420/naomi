@@ -50,6 +50,7 @@ void Shell::drop_tab(const TabPtr& given) {  // tab: gone, no questions
     if (m_tab == tab) m_tab = nullptr;
     m_strip.remove_page(page);   // the strip moves on to a neighbour: on_shown
     if (m_tabs.empty()) on_shown(0);
+    else follow_help();
     paint_tabs();
     session_changed();
 }
@@ -112,6 +113,7 @@ void Shell::on_shown(guint page) {  // tab: the strip switched
     follow_preview();
     follow_git();
     mark_lines();
+    follow_help();
     if (m_tab) m_tree.select(m_tab->doc.path);
     m_info_of.clear();
     info_soon();

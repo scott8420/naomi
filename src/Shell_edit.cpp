@@ -101,6 +101,7 @@ void Shell::on_language_chosen(const std::optional<std::string>& id, const std::
 
 void Shell::language_changed(const std::string& file) {  // edit: chosen, undone or redone
     for (const auto& t : m_tabs) if (!t->asleep && known_as(*t) == file) dress(*t);
+    follow_help();
     update_status();
     info_soon();
     save_languages();

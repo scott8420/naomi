@@ -18,7 +18,8 @@ SettingsWindow::SettingsWindow(Gtk::Window& parent, const std::string& file)
     : m_names(Gtk::StringList::create({})),
       m_palette("shell.settings.palette"),
       m_font_back("shell.settings.font_back", "Standard"),
-      m_show_all("shell.settings.show_all") {
+      m_show_all("shell.settings.show_all"),
+      m_check_typing("shell.settings.check_typing") {
     set_name("shell.settings");
     add_css_class("look");
     registry::add("shell.settings", this);
@@ -67,6 +68,12 @@ SettingsWindow::SettingsWindow(Gtk::Window& parent, const std::string& file)
     row(folder, "Show build folders", "build, .git and the like, in the tree and when searching", m_show_all);
     m_show_all.property_active().signal_changed().connect([this] {
         if (!m_painting && show_all_chosen) show_all_chosen(m_show_all.get_active());
+    });
+
+    auto& typing = card("WHILE TYPING");
+    row(typing, "Mark errors", "In C and C++, with clangd", m_check_typing);
+    m_check_typing.property_active().signal_changed().connect([this] {
+        if (!m_painting && check_typing_chosen) check_typing_chosen(m_check_typing.get_active());
     });
 
     auto& format = card("FORMAT ON SAVE");
@@ -158,6 +165,7 @@ void SettingsWindow::paint(const State& s) {
     m_font->set_font_desc(Pango::FontDescription(s.font.value_or(kStandard)));
     m_font_back.set_visible(s.font.has_value());
     m_show_all.set_active(s.show_all);
+    m_check_typing.set_active(s.check_typing);
     for (std::size_t i = 0; i < m_on_save.size() && i < s.on_save.size(); ++i) m_on_save[i]->set_active(s.on_save[i]);
     m_painting = false;
 }

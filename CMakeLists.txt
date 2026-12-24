@@ -37,6 +37,11 @@ add_library(naomi_core STATIC
     src/core/Diff.cpp          # one text to another in small edits
     src/core/Compare.cpp       # two texts side by side, row by row; what is Plunk's
     src/core/Proc.cpp          # the one door for running a program
+    src/core/Spawn.cpp         # starting it: Proc's and Talk's
+    src/core/Talk.cpp          # one that is kept running and spoken to
+    src/core/Rpc.cpp           # message after message on its pipe (LSP, DAP)
+    src/core/Servers.cpp       # which language server for what, and how a file is built
+    src/core/Lsp.cpp           # the conversation with one
     src/core/Git.cpp           # the branch, what changed since the last commit, and what it was
     src/core/FileInfo.cpp      # what there is to know about one file
     src/core/Project.cpp       # what the open folder is, its papers, and its build, selftest and install
@@ -77,13 +82,14 @@ add_executable(naomi_selftest
     tests/test_terminal.cpp
     tests/test_git.cpp
     tests/test_compare.cpp
+    tests/test_help.cpp
     tests/test_info.cpp
     tests/test_edit.cpp
     tests/test_preview.cpp
     tests/test_undo.cpp
     tests/Stones.cpp           # the undo journal's demo model
 )
-target_include_directories(naomi_selftest PRIVATE tests)
+target_include_directories(naomi_selftest PRIVATE tests third_party)
 target_link_libraries(naomi_selftest PRIVATE naomi_core)
 target_compile_definitions(naomi_selftest PRIVATE NAOMI_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
@@ -131,6 +137,7 @@ add_executable(naomi
     src/Shell_format.cpp
     src/Shell_git.cpp
     src/Shell_compare.cpp
+    src/Shell_help.cpp
     src/Shell_disk.cpp
     src/Shell_info.cpp
     src/Shell_preview.cpp
@@ -152,6 +159,8 @@ add_executable(naomi
     src/Trash.cpp              # the desktop's Trash, for core/Files
     src/EditorPane.cpp         # the only file that includes gtksourceview/
     src/EditorPane_text.cpp    # its other half: scrolling, selecting, changing
+    src/EditorPane_faults.cpp  # the errors in it, underlined
+    src/LanguageHelp.cpp       # the servers the open files need
     src/GoBar.cpp              # Ctrl+G
     src/LanguageBox.cpp        # Ctrl+Shift+L
     src/PreviewPane.cpp        # the only file that includes webkit/

@@ -84,14 +84,18 @@ void Shell::show_missing(const core::Formatter& f) {  // format: what it is, and
     try { os = Glib::file_get_contents("/etc/os-release"); } catch (const Glib::Error&) {}
     const std::string line = core::install_line(f, os);
     const std::string what = "Naomi formats " + f.title + " with it, and never installs anything itself.";
+    offer_line(f.tool + " is not installed", what, line);
+}
+
+void Shell::offer_line(const std::string& heading, const std::string& what, const std::string& line, const std::string& lead) {  // format
     if (line.empty()) {
-        show_error(f.tool + " is not installed", what + " Your system's package manager should have it.");
+        show_error(heading, what + " Your system's package manager should have it.");
         return;
     }
-    ask(f.tool + " is not installed", what + " This installs it:\n\n" + line, {"Close", "Copy the Line"}, [this, line](int answer) {
+    ask(heading, what + " " + lead + "\n\n" + line, {"Close", "Copy the Line"}, [this, line](int answer) {
         if (answer != 1) return;
         get_clipboard()->set_text(line);
-        say("Copied. Paste it in a terminal");
+        say(line.starts_with("sudo ") ? "Copied. Paste it in a terminal" : "Copied");
     });
 }
 

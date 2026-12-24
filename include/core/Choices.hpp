@@ -53,10 +53,12 @@ namespace choices {
 inline constexpr const char* kPalette = "palette";
 inline constexpr const char* kFont    = "font";       // "JetBrains Mono 12"; nothing: the desktop's own, at 11
 inline constexpr const char* kShowAll = "show_all";   // "yes": the tree shows build and .git too
+inline constexpr const char* kCheckTyping = "check_typing";   // "no": errors aren't marked while typing
 
 bool palette(Choices& j, Desk& d, const std::string& id, const std::string& title);
 bool font(Choices& j, Desk& d, const std::optional<std::string>& name);
 bool show_all(Choices& j, Desk& d, bool on);
+bool check_typing(Choices& j, Desk& d, bool on);
 bool format_on_save(Choices& j, Desk& d, const Formatter& f, bool on);
 // `file`: its path, or a tab's name for itself. `id` nothing: whatever its name says.
 bool language(Choices& j, Desk& d, const std::string& file, const std::optional<std::string>& id, const std::string& title);

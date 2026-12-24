@@ -52,6 +52,7 @@ void Shell::update_status() {  // helper
     const std::string& message = !m_said.empty() ? m_said : m_trouble;
     m_status.set_visible(m_tab || !message.empty());
     for (Gtk::Widget* w : std::initializer_list<Gtk::Widget*>{&m_status_place, &m_status_language, &m_status_right}) w->set_visible(static_cast<bool>(m_tab));
+    paint_help();
     if (m_tab && m_tab->comparing) m_status_place.set_visible(false);   // the caret is in the text behind it
     m_status_left.set_text(!message.empty() ? message : !m_tab || m_tab->doc.path.empty() ? "Not saved yet" : with_tilde(m_tab->doc.path));
     m_status_left.set_ellipsize(message.empty() ? Pango::EllipsizeMode::MIDDLE : Pango::EllipsizeMode::END);
@@ -131,6 +132,7 @@ void Shell::load_settings() {  // helper
     paint_choices();
     paint_format();
     m_act_show_all->change_state(show_all());
+    m_act_check->change_state(checks_typing());
     m_tree.show_all(show_all());
     if (!ok) say("Settings: " + why);
 }
@@ -164,6 +166,7 @@ void Shell::paint_settings() {  // helper
     s.palette = chosen_palette();
     s.font = m_settings.get(core::choices::kFont);
     s.show_all = show_all();
+    s.check_typing = checks_typing();
     for (const auto& f : core::formatters()) s.on_save.push_back(core::on_save_switch(f, m_settings.get(core::on_save_key(f))));
     m_settings_window->paint(s);
 }

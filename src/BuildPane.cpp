@@ -349,7 +349,8 @@ void BuildPane::run(const core::Job& job, const std::string& folder) {
     c.timeout = std::chrono::milliseconds(0);
     c.grace = std::chrono::milliseconds(3000);
     // Errors in the words BuildLog knows; Python's output as it is written.
-    c.env = {{"LANGUAGE", "en"}, {"PYTHONUNBUFFERED", "1"}};
+    // And a new build folder of CMake's says how each file is built: clangd needs that.
+    c.env = {{"LANGUAGE", "en"}, {"PYTHONUNBUFFERED", "1"}, {"CMAKE_EXPORT_COMPILE_COMMANDS", "ON"}};
     m_thread = std::jthread([this, c = std::move(c)](std::stop_token enough) mutable {
         auto last = std::chrono::steady_clock::time_point{};
         const auto tell = [&](bool now) {   // with the lock held

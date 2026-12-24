@@ -18,7 +18,8 @@ void skip(const std::string& name, const std::string& because) {
     std::cout << "  SKIP  " << name << "  (" << because << ")\n";
 }
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--server") return fake_server(argv[2]);
     std::cout << "naomi_selftest\n\n-- text codec --\n";
     test_text_codec();
     std::cout << "\n-- text file --\n";
@@ -49,6 +50,8 @@ int main() {
     test_git();
     std::cout << "\n-- compare --\n";
     test_compare();
+    std::cout << "\n-- help --\n";
+    test_help();
     std::cout << "\n-- info --\n";
     test_info();
     std::cout << "\n-- edit --\n";
