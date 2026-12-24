@@ -84,6 +84,35 @@ window.look .quick-open row { padding: 5px 10px; border-radius: 8px; color: @gro
 window.look .quick-open row:hover { background-color: alpha(@ground_text, 0.08); }
 window.look .quick-open row:selected { background-color: alpha(@accent, 0.45); color: @ground_text; }
 
+/* Finding: the bar under the text, and the folder's results below it. */
+window.look .find-bar, window.look .search-pane { padding: 8px 10px; background-color: alpha(@code_ground, 0.35); color: @ground_text; }
+window.look .find-bar entry, window.look .search-pane entry { min-height: 28px; }
+window.look entry.nothing { outline-color: @code_bad; }
+window.look button.switch, window.look button.tool {
+  min-height: 24px; min-width: 24px; padding: 2px 6px; border-radius: 8px;
+  color: alpha(@ground_text, 0.75); background: transparent; box-shadow: none; border: none; font-weight: 600;
+}
+window.look button.switch:hover, window.look button.tool:hover { background: alpha(@ground_text, 0.14); color: @ground_text; }
+window.look button.switch:checked { background: alpha(@accent, 0.55); color: @ground_text; }
+window.look button.switch:focus-visible, window.look button.tool:focus-visible { outline: 1px solid alpha(@ground_text, 0.65); }
+window.look button.tool:disabled, window.look button.ghost:disabled { opacity: 0.4; }
+window.look button.small { padding: 2px 14px; min-height: 24px; }
+window.look .find-bar .trouble, window.look .search-pane .trouble { color: @ground_text; font-weight: 700; }
+window.look .search-pane listview { background: @code_ground; color: @code_text; border-radius: 10px; padding: 4px; }
+window.look .search-pane listview > row { padding: 2px 8px; border-radius: 6px; background: transparent; color: @code_text; }
+window.look .search-pane listview > row:hover { background-color: @code_line; }
+window.look .search-pane listview > row:selected { background-color: @code_line; color: @code_text; }
+window.look .search-pane listview:focus-within > row:selected { outline: 1px solid @accent; outline-offset: -1px; }
+window.look .search-pane check { background-image: none; background-color: transparent; color: @code_text; border: 1px solid @code_dim; box-shadow: none; }
+window.look .search-pane check:checked, window.look .search-pane check:indeterminate { background-color: @button; color: @button_text; border-color: @button; }
+window.look .search-pane .file { font-weight: 700; }
+window.look .search-pane .number { color: @code_dim; font-size: 0.9em; }
+window.look .search-pane listview .dim { color: @code_comment; }
+window.look .search-pane .code { font-family: monospace; }
+window.look .search-pane .was { background-color: @code_string; color: @code_ground; border-radius: 3px; }
+window.look .search-pane .was.goes { background-color: transparent; color: @code_bad; text-decoration-line: line-through; }
+window.look .search-pane .now { color: @code_good; font-weight: 700; }
+
 /* The status line. */
 window.look .status-line {
   padding: 5px 14px; font-size: 0.88em; color: alpha(@ground_text, 0.75);

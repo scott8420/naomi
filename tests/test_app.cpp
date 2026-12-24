@@ -109,7 +109,7 @@ void test_app() {
         for (const auto& r : core::shortcut_registry())
             for (const auto& a : da)
                 if (r.action == "win." + a && !r.accels.empty()) ++keyed;
-        check("doc actions: save, save-as, close all have keys", keyed == 3, std::to_string(keyed));
+        check("doc actions: every one has a key", keyed == static_cast<int>(da.size()), std::to_string(keyed));
         bool ctrl_w = false;
         for (const auto& r : core::shortcut_registry())
             if (r.action == "win.close") ctrl_w = std::find(r.accels.begin(), r.accels.end(), "<Ctrl>w") != r.accels.end();

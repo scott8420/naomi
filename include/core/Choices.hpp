@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Contents.hpp"
 #include "core/Files.hpp"
 #include "core/Settings.hpp"
 #include "core/Undo.hpp"
@@ -10,8 +11,9 @@
 
 // ─────────────────────────────────────────────────────────────────────────────
 // core/Choices -- everything the app does that isn't typing, behind one undo
-// journal: settings (the palette) and files (new, rename, duplicate, Trash).
-// One Ctrl+Z walks back through both, in the order they happened.
+// journal: settings (the palette), files (new, rename, duplicate, Trash) and what
+// is in them (replace in the folder). One Ctrl+Z walks back through them all, in
+// the order they happened.
 // ─────────────────────────────────────────────────────────────────────────────
 namespace naomi::core {
 
@@ -20,23 +22,28 @@ class Desk {
 public:
     using Id    = std::string;
     using Value = std::string;
-    Desk(Settings& s, Files& f) : settings(s), files(f) {}
+    Desk(Settings& s, Files& f, Contents& c) : settings(s), files(f), contents(c) {}
 
-    std::optional<std::string> get(const Id& id) const { return Files::is_id(id) ? files.get(id) : settings.get(id); }
+    std::optional<std::string> get(const Id& id) const {
+        return Files::is_id(id) ? files.get(id) : Contents::is_id(id) ? contents.get(id) : settings.get(id);
+    }
     void put(const Id& id, const std::optional<std::string>& v) {
         if (Files::is_id(id)) files.put(id, v);
+        else if (Contents::is_id(id)) contents.put(id, v);
         else settings.put(id, v);
     }
 
     Settings& settings;
     Files&    files;
+    Contents& contents;
 };
 
 using Choices = Journal<Desk>;
 
 // ── the verbs: every choice the app offers ─────────────────────────────────
 // Each is true if a step was kept. A file verb that is false says why in
-// Files::trouble().
+// Files::trouble(); replace may do some files and not others, and
+// Contents::trouble() names those.
 namespace choices {
 inline constexpr const char* kPalette = "palette";
 inline constexpr const char* kShowAll = "show_all";   // "yes": the tree shows build and .git too
@@ -48,6 +55,9 @@ bool new_folder(Choices& j, Desk& d, const std::string& path);
 bool rename(Choices& j, Desk& d, const std::string& from, const std::string& to);
 bool duplicate(Choices& j, Desk& d, const std::string& from, const std::string& to);
 bool trash(Choices& j, Desk& d, const std::string& path);
+
+struct FileEdits { std::string path; Stamp text; std::vector<Edit> edits; };
+bool replace(Choices& j, Desk& d, const std::string& what, const std::string& with, std::vector<FileEdits> files);
 
 // The selftest walks this, in a folder that holds "a.txt". A new verb goes in
 // with the button that calls it.

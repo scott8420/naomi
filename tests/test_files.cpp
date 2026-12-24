@@ -41,7 +41,8 @@ struct Bench {
     bool trash_works = true;
     core::Settings settings;
     core::Files files;
-    core::Desk desk{settings, files};
+    core::Contents contents;
+    core::Desk desk{settings, files, contents};
     core::Choices j{desk};
     std::string log;
 
@@ -64,6 +65,7 @@ struct Bench {
         spill(w / "a.txt", "the text\n");
         settings.set_door([this] { return j.open(); });
         files.set_door([this] { return j.open(); });
+        contents.set_door([this] { return j.open(); });
         files.set_on_change([this](const std::string& from, const std::string& to) {
             const auto name = [](const std::string& p) { return p.empty() ? "-" : fs::path(p).filename().string(); };
             log += name(from) + ">" + name(to) + " ";
@@ -94,14 +96,14 @@ void test_files() {
         v.run(b.j, b.desk, b.w.string());
         const auto after = now();
         check("gate/" + v.name + ": one step, through the door",
-              b.settings.strays() + b.files.strays() == 0 && b.j.size() == 1 && before != after);
+              b.settings.strays() + b.files.strays() + b.contents.strays() == 0 && b.j.size() == 1 && before != after);
         for (int i = 0; i < 2; ++i) {
             b.j.undo();
-            check("gate/" + v.name + ": undo puts it back", now() == before && b.files.trouble().empty());
+            check("gate/" + v.name + ": undo puts it back", now() == before && b.files.trouble().empty() && b.contents.trouble().empty());
             b.j.redo();
-            check("gate/" + v.name + ": redo does it again", now() == after && b.files.trouble().empty());
+            check("gate/" + v.name + ": redo does it again", now() == after && b.files.trouble().empty() && b.contents.trouble().empty());
         }
-        check("gate/" + v.name + ": still no stray write", b.settings.strays() + b.files.strays() == 0);
+        check("gate/" + v.name + ": still no stray write", b.settings.strays() + b.files.strays() + b.contents.strays() == 0);
     }
     {
         Bench b(root);

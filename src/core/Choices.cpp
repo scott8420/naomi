@@ -1,5 +1,6 @@
 #include "core/Choices.hpp"
 
+#include <algorithm>
 #include <filesystem>
 
 namespace naomi::core::choices {
@@ -37,6 +38,20 @@ bool trash(Choices& j, Desk& d, const std::string& path) {
     return place(j, d, "Move " + quoted(path) + " to Trash", d.files.here(path), std::nullopt);
 }
 
+bool replace(Choices& j, Desk& d, const std::string& what, const std::string& with, std::vector<FileEdits> files) {
+    const auto brief = [](const std::string& s) {   // it goes in a menu
+        std::size_t n = std::min<std::size_t>(s.size(), 24);
+        while (n < s.size() && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) ++n;
+        return "“" + s.substr(0, n) + (n < s.size() ? "…”" : "”");
+    };
+    std::vector<Contents::Id> ids;
+    for (auto& f : files)
+        if (!f.edits.empty()) ids.push_back(d.contents.edits(f.path, f.text, std::move(f.edits)));
+    const std::string label = "Replace " + brief(what) + (with.empty() ? " with nothing" : " with " + brief(with)) + " in " +
+                              std::to_string(ids.size()) + (ids.size() == 1 ? " File" : " Files");
+    return j.run(label, ids, [&] { for (const auto& id : ids) d.put(id, Contents::kReplaced); });
+}
+
 const std::vector<Verb>& verbs() {
     static const std::vector<Verb> table = {
         {"palette",    [](Choices& j, Desk& d, const std::string&)   { palette(j, d, "harbor", "Harbor"); }},
@@ -46,6 +61,13 @@ const std::vector<Verb>& verbs() {
         {"rename",     [](Choices& j, Desk& d, const std::string& f) { rename(j, d, f + "/a.txt", f + "/b.txt"); }},
         {"duplicate",  [](Choices& j, Desk& d, const std::string& f) { duplicate(j, d, f + "/a.txt", copy_name(f + "/a.txt")); }},
         {"trash",      [](Choices& j, Desk& d, const std::string& f) { trash(j, d, f + "/a.txt"); }},
+        {"replace",    [](Choices& j, Desk& d, const std::string& f) {
+            TextFile file;
+            std::string why;
+            read_text_file(f + "/a.txt", file, why);
+            const std::string all = file.text;
+            replace(j, d, all, "new", {{f + "/a.txt", stamp_of(all), {{0, all, "new"}}}});
+        }},
     };
     return table;
 }

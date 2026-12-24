@@ -55,6 +55,7 @@ void Shell::bind_tab(const TabPtr& tab) {  // bindings
     };
     t->pane.on_caret      = [this, t] { if (t == m_tab.get()) update_status(); };
     t->pane.on_undo_state = [this, t] { if (t == m_tab.get()) update_undo(); };
+    t->pane.on_found      = [this, t] { if (t == m_tab.get()) count_found(); };
     // From the idle loop: closing destroys the button that was clicked.
     t->on_shut = [this, weak = std::weak_ptr(tab)] {
         Glib::signal_idle().connect_once([this, weak] { if (const auto alive = weak.lock()) on_close_tab(alive); });
@@ -129,12 +130,46 @@ void Shell::bind_folder() {  // bindings
     m_quick.on_closed = [this] { focus_text(); };
 }
 
+void Shell::bind_find() {  // bindings
+    add_action("find",           [this] { on_find(false); });
+    add_action("replace",        [this] { on_find(true); });
+    add_action("find-next",      [this] { on_find_step(1); });
+    add_action("find-prev",      [this] { on_find_step(-1); });
+    add_action("search",         [this] { on_search(false); });
+    add_action("search-replace", [this] { on_search(true); });
+    add_action("next-result",    [this] { m_search.step(1); });
+    add_action("prev-result",    [this] { m_search.step(-1); });
+
+    m_find.on_query   = [this] { mark_tab(true); };
+    m_find.on_step    = [this](int by) { on_find_step(by); };
+    m_find.on_replace = [this](bool all) { on_replace(all); };
+    m_find.on_closed  = [this] { close_find(); };
+
+    m_search.on_start   = [this] { return search_place(); };
+    m_search.on_go      = [this](const std::string& p, int l, int c, int n) { on_search_go(p, l, c, n); };
+    m_search.on_replace = [this](const std::string& what, const std::string& with, const std::vector<core::FileHits>& files,
+                                 const core::Finder& finder) { on_replace_in_folder(what, with, files, finder); };
+    m_search.on_closed  = [this] { close_search(); };
+
+    // Esc in the text shuts the bar, as in Kate. Only what the text didn't want.
+    auto keys = Gtk::EventControllerKey::create();
+    keys->signal_key_pressed().connect([this](guint key, guint, Gdk::ModifierType) {
+        if (key != GDK_KEY_Escape || !m_find.get_visible()) return false;
+        close_find();
+        return true;
+    }, false);
+    m_text_side.add_controller(keys);
+}
+
 void Shell::bind_choices() {  // bindings
     m_act_undo_choice = add_action("undo-choice", [this] { on_undo_choice(false); });
     m_act_redo_choice = add_action("redo-choice", [this] { on_undo_choice(true); });
     const auto door = [this] { return m_choices.open(); };
     m_settings.set_door(door);
     m_files.set_door(door);
+    m_contents.set_door(door);
+    m_contents.set_on_change([this] { m_search.clear(); });   // its results are for what was there before
+    m_contents.set_open_texts([this](const std::string& path) { return open_text(path); });
     m_files.set_on_change([this](const std::string& from, const std::string& to) { on_file_moved(from, to); });
     m_choices.set_on_change([this] { paint_choices(); });
 

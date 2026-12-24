@@ -38,7 +38,10 @@ void Shell::open_folder(const std::string& given) {  // folder: the tabs stay
     std::error_code ec;
     const auto real = fs::canonical(given, ec);   // one folder, one name: the tabs' paths are real ones too
     const std::string path = ec ? given : real.string();
-    if (path != m_tree.root()) m_tree.open(path);
+    if (path != m_tree.root()) {
+        m_tree.open(path);
+        m_search.clear();
+    }
     show_tree(true);
     if (m_tab) m_tree.select(m_tab->doc.path);
     note_recent(path);
@@ -47,6 +50,8 @@ void Shell::open_folder(const std::string& given) {  // folder: the tabs stay
 
 void Shell::on_close_folder() {  // folder: the tabs stay
     m_tree.open("");
+    m_search.clear();
+    m_search.set_visible(false);
     show_tree(true);   // for the next one
     focus_text();
     session_changed();

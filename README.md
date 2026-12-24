@@ -9,8 +9,8 @@ one CSS file.
 - One palette file colours the window, the code and the preview. Save it and
   the app repaints.
 
-**Status:** it opens files and a folder, colours them, saves them safely, and
-wears a palette. Formatting and preview are on their way.
+**Status:** it opens files and a folder, colours them, saves them safely, finds
+and replaces, and wears a palette. Formatting and preview are on their way.
 
 ## The folder
 
@@ -18,6 +18,15 @@ wears a palette. Formatting and preview are on their way.
 rename, duplicate and Trash; `Ctrl+Z` in the tree undoes them. `Ctrl+P` goes to a
 file by part of its name (`main.cpp:120` goes to the line). `Ctrl+Shift+T`
 reopens a closed tab. Next time, the folder and the tabs are as you left them.
+
+## Finding
+
+`Ctrl+F` finds in the file and `Ctrl+H` replaces; `F3` goes to the next.
+`Ctrl+Shift+F` searches the folder and `Ctrl+Shift+H` replaces in it: each line
+shows what it would become, a tick says whether it will, and Menu > Undo puts it
+all back. The three switches are capitals matter, whole words, and regular
+expression (`\1` is the first group). A file that changed since the search is
+left alone.
 
 ## Palettes
 

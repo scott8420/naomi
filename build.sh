@@ -17,6 +17,7 @@ DEPS=(
     "req|cmd:glib-compile-resources|GLib tools (pack the icons)|glib2-devel|libglib2.0-dev-bin|glib2-devel"
     "req|pc:gtkmm-4.0|gtkmm 4 (the windows and buttons)|gtkmm4.0-devel|libgtkmm-4.0-dev|gtkmm-4.0"
     "req|pc:gtksourceview-5|GtkSourceView 5 (colours the code)|gtksourceview5-devel|libgtksourceview-5-dev|gtksourceview5"
+    "req|pc:libpcre2-8|PCRE2 (finds text; GLib uses it too)|pcre2-devel|libpcre2-dev|pcre2"
     "req|pc:spdlog,hdr:spdlog/spdlog.h|spdlog (logging)|spdlog-devel|libspdlog-dev|spdlog"
 )
 

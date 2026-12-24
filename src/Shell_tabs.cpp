@@ -93,10 +93,12 @@ void Shell::show_tab(const TabPtr& tab) {  // tab
 
 void Shell::on_shown(guint page) {  // tab: the strip switched
     if (m_restoring) return;
+    if (m_tab) m_tab->pane.mark("", false);
     m_tab = page < m_tabs.size() ? m_tabs[page] : nullptr;
     m_say_timer.disconnect();
     m_said.clear();
     if (m_tab && m_tab->asleep) wake(m_tab);
+    mark_tab(false);
     if (m_tab) m_tree.select(m_tab->doc.path);
     update_title();
     update_status();

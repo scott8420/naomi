@@ -32,7 +32,7 @@ void Shell::build_header() {  // zone
     set_titlebar(*header);
 }
 
-void Shell::build_body() {  // zone: tree | tabs or welcome, over the status line
+void Shell::build_body() {  // zone: tree | tabs or welcome over the search panel; the status line
     m_strip.set_scrollable(true);
     m_strip.set_show_border(false);
     m_strip.set_focusable(false);   // Ctrl+Z must stay the text's after a click on a tab
@@ -40,12 +40,20 @@ void Shell::build_body() {  // zone: tree | tabs or welcome, over the status lin
     m_stack.set_transition_type(Gtk::StackTransitionType::CROSSFADE);
     m_stack.set_transition_duration(120);
     m_stack.add(m_welcome, "welcome");
-    m_stack.add(m_strip, "tabs");
+    m_strip.set_vexpand(true);
+    m_text_side.append(m_strip);
+    m_text_side.append(m_find);
+    m_stack.add(m_text_side, "tabs");
     m_stack.set_hexpand(true);
 
     m_tree.set_size_request(120, -1);
     m_paned.set_start_child(m_tree);
-    m_paned.set_end_child(m_stack);
+    m_split.set_start_child(m_stack);
+    m_split.set_end_child(m_search);
+    m_split.set_resize_end_child(false);
+    m_split.set_shrink_start_child(false);
+    m_split.set_shrink_end_child(false);
+    m_paned.set_end_child(m_split);
     m_paned.set_resize_start_child(false);   // a wider window is more text, not more tree
     m_paned.set_shrink_start_child(false);
     m_paned.set_shrink_end_child(false);
@@ -95,6 +103,13 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     menu->append_section(edit);
     m_choice_menu = Gio::Menu::create();   // "Undo Rename ...", when there is one
     menu->append_section(m_choice_menu);
+
+    auto find = Gio::Menu::create();
+    find->append("Find…", "win.find");
+    find->append("Replace…", "win.replace");
+    find->append("Find in Folder…", "win.search");
+    find->append("Replace in Folder…", "win.search-replace");
+    menu->append_section(find);
 
     auto look = Gio::Menu::create();
     m_palette_menu = Gio::Menu::create();

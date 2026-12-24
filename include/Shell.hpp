@@ -1,7 +1,9 @@
 #pragma once
+#include "FindBar.hpp"
 #include "FolderPane.hpp"
 #include "Palettes.hpp"
 #include "QuickOpenBox.hpp"
+#include "SearchPane.hpp"
 #include "Tab.hpp"
 #include "WelcomePage.hpp"
 #include "core/Choices.hpp"
@@ -16,6 +18,7 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,6 +32,7 @@
 //   file      src/Shell_files.cpp     opening, saving, asking
 //   tab       src/Shell_tabs.cpp      the tab strip, and the session
 //   folder    src/Shell_folder.cpp    the tree's verbs, quick open
+//   find      src/Shell_find.cpp      the find bar, the search panel, replacing
 //   helper    src/Shell_helpers.cpp   painting: title, status, menus
 //   glue      src/Shell.cpp           the ctor and the order of build_ui()
 //
@@ -40,6 +44,8 @@
 //   "Where is a file read or written?"     core/TextFile, nowhere else
 //   "Where is one renamed or trashed?"     core/Files, through core/Choices
 //   "What follows a renamed file?"         on_file_moved
+//   "What is a match?"                     core/Search, for the file and the folder
+//   "What writes a replace in the folder?" core/Contents, through core/Choices
 // ─────────────────────────────────────────────────────────────────────────────
 namespace naomi {
 
@@ -61,7 +67,7 @@ private:
 
     // ── zones ──────────────────────────────────────────────────────────────
     void build_header();                                         // zone
-    void build_body();                                           // zone: tree | tabs or welcome, over the status line
+    void build_body();                                           // zone: tree | tabs or welcome over the search panel; the status line
     Glib::RefPtr<Gio::Menu> build_menu();                        // zone
 
     // ── bindings ───────────────────────────────────────────────────────────
@@ -69,6 +75,7 @@ private:
     void bind_tab(const TabPtr& tab);                            // bindings: one tab's callbacks
     void bind_strip();                                           // bindings: switching and dragging tabs
     void bind_folder();                                          // bindings: the tree and quick open
+    void bind_find();                                            // bindings: the find bar and the search panel
     void bind_choices();                                         // bindings: the journal, what follows a choice, Ctrl+Z
     void bind_palettes();                                        // bindings: the choice and the file watch
 
@@ -129,6 +136,21 @@ private:
     void after_file_verb(bool kept);                             // folder: say what went wrong
     bool show_all() const;                                       // folder: build and .git too
 
+    // ── finding ────────────────────────────────────────────────────────────
+    void on_find(bool replace);                                  // find: Ctrl+F, Ctrl+H
+    void close_find();                                           // find
+    void mark_tab(bool seek);                                    // find: what the bar looks for, in the tab in front
+    void count_found();                                          // find: "3 of 12"
+    void on_find_step(int by);                                   // find: F3
+    void on_replace(bool all);                                   // find: in this file; the text's own undo
+    void on_search(bool replace);                                // find: Ctrl+Shift+F, Ctrl+Shift+H
+    void close_search();                                         // find
+    SearchPane::Place search_place() const;                      // find
+    void on_search_go(const std::string& path, int line, int column, int length);   // find
+    void on_replace_in_folder(const std::string& what, const std::string& with, const std::vector<core::FileHits>& files,
+                              const core::Finder& finder);       // find: one undo step
+    std::optional<core::OpenText> open_text(const std::string& path) const;         // find: what a tab has for a file
+
     // ── helpers ────────────────────────────────────────────────────────────
     void say(const std::string& message);                        // helper: the status line, for a while
     void update_title();                                         // helper
@@ -156,18 +178,25 @@ private:
     FolderPane          m_tree;
     QuickOpenBox        m_quick;
     widgets::Stack      m_stack;        // "welcome" | "tabs"
+    widgets::Paned      m_split;        // the stack over the search panel
     WelcomePage         m_welcome;
+    widgets::Box        m_text_side;    // the strip over the find bar
     widgets::Notebook   m_strip;
+    FindBar             m_find;
+    SearchPane          m_search;
     widgets::Box        m_status;
     widgets::Label      m_status_left;  // the path, or what say() said
     widgets::Label      m_status_right; // caret, language, encoding, line endings
 
     core::Settings      m_settings;
     core::Files         m_files;
-    core::Desk          m_desk{m_settings, m_files};
+    core::Contents      m_contents;
+    core::Desk          m_desk{m_settings, m_files, m_contents};
     core::Choices       m_choices{m_desk};       // everything but typing, which has the text's own undo
     Palettes            m_palettes;
     std::string         m_trouble;               // what is wrong with the palette, until it's mended
+
+    std::shared_ptr<const core::Finder> m_finder;   // what the bar last looked for
 
     std::vector<TabPtr> m_tabs;                  // as the strip shows them
     TabPtr              m_tab;                   // the one in front; null on the welcome page

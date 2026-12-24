@@ -12,6 +12,7 @@
 #include <gtkmm/paned.h>
 #include <gtkmm/scrolledwindow.h>
 #include <gtkmm/stack.h>
+#include <gtkmm/togglebutton.h>
 
 // The wrapper aliases. Widen on demand, not for symmetry (CANON). Each line is
 // the whole cost of making a GTK widget name-mandatory in Naomi's app code.
@@ -28,5 +29,6 @@ using Overlay        = Named<Gtk::Overlay>;
 using Paned          = Named<Gtk::Paned>;
 using ScrolledWindow = Named<Gtk::ScrolledWindow>;
 using Stack          = Named<Gtk::Stack>;
+using ToggleButton   = Named<Gtk::ToggleButton>;
 
 }  // namespace naomi::widgets

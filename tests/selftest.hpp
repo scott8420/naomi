@@ -12,4 +12,6 @@ void test_palette();      // test_palette.cpp     the palette file, its scheme, 
 void test_settings();     // test_settings.cpp    settings.json
 void test_files();        // test_files.cpp       every choice behind undo; new, rename, duplicate, Trash
 void test_folder();       // test_folder.cpp      the tree, quick open, the session
+void test_search();        // test_search.cpp      what matches; the folder; what a replace would change
+void test_replace();       // test_replace.cpp     replacing inside files, tabs included, and its undo
 void test_undo();         // test_undo.cpp        the journal, on the seed's demo model

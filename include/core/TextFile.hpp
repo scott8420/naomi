@@ -47,6 +47,8 @@ struct Stamp {
     bool operator==(const Stamp&) const = default;
 };
 
+Stamp stamp_of(const std::string& bytes);
+
 struct TextFile {
     std::string text;     // always valid UTF-8, no NUL
     Format      format;

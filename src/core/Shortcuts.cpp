@@ -119,6 +119,18 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"File", "win.close",   {"<Ctrl>w"},        "", "Close the tab (the window stays)"},
         {"File", "win.quick-open", {"<Ctrl>p"},     "", "Go to a file: part of its name, or name:line"},
 
+        // ── Find ──────────────────────────────────────────────────────────────
+        {"Find", "win.find",      {"<Ctrl>f"},   "", "Find in this file"},
+        {"Find", "win.replace",   {"<Ctrl>h"},   "", "Find and replace in this file"},
+        {"Find", "win.find-next", {"F3"},        "", "Next match"},
+        {"Find", "win.find-prev", {"<Shift>F3"}, "", "Previous match"},
+        {"Find", "", {}, "Ctrl+Enter", "In the \u201cReplace with\u201d box: replace every one in this file"},
+        {"Find", "win.search",         {"<Ctrl><Shift>f"}, "", "Find in the folder"},
+        {"Find", "win.search-replace", {"<Ctrl><Shift>h"}, "", "Find and replace in the folder"},
+        {"Find", "win.next-result",    {"F4"},             "", "Next result in the folder"},
+        {"Find", "win.prev-result",    {"<Shift>F4"},      "", "Previous result in the folder"},
+        {"Find", "", {}, "Space", "In the results, replacing: tick or untick"},
+
         // ── Folder ────────────────────────────────────────────────────────────
         {"Folder", "win.open-folder", {"<Ctrl><Shift>o"}, "", "Open a folder"},
         {"Folder", "win.show-tree",   {"F9", "<Ctrl>b"},  "", "Show or hide the folder tree"},

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.3.0 LANGUAGES C CXX)
+project(naomi VERSION 0.4.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,6 +12,7 @@ add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Wall> $<$<COMPILE_LANGUAGE:CXX>:-
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GTKMM REQUIRED IMPORTED_TARGET gtkmm-4.0)
 pkg_check_modules(GTKSOURCE REQUIRED IMPORTED_TARGET gtksourceview-5)
+pkg_check_modules(PCRE2 REQUIRED IMPORTED_TARGET libpcre2-8)   # GLib brings it: no new package
 find_package(spdlog REQUIRED)
 
 # ── naomi_core -- everything with a rule in it, and no GTK ─────────────────────
@@ -27,7 +28,9 @@ add_library(naomi_core STATIC
     src/core/PaletteShelf.cpp  # which palettes there are; copying a shipped one
     src/core/Settings.cpp      # settings.json
     src/core/Files.cpp         # new, rename, duplicate, Trash; never over anything
-    src/core/Choices.cpp       # both of those behind one undo journal
+    src/core/Search.cpp        # what matches, in a text and across the folder; what a replace changes
+    src/core/Contents.cpp      # replacing inside files; never one that changed since
+    src/core/Choices.cpp       # all three of those behind one undo journal
     src/core/Workspace.cpp     # the open folder and the tree's rows
     src/core/QuickOpen.cpp     # part of a name -> the file you meant
     src/core/Session.cpp       # the folder and tabs, as you left them
@@ -35,6 +38,7 @@ add_library(naomi_core STATIC
 )
 target_include_directories(naomi_core PUBLIC include)
 target_include_directories(naomi_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+target_link_libraries(naomi_core PRIVATE PkgConfig::PCRE2)
 
 # ── Headless selftest ──────────────────────────────────────────────────────────
 add_executable(naomi_selftest
@@ -46,6 +50,8 @@ add_executable(naomi_selftest
     tests/test_settings.cpp
     tests/test_files.cpp
     tests/test_folder.cpp
+    tests/test_search.cpp
+    tests/test_replace.cpp
     tests/test_undo.cpp
     tests/Stones.cpp           # the undo journal's demo model
 )
@@ -87,10 +93,13 @@ add_executable(naomi
     src/Shell_files.cpp
     src/Shell_tabs.cpp
     src/Shell_folder.cpp
+    src/Shell_find.cpp
     src/Shell_helpers.cpp
     src/Tab.cpp
     src/FolderPane.cpp         # the tree; follows the disk
     src/QuickOpenBox.cpp       # Ctrl+P
+    src/FindBar.cpp            # Ctrl+F, Ctrl+H
+    src/SearchPane.cpp         # Ctrl+Shift+F: the folder, on a thread
     src/Trash.cpp              # the desktop's Trash, for core/Files
     src/EditorPane.cpp         # the only file that includes gtksourceview/
     src/WelcomePage.cpp

@@ -21,6 +21,7 @@ struct EditorPane::Source {
     GtkSourceView*   view = nullptr;
     bool             plain = false;
     std::vector<gulong> signals;
+    GtkSourceSearchContext* search = nullptr;   // made when first asked for
     bool             seeking = false;   // a go_to is still settling (see settle)
     sigc::connection settle_soon;
 
@@ -133,6 +134,10 @@ EditorPane::EditorPane(std::string_view name)
 EditorPane::~EditorPane() {
     m->settle_soon.disconnect();
     for (const auto id : m->signals) g_signal_handler_disconnect(m->buffer, id);
+    if (m->search) {
+        g_signal_handlers_disconnect_by_data(m->search, &on_found);
+        g_object_unref(m->search);
+    }
     g_object_unref(m->buffer);
 }
 
@@ -233,8 +238,8 @@ void EditorPane::go_to(int line, int column) {
 
 void EditorPane::scroll_to_caret() {
     // By mark, not iter: a view that has no size yet remembers this and scrolls
-    // once it does.
-    gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(m->view), gtk_text_buffer_get_insert(m->text()), 0.0, TRUE, 0.0, 0.35);
+    // once it does. 1.0: sideways only as far as it must.
+    gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(m->view), gtk_text_buffer_get_insert(m->text()), 0.0, TRUE, 1.0, 0.35);
 }
 
 // GTK measures a long file in the background, and until it has, "line 9000" is
@@ -259,5 +264,123 @@ int EditorPane::column() const {
 }
 
 void EditorPane::focus_text() { gtk_widget_grab_focus(GTK_WIDGET(m->view)); }
+
+// ── Finding ────────────────────────────────────────────────────────────────
+
+void EditorPane::mark(const std::string& pattern, bool cases, bool shown) {
+    if (!m->search) {
+        if (pattern.empty()) return;
+        auto* settings = gtk_source_search_settings_new();
+        // Always an expression: core::Finder has written plain words as one.
+        gtk_source_search_settings_set_regex_enabled(settings, TRUE);
+        gtk_source_search_settings_set_wrap_around(settings, TRUE);
+        m->search = gtk_source_search_context_new(m->buffer, settings);
+        g_object_unref(settings);
+        g_signal_connect_swapped(m->search, "notify::occurrences-count", G_CALLBACK(call), &on_found);
+    }
+    auto* settings = gtk_source_search_context_get_settings(m->search);
+    gtk_source_search_context_set_highlight(m->search, shown);
+    gtk_source_search_settings_set_case_sensitive(settings, cases);
+    gtk_source_search_settings_set_search_text(settings, pattern.empty() ? nullptr : pattern.c_str());
+}
+
+void EditorPane::seek() {
+    if (!m->search) return;
+    GtkTextIter from, to, a, b;
+    gboolean round = FALSE;
+    gtk_text_buffer_get_selection_bounds(m->text(), &from, &to);
+    if (gtk_source_search_context_forward(m->search, &from, &a, &b, &round)) {
+        gtk_text_buffer_select_range(m->text(), &b, &a);
+        show_caret();
+    } else gtk_text_buffer_place_cursor(m->text(), &from);
+}
+
+EditorPane::Step EditorPane::step(int by) {
+    if (!m->search) return Step::None;
+    GtkTextIter from, to, a, b;
+    gboolean round = FALSE;
+    gtk_text_buffer_get_selection_bounds(m->text(), &from, &to);
+    const bool ok = by > 0 ? gtk_source_search_context_forward(m->search, &to, &a, &b, &round)
+                           : gtk_source_search_context_backward(m->search, &from, &a, &b, &round);
+    if (!ok) return Step::None;
+    gtk_text_buffer_select_range(m->text(), &b, &a);
+    show_caret();
+    return round ? Step::Round : Step::Went;
+}
+
+std::pair<int, int> EditorPane::found() const {
+    if (!m->search) return {0, 0};
+    GtkTextIter a, b;
+    gtk_text_buffer_get_selection_bounds(m->text(), &a, &b);
+    const int at = gtk_source_search_context_get_occurrence_position(m->search, &a, &b);
+    return {std::max(at, 0), gtk_source_search_context_get_occurrences_count(m->search)};
+}
+
+std::string EditorPane::selected_line() const {
+    GtkTextIter a, b;
+    if (!gtk_text_buffer_get_selection_bounds(m->text(), &a, &b) || gtk_text_iter_get_line(&a) != gtk_text_iter_get_line(&b)) return {};
+    char* s = gtk_text_buffer_get_text(m->text(), &a, &b, TRUE);
+    std::string out(s);
+    g_free(s);
+    return out;
+}
+
+std::pair<std::size_t, std::size_t> EditorPane::selection() const {
+    GtkTextIter top, a, b;
+    gtk_text_buffer_get_start_iter(m->text(), &top);
+    gtk_text_buffer_get_selection_bounds(m->text(), &a, &b);
+    const auto bytes = [&](const GtkTextIter& to) {
+        char* s = gtk_text_buffer_get_text(m->text(), &top, &to, TRUE);
+        const std::string_view v(s);
+        const std::size_t n = v.size();
+        g_free(s);
+        return n;
+    };
+    return {bytes(a), bytes(b)};
+}
+
+void EditorPane::select(int line, int column, int length) {
+    go_to(line, column);
+    GtkTextIter a = m->caret(), b = a;
+    gtk_text_iter_forward_chars(&b, length);
+    gtk_text_buffer_select_range(m->text(), &a, &b);
+}
+
+void EditorPane::apply(const std::vector<core::Edit>& edits) {
+    if (edits.empty()) return;
+    // Bytes to characters, in one walk; then from the end back, so the places
+    // still to come stay right.
+    const std::string all = text();
+    std::vector<std::pair<int, int>> where;
+    std::size_t at = 0;
+    int chars = 0;
+    const auto count = [&](std::size_t to) {
+        for (; at < to && at < all.size(); ++at) chars += (static_cast<unsigned char>(all[at]) & 0xC0) != 0x80;
+        return chars;
+    };
+    for (const auto& e : edits) {
+        const int a = count(e.at);
+        where.emplace_back(a, count(e.at + e.was.size()));
+    }
+    gtk_text_buffer_begin_user_action(m->text());
+    for (std::size_t i = edits.size(); i-- > 0;) {
+        GtkTextIter a, b;
+        gtk_text_buffer_get_iter_at_offset(m->text(), &a, where[i].first);
+        gtk_text_buffer_get_iter_at_offset(m->text(), &b, where[i].second);
+        gtk_text_buffer_delete(m->text(), &a, &b);
+        gtk_text_buffer_insert(m->text(), &a, edits[i].now.c_str(), static_cast<int>(edits[i].now.size()));
+    }
+    gtk_text_buffer_end_user_action(m->text());
+}
+
+void EditorPane::show_caret() {
+    GdkRectangle seen, caret;
+    const GtkTextIter it = m->caret();
+    gtk_text_view_get_visible_rect(GTK_TEXT_VIEW(m->view), &seen);
+    gtk_text_view_get_iter_location(GTK_TEXT_VIEW(m->view), &it, &caret);
+    if (caret.y >= seen.y && caret.y + caret.height <= seen.y + seen.height && caret.x >= seen.x && caret.x <= seen.x + seen.width) return;
+    m->seeking = true;
+    scroll_to_caret();
+}
 
 }  // namespace naomi

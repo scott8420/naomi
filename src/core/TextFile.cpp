@@ -43,12 +43,6 @@ std::string reason(int err) {
     }
 }
 
-Stamp stamp_of(const std::string& bytes) {
-    std::uint64_t h = 14695981039346656037ull;   // FNV-1a
-    for (const char c : bytes) { h ^= static_cast<unsigned char>(c); h *= 1099511628211ull; }
-    return {true, bytes.size(), h};
-}
-
 // 0, or an errno.
 int read_all(int fd, std::string& out) {
     std::vector<char> buf(1 << 16);
@@ -105,6 +99,12 @@ std::string temp_template(const fs::path& target) {
 }
 
 }  // namespace
+
+Stamp stamp_of(const std::string& bytes) {
+    std::uint64_t h = 14695981039346656037ull;   // FNV-1a
+    for (const char c : bytes) { h ^= static_cast<unsigned char>(c); h *= 1099511628211ull; }
+    return {true, bytes.size(), h};
+}
 
 std::string follow_links(const std::string& path) {
     fs::path p = fs::absolute(path);

@@ -33,6 +33,10 @@ int main() {
     test_files();
     std::cout << "\n-- folder --\n";
     test_folder();
+    std::cout << "\n-- search --\n";
+    test_search();
+    std::cout << "\n-- replace --\n";
+    test_replace();
     std::cout << "\n-- undo --\n";
     test_undo();
     std::cout << "-----------------------------------------------\n"

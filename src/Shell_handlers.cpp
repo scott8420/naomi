@@ -139,7 +139,8 @@ void Shell::on_undo_choice(bool redo) {  // handler
     const auto r = redo ? m_choices.redo() : m_choices.undo();
     if (!r.done) return;
     if (in_tree) m_tree.focus_list();   // its row may be gone, and a tab with it
-    if (const auto why = m_files.trouble(); !why.empty())
+    if (m_contents.left_unsaved() > 0) paint_tabs();
+    if (const auto why = m_files.trouble() + m_contents.trouble(); !why.empty())   // a step is one or the other
         show_error(std::string("Could not ") + (redo ? "redo" : "undo") + " “" + r.label + "”", why);
     else if (m_trouble.empty()) say((redo ? "Redone: " : "Undone: ") + r.label);
 }

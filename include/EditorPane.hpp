@@ -1,10 +1,13 @@
 #pragma once
 #include "core/Palette.hpp"
+#include "core/Search.hpp"
 #include "widgets/Widgets.hpp"
 
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EditorPane -- the code: GtkSourceView in a scroller, spoken to in plain
@@ -50,12 +53,26 @@ public:
     int  column() const;                    // in characters, a tab is one
     void focus_text();
 
+    // ── finding (core/Search has the rules) ─────────────────────────────────
+    // Marks every match of a Finder's pattern; "" stops. Not `shown`: only for step().
+    void mark(const std::string& pattern, bool cases, bool shown = true);
+    void seek();                            // selects the first match from the selection's start on
+    enum class Step { None, Went, Round };  // Round: past the end, and from the top again
+    Step step(int by);
+    std::pair<int, int> found() const;      // which match is selected (0: none), and how many (-1: still counting)
+    std::string selected_line() const;      // what is selected, if it is on one line; else ""
+    std::pair<std::size_t, std::size_t> selection() const;       // in bytes of text()
+    void select(int line, int column, int length);               // in characters
+    void apply(const std::vector<core::Edit>& edits);            // to text(), as one undo step
+
     std::function<void()> on_modified;      // the saved / unsaved state flipped
     std::function<void()> on_caret;         // the caret moved
     std::function<void()> on_undo_state;    // can_undo / can_redo changed
+    std::function<void()> on_found;         // found() has news
 
 private:
     void scroll_to_caret();
+    void show_caret();                      // scrolls only if it is out of sight
     void settle();                          // keeps go_to's line in place while GTK measures the file
 
     struct Source;                          // the GtkSourceView side
