@@ -51,7 +51,8 @@
 //   build     src/Shell_build.cpp     the project's scripts, their errors, the space below the text
 //   terminal  src/Shell_terminal.cpp  your shell below the text, and whose the keys are
 //   format    src/Shell_format.cpp    one key, on save, what to install
-//   git       src/Shell_git.cpp       what changed since the last commit, the branch, Plunk
+//   git       src/Shell_git.cpp       what changed since the last commit, the branch
+//   compare   src/Shell_compare.cpp   the last commit beside the text, or in Plunk
 //   info      src/Shell_info.cpp      the panel about the selected file
 //   disk      src/Shell_disk.cpp      files changed underneath us; unsaved text kept safe
 //   preview   src/Shell_preview.cpp   the page beside the text, and its links
@@ -75,7 +76,8 @@
 //   "Whose is a key in the terminal?"      core/Terminal: terminal_first
 //   "What does git say?"                   core/Git; asked by GitWatch; shown by git_look, mark_lines
 //   "Which file is the info about?"        on_selected; what it says: core/FileInfo
-//   "How is Plunk started?"                core/Git: compare_command, from on_compare
+//   "What is compared where?"              on_compare: JSON in Plunk, the rest in a ComparePane; its rows: core/Compare
+//   "How is Plunk started?"                core/Git: compare_command, from hand_to_plunk
 //   "What may a previewed page do?"        PreviewPane; its links: on_preview_link
 //   "Another program wrote to an open file?"  check_disk; the rule is core/DiskNews
 //   "What survives a crash?"               keep_now, offer_unsaved; the files are core/Unsaved
@@ -248,7 +250,14 @@ private:
     FolderPane::GitLook git_look(const std::string& path) const; // git: for the tree
     void mark_lines();                                           // git: in the margin of the tab in front
     void mark_lines_soon();                                      // git
-    void on_compare(const std::string& path);                    // git: hand it to Plunk
+
+    // ── comparing ──────────────────────────────────────────────────────────
+    void on_compare(const std::string& path);                    // compare: with the last commit; again: back to the text
+    void hand_to_plunk(const std::string& path, const core::GitState& state, const std::string& name);   // compare: if it is JSON on both sides
+    void compare_here(const std::string& path);                  // compare: in its tab
+    void show_comparison(const TabPtr& tab, const std::shared_ptr<const core::Comparison>& c);           // compare
+    void no_comparison(const TabPtr& tab, const std::string& why);                                       // compare
+    void end_comparison(const TabPtr& tab);                      // compare: the text again
 
     // ── the info ───────────────────────────────────────────────────────────
     void show_info(bool shown);                                  // info: Shift+F9
@@ -355,13 +364,20 @@ private:
     core::Project       m_project;               // of the open folder
     std::map<std::string, std::string> m_built;  // path -> the text that was built, of the files opened since
 
-    struct Lines { std::shared_ptr<const std::string> was; std::vector<core::LineChange> changes; };
+    struct Lines {
+        std::shared_ptr<const std::string> was;
+        core::Format format;
+        std::vector<core::LineChange> changes;
+        std::shared_ptr<const core::Comparison> beside;   // if it was asked for
+        std::string why;                     // there is no `was`
+    };
     GitWatch            m_git;
     bool                m_git_missing = false;   // and that was said
     bool                m_lines_again = false;   // the text changed while the last ones were worked out
     std::size_t         m_lines_size = 0;        // of the text they were worked out for
     OnThread<Lines>     m_lines_work;
-    OnThread<std::string> m_compare_work;        // "" when it went well
+    enum class Handed { Yes, NotJson, Failed };
+    OnThread<std::pair<Handed, std::string>> m_compare_work;   // and why
 
     std::string         m_info_of;               // the row of the tree it is about; "" = the tab in front
     std::string         m_info_path;             // the file m_info_plain is about

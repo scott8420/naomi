@@ -103,7 +103,10 @@ What changed since the last commit is marked: in the tree with **M** (changed), 
 (new) or **!** (in conflict), and a dot on the folders above; beside the lines with
 green (new), blue (changed) and a red tick where some were taken out. The branch is
 in the status line. Right click a changed file, or Menu > Compare with Last Commit,
-to see both in Plunk. Naomi only looks: it never commits.
+to see both side by side in the tab: the last commit on the left, your text on the
+right, saved or not. `Alt+Down` and `Alt+Up` go from change to change, `Enter` goes to
+that line in the text, `Esc` goes back. JSON goes to Plunk instead, which compares it as
+a tree, if Plunk is installed and both are sound JSON. Naomi only looks: it never commits.
 
 ## The preview
 

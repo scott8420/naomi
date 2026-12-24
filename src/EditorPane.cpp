@@ -48,7 +48,7 @@ GtkSourceStyleScheme* make_scheme(const core::Palette& p) {
 }
 
 GtkSourceStyleScheme* g_scheme = nullptr;   // what mix() made last; ours to keep
-GdkRGBA g_new, g_changed, g_gone;           // and the margin's
+GdkRGBA g_new, g_changed, g_gone, g_dim;    // and the margin's
 
 // ── The margin: a strip between the line numbers and the text ──────────────
 struct Margin {
@@ -85,6 +85,82 @@ void margin_line(GtkSourceGutterRenderer* self, GtkSnapshot* snapshot, GtkSource
 void margin_init(Margin*) {}
 void margin_class_init(MarginClass* c) { c->parent.snapshot_line = margin_line; }
 
+// ── A comparison's line numbers: its file's, and none beside a gap ─────────
+struct Numbers {
+    GtkSourceGutterRendererText parent;
+    const std::vector<int>* of;                     // the pane's, one for a row
+};
+struct NumbersClass { GtkSourceGutterRendererTextClass parent; };
+G_DEFINE_TYPE(Numbers, numbers, GTK_SOURCE_TYPE_GUTTER_RENDERER_TEXT)
+
+void numbers_line(GtkSourceGutterRenderer* self, GtkSourceGutterLines*, guint at) {
+    const auto* of = reinterpret_cast<Numbers*>(self)->of;
+    const int n = of && at < of->size() ? (*of)[at] : 0;
+    gtk_source_gutter_renderer_text_set_text(GTK_SOURCE_GUTTER_RENDERER_TEXT(self), n ? std::to_string(n).c_str() : "", -1);
+}
+
+void numbers_measure(GtkWidget* self, GtkOrientation way, int, int* least, int* natural, int*, int*) {
+    *least = *natural = 0;
+    if (way == GTK_ORIENTATION_VERTICAL) return;
+    const auto* of = reinterpret_cast<Numbers*>(self)->of;
+    const int most = of && !of->empty() ? *std::max_element(of->begin(), of->end()) : 0;
+    const std::string widest(std::max<std::size_t>(std::to_string(most).size(), 2), '0');
+    gtk_source_gutter_renderer_text_measure(GTK_SOURCE_GUTTER_RENDERER_TEXT(self), widest.c_str(), least, nullptr);
+    *natural = *least += 12;
+}
+
+void numbers_init(Numbers*) {}
+void numbers_class_init(NumbersClass* c) {
+    GTK_SOURCE_GUTTER_RENDERER_CLASS(c)->query_data = numbers_line;
+    GTK_WIDGET_CLASS(c)->measure = numbers_measure;
+}
+
+// ── The view: GtkSourceView, and behind a comparison's text its colours ────
+// Not as tags: GTK paints no background for a line with nothing in it.
+struct CodeView {
+    GtkSourceView parent;
+    const core::CompareSide* side;                  // the pane's
+    const bool* newer;
+};
+struct CodeViewClass { GtkSourceViewClass parent; };
+G_DEFINE_TYPE(CodeView, code_view, GTK_SOURCE_TYPE_VIEW)
+
+GdkRGBA thin(GdkRGBA colour, float alpha) {   // so that the code can be read through it
+    colour.alpha = alpha;
+    return colour;
+}
+
+void code_view_layer(GtkTextView* self, GtkTextViewLayer layer, GtkSnapshot* snapshot) {
+    GTK_TEXT_VIEW_CLASS(code_view_parent_class)->snapshot_layer(self, layer, snapshot);
+    const auto* view = reinterpret_cast<CodeView*>(self);
+    if (layer != GTK_TEXT_VIEW_LAYER_BELOW_TEXT || !view->side || view->side->kinds.empty()) return;
+    GdkRectangle seen;
+    GtkTextIter it;
+    gtk_text_view_get_visible_rect(self, &seen);
+    gtk_text_view_get_line_at_y(self, &it, seen.y, nullptr);
+    for (;;) {
+        int y = 0, height = 0;
+        gtk_text_view_get_line_yrange(self, &it, &y, &height);
+        const auto row = static_cast<std::size_t>(gtk_text_iter_get_line(&it));
+        if (y > seen.y + seen.height || row >= view->side->kinds.size()) return;
+        const auto kind = view->side->kinds[row];
+        if (kind != core::RowKind::Same) {
+            const GdkRGBA colour = kind == core::RowKind::Changed ? thin(g_changed, 0.14f)
+                                 : kind == core::RowKind::Gap     ? thin(g_dim, 0.20f)
+                                                                  : thin(*view->newer ? g_new : g_gone, 0.18f);
+            const int left = gtk_text_view_get_left_margin(self);
+            const graphene_rect_t r = GRAPHENE_RECT_INIT(static_cast<float>(seen.x - left), static_cast<float>(y),
+                                                         static_cast<float>(seen.width + 2 * left), static_cast<float>(height));
+            gtk_snapshot_append_color(snapshot, &colour, &r);
+        }
+        // On its way to an empty last line this says no, and is there all the same.
+        if (!gtk_text_iter_forward_line(&it) && gtk_text_iter_get_line(&it) == static_cast<int>(row)) return;
+    }
+}
+
+void code_view_init(CodeView*) {}
+void code_view_class_init(CodeViewClass* c) { GTK_TEXT_VIEW_CLASS(c)->snapshot_layer = code_view_layer; }
+
 void call(gpointer slot) {
     const auto& f = *static_cast<std::function<void()>*>(slot);
     if (f) f();
@@ -96,7 +172,7 @@ EditorPane::EditorPane(std::string_view name)
     : widgets::ScrolledWindow(name), m(std::make_unique<Source>()) {
     gtk_source_init();
     m->buffer = gtk_source_buffer_new(nullptr);
-    m->view = GTK_SOURCE_VIEW(gtk_source_view_new_with_buffer(m->buffer));   // holds its own ref; ours goes in ~
+    m->view = GTK_SOURCE_VIEW(g_object_new(code_view_get_type(), "buffer", m->buffer, nullptr));   // holds its own ref; ours goes in ~
 
     gtk_source_buffer_set_highlight_matching_brackets(m->buffer, TRUE);
     // What is typed is what is saved: no newline the user can't see.
@@ -204,12 +280,39 @@ bool EditorPane::mix(const core::Palette& p) {
     gdk_rgba_parse(&g_new, p.at("code_good").c_str());
     gdk_rgba_parse(&g_changed, p.at("code_type").c_str());
     gdk_rgba_parse(&g_gone, p.at("code_bad").c_str());
+    gdk_rgba_parse(&g_dim, p.at("code_dim").c_str());
     return ours;
 }
 
 void EditorPane::wear() {
     if (g_scheme) gtk_source_buffer_set_style_scheme(m->buffer, g_scheme);
     gtk_widget_queue_draw(m->margin);
+    colour_side();
+    gtk_widget_queue_draw(GTK_WIDGET(m->view));
+}
+
+GdkRGBA EditorPane::Source::mark_colour() { return thin(g_changed, 0.32f); }
+
+void EditorPane::show_side(const core::CompareSide& side, bool newer, bool plain) {
+    const bool first = m->side.numbers.empty();
+    m->side = side;
+    m->newer = newer;
+    if (first) {
+        gtk_text_view_set_editable(GTK_TEXT_VIEW(m->view), FALSE);
+        gtk_text_view_set_accepts_tab(GTK_TEXT_VIEW(m->view), FALSE);   // Tab goes to the other side
+        gtk_source_view_set_highlight_current_line(m->view, FALSE);     // it would hide the colours
+        gtk_source_view_set_show_line_numbers(m->view, FALSE);
+        gtk_source_buffer_set_highlight_matching_brackets(m->buffer, FALSE);
+        reinterpret_cast<CodeView*>(m->view)->side = &m->side;
+        reinterpret_cast<CodeView*>(m->view)->newer = &m->newer;
+        m->numbers = GTK_WIDGET(g_object_new(numbers_get_type(), "xalign", 1.0, "xpad", 6, nullptr));
+        reinterpret_cast<Numbers*>(m->numbers)->of = &m->side.numbers;
+        gtk_source_gutter_insert(gtk_source_view_get_gutter(m->view, GTK_TEXT_WINDOW_LEFT), GTK_SOURCE_GUTTER_RENDERER(m->numbers), -10);
+        copy_without_gaps();
+    }
+    gtk_widget_queue_resize(m->numbers);
+    load(side.text, plain);
+    tag_side();
 }
 
 void EditorPane::set_changes(const std::vector<core::LineChange>& changes) {

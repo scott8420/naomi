@@ -26,7 +26,9 @@ void Shell::on_preview() {  // preview: Ctrl+Shift+V
                                     : "No preview for this file: Markdown, HTML and SVG have one");
         return;
     }
-    m_preview_on = !preview_wanted();
+    const bool back = m_tab->comparing;   // it was hidden for that
+    end_comparison(m_tab);
+    m_preview_on = back || !preview_wanted();
     m_tab->reading = false;
     follow_preview();
     session_changed();
@@ -35,7 +37,7 @@ void Shell::on_preview() {  // preview: Ctrl+Shift+V
 // The tab in front changed, or its name did, or what is wanted.
 void Shell::follow_preview() {  // preview
     const auto kind = m_tab ? core::preview_kind(m_tab->doc.path) : core::PreviewKind::None;
-    const bool any = kind != core::PreviewKind::None, shown = any && preview_wanted();
+    const bool any = kind != core::PreviewKind::None, shown = any && preview_wanted() && !m_tab->comparing;
     m_preview_button.set_visible(any);
     m_act_preview->change_state(any ? shown : m_preview_on);
     m_act_preview_web->set_enabled(shown);

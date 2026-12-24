@@ -16,6 +16,7 @@ std::string counted(std::size_t n, const std::string& what) { return std::to_str
 
 void Shell::on_find(bool replace) {  // find
     if (!m_tab) return;
+    end_comparison(m_tab);   // it is the text that is searched
     m_go.set_visible(false);
     m_find.open(replace, m_tab->pane.selected_line());
 }
@@ -45,6 +46,7 @@ void Shell::count_found() {  // find: "3 of 12"
 void Shell::on_find_step(int by) {  // find: F3 works with the bar shut, too
     if (!m_tab) return;
     if (!m_finder) { on_find(false); return; }
+    end_comparison(m_tab);
     const bool shown = m_find.get_visible();
     if (!shown) m_tab->pane.mark(m_finder->pattern(), m_finder->query().cases, false);
     const auto went = m_tab->pane.step(by);

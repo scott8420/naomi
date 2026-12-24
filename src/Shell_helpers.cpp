@@ -52,6 +52,7 @@ void Shell::update_status() {  // helper
     const std::string& message = !m_said.empty() ? m_said : m_trouble;
     m_status.set_visible(m_tab || !message.empty());
     for (Gtk::Widget* w : std::initializer_list<Gtk::Widget*>{&m_status_place, &m_status_language, &m_status_right}) w->set_visible(static_cast<bool>(m_tab));
+    if (m_tab && m_tab->comparing) m_status_place.set_visible(false);   // the caret is in the text behind it
     m_status_left.set_text(!message.empty() ? message : !m_tab || m_tab->doc.path.empty() ? "Not saved yet" : with_tilde(m_tab->doc.path));
     m_status_left.set_ellipsize(message.empty() ? Pango::EllipsizeMode::MIDDLE : Pango::EllipsizeMode::END);
     m_status_left.set_tooltip_text(message);

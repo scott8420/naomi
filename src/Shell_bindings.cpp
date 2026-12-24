@@ -379,7 +379,7 @@ void Shell::bind_palettes() {  // bindings
 
     m_palettes.on_worn = [this](const core::Palette& p) {
         const bool painted = EditorPane::mix(p);
-        for (const auto& t : m_tabs) t->pane.wear();
+        for (const auto& t : m_tabs) t->wear();
         m_preview.wear(p);
         m_build.wear(p);
         m_terminal.wear(p);

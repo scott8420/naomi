@@ -54,6 +54,16 @@ bool Tab::blank() const {
     return !asleep && doc.path.empty() && !doc.dirty && !pane.can_undo() && !pane.can_redo();
 }
 
+void Tab::focus_text() {
+    if (compare) compare->focus_text();
+    else pane.focus_text();
+}
+
+void Tab::wear() {
+    pane.wear();
+    if (compare) compare->wear();
+}
+
 void Tab::paint(const std::string& title) {
     dot.set_visible(doc.dirty);
     const Glib::ustring text = shown(title);

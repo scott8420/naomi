@@ -78,14 +78,14 @@ void Shell::check_disk(const TabPtr& tab) {  // disk
                      tab->notice.hush();
                      tab->keep_due = true;
                      keep_soon();
-                     if (tab == m_tab) { tab->pane.focus_text(); say("Yours stays. Saving writes over what is on the disk"); }
+                     if (tab == m_tab) { tab->focus_text(); say("Yours stays. Saving writes over what is on the disk"); }
                  }},
                  {"Load the New One", "Ctrl+Z brings yours back", [this, tab] {
                      core::TextFile file;
                      std::string trouble;
                      if (!core::read_text_file(tab->doc.path, file, trouble)) { show_error("Could not read " + quoted(tab->doc), trouble); return; }
                      reload(tab, file);
-                     if (tab == m_tab) { tab->pane.focus_text(); say("Loaded from the disk. Ctrl+Z brings yours back"); }
+                     if (tab == m_tab) { tab->focus_text(); say("Loaded from the disk. Ctrl+Z brings yours back"); }
                  }}});
             return;
         case core::News::Gone:

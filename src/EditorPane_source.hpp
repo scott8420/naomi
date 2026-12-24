@@ -23,6 +23,9 @@ struct EditorPane::Source {
     bool             plain = false;
     GtkWidget*       margin = nullptr;  // the marks beside the lines; the view's
     std::vector<core::LineChange> changes;
+    GtkWidget*       numbers = nullptr; // a comparison's; the view's too
+    core::CompareSide side;             // see show_side; no rows otherwise
+    bool             newer = false;     // the new one's
     std::vector<gulong> signals;
     GtkSourceSearchContext* search = nullptr;   // made when first asked for
     bool             seeking = false;   // a scroll is still settling (see settle)
@@ -38,6 +41,8 @@ struct EditorPane::Source {
     bool             has_tabs = false;  // the text came indented with them
     core::Indent     indent;
     double           turned = 0;        // Ctrl and the wheel, not yet a whole step
+
+    static GdkRGBA mark_colour();       // of what differs in a line, from the palette
 
     GtkTextBuffer* text() const { return GTK_TEXT_BUFFER(buffer); }
     GtkTextIter caret() const {

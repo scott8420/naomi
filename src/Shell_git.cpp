@@ -9,23 +9,16 @@
 #include <glibmm/miscutils.h>
 
 #include <algorithm>
-#include <chrono>
 #include <filesystem>
 #include <utility>
 
-#include <sys/wait.h>
-
-// Shell_git.cpp -- GIT. The marks in the tree and beside the lines, the branch,
-// and handing a file to Plunk. What git says is core/Git, kept fresh by GitWatch;
-// which lines changed is core/Diff. Nothing here changes a repository.
+// Shell_git.cpp -- GIT. The marks in the tree and beside the lines, and the branch.
+// What git says is core/Git, kept fresh by GitWatch; which lines changed is
+// core/Diff. Nothing here changes a repository.
 
 namespace fs = std::filesystem;
 
 namespace naomi {
-
-namespace {
-std::string quoted(const std::string& path) { return "“" + fs::path(path).filename().string() + "”"; }
-}  // namespace
 
 void Shell::follow_git() {  // git: which repositories are in view
     std::set<std::string> places;
@@ -78,28 +71,41 @@ void Shell::mark_lines() {  // git
         tab->last_commit.reset();
         tab->last_commit_key.clear();
         tab->pane.set_changes({});
+        if (tab->comparing && state) no_comparison(tab, "The last commit doesn't have it.");   // there is one now, or it was renamed
         return;
     }
     const std::string key = state->head + ":" + state->top + "/" + name;
-    if (key == tab->last_commit_key && !tab->last_commit) { tab->pane.set_changes({}); return; }   // asked, and there is none
+    if (key == tab->last_commit_key && !tab->last_commit) {   // asked, and there is none
+        tab->pane.set_changes({});
+        if (tab->comparing) no_comparison(tab, tab->last_commit_why);
+        return;
+    }
     std::string now = tab->pane.text();
     m_lines_size = now.size();
-    m_lines_work.start([top = state->top, name, now = std::move(now), was = key == tab->last_commit_key ? tab->last_commit : nullptr]
+    m_lines_work.start([top = state->top, name, now = std::move(now), beside = tab->comparing,
+                        was = key == tab->last_commit_key ? tab->last_commit : nullptr, format = tab->last_commit_format]
                        (const std::function<bool()>& stop) {
-        Lines r{was, {}};
+        Lines r{was, format, {}, {}, {}};
         if (!r.was) {
             const auto bytes = core::last_version(top, name, stop);
-            std::string text, why;
-            core::Format format;
-            if (bytes && core::decode(*bytes, text, format, why)) r.was = std::make_shared<const std::string>(std::move(text));
+            std::string text;
+            if (!bytes) r.why = "The last commit doesn't have it, or keeps only a pointer to it.";
+            else if (core::decode(*bytes, text, r.format, r.why)) r.was = std::make_shared<const std::string>(std::move(text));
         }
         if (r.was && !stop()) r.changes = core::changed_lines(*r.was, now);
+        if (r.was && beside && !stop()) r.beside = std::make_shared<const core::Comparison>(core::compare(*r.was, now, stop));
         return r;
     }, [this, key, weak = std::weak_ptr(tab)](Lines r) {
         if (const auto alive = weak.lock()) {
             alive->last_commit = r.was;
             alive->last_commit_key = key;
-            if (!m_lines_again) alive->pane.set_changes(r.changes);   // or it has been typed in since
+            alive->last_commit_format = r.format;
+            alive->last_commit_why = r.why;
+            if (!m_lines_again) {   // or it has been typed in since
+                alive->pane.set_changes(r.changes);
+                if (alive->comparing && r.beside) show_comparison(alive, r.beside);
+                else if (alive->comparing) m_lines_again = true;   // asked for meanwhile; or there is none, and the next one says so
+            }
         }
         if (m_lines_again) mark_lines();
     });
@@ -109,54 +115,6 @@ void Shell::mark_lines_soon() {  // git: while typing
     if (m_lines_soon.connected()) return;
     m_lines_soon = Glib::signal_timeout().connect([this] { mark_lines(); return false; },
                                                   100 + static_cast<unsigned>(std::min<std::size_t>(m_lines_size >> 14, 2000)));   // a second for 16 MB
-}
-
-// ── Comparing ──────────────────────────────────────────────────────────────
-
-void Shell::on_compare(const std::string& path) {  // git: with the last commit, in Plunk
-    if (path.empty()) { say(m_tab ? "Save it first: there is no file to compare yet" : "Open a file to compare it"); return; }
-    if (m_compare_work.running()) return;
-    const auto* state = m_git.of(path);
-    if (!state) { say(quoted(path) + " is not in a git repository"); return; }
-    const std::string name = state->name_then(path);
-    if (name.empty()) { say(quoted(path) + " is new: the last commit doesn't have it"); return; }
-    const auto tab = tab_of(path);
-    const bool typed = tab && tab->doc.dirty;
-    if (state->mark(path) == core::GitMark::None) {
-        say(typed ? "Save it first: " + quoted(path) + " on the disk is as it was in the last commit" : quoted(path) + " is as it was in the last commit");
-        return;
-    }
-    const std::string program = core::find_program(core::kComparer);
-    if (program.empty()) {
-        show_error("Plunk is not installed", "Naomi leaves comparing to Plunk, and there is no “" + std::string(core::kComparer) +
-                                             "” on the PATH or in ~/.local/bin.");
-        return;
-    }
-    // The old one gets a file of its own, gone when you log out. Its name says which it is.
-    const fs::path old = fs::path(g_get_user_runtime_dir()) / "naomi" / "compare" /
-                         (state->head.substr(0, 7) + "-" + std::to_string(std::hash<std::string>{}(state->top + "/" + name) % 1000000)) /
-                         fs::path(name).filename();
-    m_compare_work.start([top = state->top, name, old](const std::function<bool()>& stop) {
-        const auto bytes = core::last_version(top, name, stop);
-        if (!bytes) return std::string("git could not give the old one: it may only keep a pointer to it.");
-        std::string why;
-        std::error_code ec;
-        fs::create_directories(old.parent_path(), ec);
-        if (!core::replace_private_file(old.string(), *bytes, why)) return why;
-        fs::permissions(old, fs::perms::owner_read, ec);   // changing history would do nothing
-        return std::string();
-    }, [this, program, path, old, typed](const std::string& trouble) {
-        std::string why = trouble;
-        const int pid = why.empty() ? core::launch(core::compare_command(program, old.string(), path), why) : 0;
-        if (pid == 0) { show_error("Could not compare " + quoted(path), why); return; }
-        if (auto lg = log::get(log::Area::Io)) lg->info("compare '{}' with '{}'", path, old.string());
-        say(typed ? "Plunk has it as it is on the disk, without what you haven't saved" : "Handed to Plunk: the last commit's, and yours");
-        Glib::signal_child_watch().connect([this, began = std::chrono::steady_clock::now()](GPid, int status) {
-            const bool well = WIFEXITED(status) && WEXITSTATUS(status) == 0;
-            if (!well && std::chrono::steady_clock::now() - began < std::chrono::seconds(5))
-                say("Plunk stopped at once, so it may not take two files the way Naomi gave them");
-        }, pid);
-    });
 }
 
 }  // namespace naomi

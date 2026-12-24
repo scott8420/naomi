@@ -47,6 +47,8 @@ int main() {
     test_terminal();
     std::cout << "\n-- git --\n";
     test_git();
+    std::cout << "\n-- compare --\n";
+    test_compare();
     std::cout << "\n-- info --\n";
     test_info();
     std::cout << "\n-- edit --\n";

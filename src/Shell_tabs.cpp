@@ -95,7 +95,7 @@ void Shell::show_tab(const TabPtr& tab) {  // tab
     if (it == m_tabs.end()) return;
     m_strip.set_current_page(static_cast<int>(it - m_tabs.begin()));
     if (m_tab != tab) on_shown(static_cast<guint>(it - m_tabs.begin()));   // it was in front already
-    tab->pane.focus_text();
+    tab->focus_text();
 }
 
 void Shell::on_shown(guint page) {  // tab: the strip switched
@@ -103,6 +103,7 @@ void Shell::on_shown(guint page) {  // tab: the strip switched
     if (m_tab) m_tab->pane.mark("", false);
     m_tab = page < m_tabs.size() ? m_tabs[page] : nullptr;
     m_go.set_visible(false);   // "of 529" was the other one's
+    if (m_tab && m_tab->comparing) m_find.shut();   // it searches the text, which isn't there
     m_language_box.stop();
     m_say_timer.disconnect();
     m_said.clear();
@@ -122,7 +123,7 @@ void Shell::on_shown(guint page) {  // tab: the strip switched
     Glib::signal_idle().connect_once([this, tab = m_tab] {
         if (tab && tab == m_tab && !m_quick.get_visible() && !m_language_box.get_visible()) {
             auto* w = get_focus();
-            if (!w || !w->get_mapped() || w->is_ancestor(m_strip)) tab->pane.focus_text();
+            if (!w || !w->get_mapped() || w->is_ancestor(m_strip)) tab->focus_text();
         }
     });
 }
@@ -177,7 +178,7 @@ void Shell::paint_tabs() {  // tab
 }
 
 void Shell::focus_text() {  // tab: or the welcome page
-    if (m_tab) m_tab->pane.focus_text();
+    if (m_tab) m_tab->focus_text();
     else m_welcome.focus_first();
 }
 

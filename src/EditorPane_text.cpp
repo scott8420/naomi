@@ -257,4 +257,43 @@ void EditorPane::show_caret() {
     scroll_to_caret();
 }
 
+// ── One side of a comparison ───────────────────────────────────────────────
+
+namespace {
+constexpr const char* kMark = "side-mark";
+}  // namespace
+
+void EditorPane::tag_side() {   // the parts of a line; whole rows are the view's to paint
+    if (!gtk_text_tag_table_lookup(gtk_text_buffer_get_tag_table(m->text()), kMark)) gtk_text_buffer_create_tag(m->text(), kMark, nullptr);
+    colour_side();
+    for (const auto& mark : m->side.marks) {
+        GtkTextIter a, b;
+        gtk_text_buffer_get_iter_at_line_offset(m->text(), &a, mark.row - 1, mark.from);
+        b = a;
+        gtk_text_iter_forward_chars(&b, mark.length);
+        gtk_text_buffer_apply_tag_by_name(m->text(), kMark, &a, &b);
+    }
+}
+
+void EditorPane::colour_side() {
+    auto* tag = gtk_text_tag_table_lookup(gtk_text_buffer_get_tag_table(m->text()), kMark);
+    if (!tag) return;
+    const GdkRGBA colour = Source::mark_colour();
+    g_object_set(tag, "background-rgba", &colour, nullptr);
+}
+
+void EditorPane::copy_without_gaps() {
+    const auto copy = +[](GtkWidget* view, gpointer pane) {
+        const auto& me = *static_cast<EditorPane*>(pane)->m;
+        GtkTextIter a, b;
+        g_signal_stop_emission_by_name(view, "copy-clipboard");
+        if (!gtk_text_buffer_get_selection_bounds(me.text(), &a, &b)) return;
+        char* s = gtk_text_buffer_get_text(me.text(), &a, &b, TRUE);
+        const std::string kept = core::without_gaps(me.side, s, gtk_text_iter_get_line(&a) + 1);
+        g_free(s);
+        gdk_clipboard_set_text(gtk_widget_get_clipboard(view), kept.c_str());
+    };
+    g_signal_connect(m->view, "copy-clipboard", G_CALLBACK(copy), this);
+}
+
 }  // namespace naomi

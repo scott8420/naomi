@@ -111,6 +111,11 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Build", "win.prev-problem", {"<Shift>F8"},      "", "Previous error or warning"},
         {"Build", "win.show-build",   {"<Ctrl><Shift>m"}, "", "Show or hide the build panel"},
 
+        // ── Compare ───────────────────────────────────────────────────────────
+        {"Compare", "", {}, "Alt+\u2193  /  Alt+\u2191", "In a comparison: the next change, the previous one"},
+        {"Compare", "", {}, "Enter", "In a comparison: go to this line in the text"},
+        {"Compare", "", {}, "Esc",   "In a comparison: back to the text"},
+
         // ── Edit ──────────────────────────────────────────────────────────────
         // Doc-only ON PURPOSE: the text view has these keys itself, and an
         // accelerator would take them from every other text box.

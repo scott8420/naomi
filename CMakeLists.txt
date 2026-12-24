@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.14.0 LANGUAGES C CXX)
+project(naomi VERSION 0.15.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -35,6 +35,7 @@ add_library(naomi_core STATIC
     src/core/Files.cpp         # new, rename, duplicate, Trash; never over anything
     src/core/Search.cpp        # what matches, in a text and across the folder; what a replace changes
     src/core/Diff.cpp          # one text to another in small edits
+    src/core/Compare.cpp       # two texts side by side, row by row; what is Plunk's
     src/core/Proc.cpp          # the one door for running a program
     src/core/Git.cpp           # the branch, what changed since the last commit, and what it was
     src/core/FileInfo.cpp      # what there is to know about one file
@@ -75,6 +76,7 @@ add_executable(naomi_selftest
     tests/test_build.cpp
     tests/test_terminal.cpp
     tests/test_git.cpp
+    tests/test_compare.cpp
     tests/test_info.cpp
     tests/test_edit.cpp
     tests/test_preview.cpp
@@ -128,6 +130,7 @@ add_executable(naomi
     src/Shell_terminal.cpp
     src/Shell_format.cpp
     src/Shell_git.cpp
+    src/Shell_compare.cpp
     src/Shell_disk.cpp
     src/Shell_info.cpp
     src/Shell_preview.cpp
@@ -143,6 +146,7 @@ add_executable(naomi
     src/FindBar.cpp            # Ctrl+F, Ctrl+H
     src/SearchPane.cpp         # Ctrl+Shift+F: the folder, on a thread
     src/InfoPane.cpp           # Shift+F9: about the selected file
+    src/ComparePane.cpp        # the last commit beside the text
     src/BuildPane.cpp          # Ctrl+Shift+B: the project's scripts, and their errors
     src/TerminalPane.cpp       # Ctrl+`: the only file that includes vte/
     src/Trash.cpp              # the desktop's Trash, for core/Files

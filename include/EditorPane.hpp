@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Compare.hpp"
 #include "core/Diff.hpp"
 #include "core/EditorConfig.hpp"
 #include "core/Languages.hpp"
@@ -63,6 +64,10 @@ public:
     // Marked in the margin: new, changed, and where lines were taken out.
     void set_changes(const std::vector<core::LineChange>& changes);
 
+    // Turns the pane into one side of a comparison, for good: read-only, each line
+    // with its own file's number, the gaps shaded. set_language_for comes next.
+    void show_side(const core::CompareSide& side, bool newer, bool plain);
+
     bool plain() const;                     // shown without colours
 
     void undo();
@@ -111,6 +116,9 @@ private:
     Still still() const;
     void hold(const Still& s);
     void settle_indent();
+    void tag_side();                        // show_side's colours: where,
+    void colour_side();                     // and which
+    void copy_without_gaps();
     void recolour();                        // from scratch
     void scroll_to_caret(double down = 0.35);   // 0: the top of the view, 1: the bottom
     void scroll_to_goal();

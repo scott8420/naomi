@@ -27,6 +27,7 @@ std::string known_as(const Tab& tab) { return tab.doc.path.empty() ? "#" + std::
 
 bool Shell::in_the_text() {  // edit: a key for the text, pressed in a box or the tree, isn't meant for it
     auto* w = get_focus();
+    if (m_tab && m_tab->comparing) { say("This is only to look at: Esc goes back to the text"); return false; }
     if (m_tab && !(w && (GTK_IS_EDITABLE(w->gobj()) || w->is_ancestor(m_tree) || w->is_ancestor(m_below)))) return true;
     if (m_tab) say("That key works on the text: click in it first");
     return false;
@@ -50,6 +51,7 @@ void Shell::on_duplicate(bool down) {  // edit: Shift+Alt+Down, Shift+Alt+Up
 
 void Shell::on_go_to_line() {  // edit: Ctrl+G
     if (!m_tab) return;
+    end_comparison(m_tab);
     if (m_find.get_visible()) close_find();   // one bar at a time
     m_go.open(m_tab->pane.line(), m_tab->pane.lines());
 }
@@ -130,7 +132,8 @@ void Shell::on_zoom(int by) {  // edit: 0 is back to its own size
     const int to = by == 0 ? 100 : std::clamp((m_window.zoom / 10 + by) * 10, core::kLeastZoom, core::kMostZoom);
     if (to != m_window.zoom) {
         m_window.zoom = to;
-        if (m_tab) m_tab->pane.resize([this] { wear_font(); });
+        if (m_tab && m_tab->compare) m_tab->compare->resize([this] { wear_font(); });
+        else if (m_tab) m_tab->pane.resize([this] { wear_font(); });
         else wear_font();
         session_changed();
     }

@@ -1,4 +1,5 @@
 #pragma once
+#include "ComparePane.hpp"
 #include "EditorPane.hpp"
 #include "DiskWatch.hpp"
 #include "FormatRun.hpp"
@@ -48,6 +49,14 @@ struct Tab {
     // git (Shell_git.cpp): its text in the last commit, and of which commit and name that is
     std::shared_ptr<const std::string> last_commit;
     std::string    last_commit_key;
+    core::Format   last_commit_format;    // it came with
+    std::string    last_commit_why;       // why there is none
+
+    // Compared with that (Shell_compare.cpp): asked for, and then in the text's place
+    bool           comparing = false;
+    std::unique_ptr<ComparePane> compare;
+    void focus_text();            // whichever of the two is there
+    void wear();
 
     int line() const   { return asleep ? asleep_line : pane.line(); }
     int column() const { return asleep ? asleep_column : pane.column(); }

@@ -149,6 +149,11 @@ window.look .preview { background-color: @code_ground; }
 window.look .preview-bar { padding: 5px 8px 5px 14px; background-color: @menu; color: @ground_text; font-size: 0.9em; }
 window.look .preview-bar button.small { padding: 0 12px; min-height: 22px; }
 
+/* The last commit beside the text. The colours of the lines are EditorPane's. */
+window.look .compare-bar { padding: 5px 8px 5px 14px; background-color: @menu; color: @ground_text; font-size: 0.9em; }
+window.look .compare-title { padding: 4px 14px; font-size: 0.9em; background-color: alpha(@code_ground, 0.35); color: alpha(@ground_text, 0.75); }
+window.look .compare-right { border-left: 1px solid alpha(@ground_text, 0.18); }
+
 /* About the selected file: pulled out of the right edge. */
 window.look .info-pane { background-color: alpha(@code_ground, 0.35); color: @ground_text; box-shadow: inset 1px 0 alpha(@ground_text, 0.10); }
 window.look .info-head { padding: 4px 6px 4px 16px; }

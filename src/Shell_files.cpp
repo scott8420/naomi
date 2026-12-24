@@ -29,6 +29,7 @@ void Shell::open_target(const core::OpenTarget& t) {  // file
     if (!tab) tab = open_document(t.path);
     if (!tab) return;
     show_tab(tab);
+    end_comparison(tab);
     if (t.line > 0) tab->pane.go_to(t.line, t.column);
     tab->pane.focus_text();
 }
