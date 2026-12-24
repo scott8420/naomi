@@ -19,6 +19,7 @@ LanguageHelp::LanguageHelp() {
 
 LanguageHelp::~LanguageHelp() {
     m_soon.disconnect();
+    m_whole_tick.disconnect();
     for (auto& [id, r] : m_running) r.again.disconnect();
     m_running.clear();   // before the dispatcher their threads use
 }
@@ -70,7 +71,18 @@ void LanguageHelp::start(const core::Server& s) {
     c.args = {program};
     c.args.insert(c.args.end(), s.args.begin(), s.args.end());
     if (auto lg = log::get(log::Area::Io)) lg->info("{} starts", program);
+    r.began = std::filesystem::file_time_type::clock::now();
     r.lsp = std::make_unique<core::Lsp>(std::move(c), m_folder, [this] { m_news.emit(); });
+}
+
+void LanguageHelp::restart(const core::Server& s) {
+    auto& r = m_running[s.id];
+    if (r.lsp) {
+        r.lsp.reset();
+        unanswered(s);
+        start(s);
+    }
+    for (auto& [path, doc] : m_docs) if (doc.report.server == &s) give(path, doc);
 }
 
 void LanguageHelp::give(const std::string& path, Doc& doc) {
@@ -84,6 +96,7 @@ void LanguageHelp::give(const std::string& path, Doc& doc) {
         tell(path);
         return;
     }
+    core::hide_from_git(core::index_folder(doc.report.flags));
     std::string text = text_of ? text_of(path) : "";
     doc.size = text.size();
     if (doc.size > kTooMuch) {
@@ -128,11 +141,7 @@ void LanguageHelp::look_again() {
         if (now.empty() != doc.report.flags.empty()) afresh.insert(doc.report.server);
         doc.report.flags = now;
     }
-    for (const auto* s : afresh) {
-        auto& r = m_running[s->id];
-        if (r.lsp) { r.lsp.reset(); start(*s); }
-        for (auto& [path, doc] : m_docs) if (doc.report.server == s) give(path, doc);
-    }
+    for (const auto* s : afresh) restart(*s);
     for (auto& [id, r] : m_running) if (r.lsp) r.lsp->look_again();
 }
 
@@ -154,6 +163,7 @@ void LanguageHelp::tell(const std::string& path, bool faults) {
 }
 
 void LanguageHelp::arrived() {
+    std::vector<core::Lsp::Answer> answers;
     for (auto& [id, r] : m_running) {
         if (!r.lsp) continue;
         for (auto& f : r.lsp->found()) {
@@ -168,18 +178,23 @@ void LanguageHelp::arrived() {
             doc.report.faults = unknown ? std::vector<core::Fault>{} : std::move(f.faults);
             tell(f.path, !stale);
         }
+        for (auto& a : r.lsp->answers()) answers.push_back(std::move(a));
     }
     std::vector<std::pair<const core::Server*, core::Lsp::Ended>> gone;
     for (auto& [id, r] : m_running)
         if (const auto e = r.lsp ? r.lsp->ended() : std::nullopt)
             for (const auto& s : core::servers()) if (s.id == id) gone.emplace_back(&s, *e);
     for (const auto& [s, e] : gone) fell(*s, e);
+    // Last: what is done with an answer may open a tab, and come back here.
+    for (auto& a : answers) hand_over(std::move(a));
+    look_whole();
 }
 
 void LanguageHelp::fell(const core::Server& s, const core::Lsp::Ended& e) {
     auto& r = m_running[s.id];
     r.lsp.reset();
     if (auto lg = log::get(log::Area::Io)) lg->warn("{}", e.why);
+    unanswered(s);
     const auto wait = e.how == core::Talk::End::NotStarted ? std::nullopt : r.falls.fell(std::chrono::steady_clock::now());
     if (!wait) {
         r.fell = false;
@@ -199,6 +214,100 @@ void LanguageHelp::fell(const core::Server& s, const core::Lsp::Ended& e) {
         for (auto& [path, doc] : m_docs) if (doc.report.server == &s) give(path, doc);
         return false;
     }, static_cast<unsigned>(wait->count()));
+}
+
+// ── Questions ──────────────────────────────────────────────────────────────
+
+bool LanguageHelp::ask(core::Lsp::Question q) {
+    const auto it = m_docs.find(q.path);
+    if (it == m_docs.end()) return false;
+    if (it->second.due) give(it->first, it->second);   // not the text of a moment ago
+    auto& r = m_running[it->second.report.server->id];
+    if (!r.lsp || it->second.version == 0 || it->second.report.state == State::TooMuch) return false;
+    const auto wish = q.wish;
+    const auto path = q.path;
+    m_asked[wish] = {r.lsp->ask(std::move(q)), path};
+    return true;
+}
+
+void LanguageHelp::hand_over(core::Lsp::Answer a) {
+    const auto it = m_asked.find(a.wish);
+    if (it == m_asked.end() || it->second.first != a.id) return;
+    m_asked.erase(it);
+    const auto doc = m_docs.find(a.path);
+    if (doc == m_docs.end() || doc->second.due || doc->second.version != a.version) {
+        a.ok = false;
+        a.files.clear();
+        a.words = "The text has changed since";
+    }
+    if (on_answer) on_answer(a);
+}
+
+void LanguageHelp::unanswered(const core::Server& s) {
+    for (const auto& [wish, asked] : std::exchange(m_asked, {})) {
+        const auto doc = m_docs.find(asked.second);
+        if (doc != m_docs.end() && doc->second.report.server != &s) { m_asked[wish] = asked; continue; }
+        core::Lsp::Answer a;
+        a.id = asked.first;
+        a.wish = wish;
+        a.path = asked.second;
+        a.words = s.program + " stopped before it could answer";
+        if (on_answer) on_answer(a);
+    }
+}
+
+void LanguageHelp::whole(Whole w) {
+    m_whole = std::move(w);
+    m_whole_tick.disconnect();
+    m_whole_looked = false;
+    m_whole_ticks = 0;
+    const auto it = m_docs.find(m_whole.path);
+    if (!m_whole.ready || it == m_docs.end()) { look_whole(); return; }
+    m_whole_tick = Glib::signal_timeout().connect([this] { ++m_whole_ticks; look_whole(); return static_cast<bool>(m_whole.ready); }, 500);
+    const auto root = core::project_root(it->second.report.flags);
+    const auto* server = it->second.report.server;
+    if (core::index_folder(it->second.report.flags).empty()) { m_whole_looked = true; look_whole(); return; }
+    std::set<std::string> known;
+    for (const auto& [path, doc] : m_docs) if (doc.version > 0) known.insert(path);
+    m_written.start([root, files = server->files, when = m_running[server->id].began, known](const auto& stop) {
+        return core::written_since(root, files, when, known, stop);
+    }, [this, server, path = m_whole.path](bool written) {
+        if (!m_whole.ready) return;
+        if (m_whole.path != path) { whole(std::exchange(m_whole, {})); return; }   // it was busy with another's
+        if (written) {
+            m_whole_ticks = 0;
+            if (auto lg = log::get(log::Area::Io)) lg->info("{} starts afresh: files it has read were written to", server->program);
+            restart(*server);
+        }
+        m_whole_looked = true;
+        look_whole();
+    });
+}
+
+bool LanguageHelp::read_whole() const {
+    const auto it = m_docs.find(m_whole.path);
+    if (it == m_docs.end()) return true;                 // asking will say why not
+    const auto r = m_running.find(it->second.report.server->id);
+    if (r == m_running.end() || (!r->second.lsp && !r->second.again.connected())) return true;
+    if (!m_whole_looked || !r->second.lsp) return false;
+    if (core::index_folder(it->second.report.flags).empty()) return true;   // it won't read any more than it has
+    const auto index = r->second.lsp->index();
+    // One that has looked at the file and still not begun is not going to.
+    return index.done || (!index.begun && it->second.report.state != State::Checking && m_whole_ticks >= 6);
+}
+
+void LanguageHelp::look_whole() {
+    if (!m_whole.ready) { m_whole_tick.disconnect(); return; }
+    if (read_whole()) {
+        m_whole_tick.disconnect();
+        const auto ready = std::exchange(m_whole, {}).ready;
+        ready();
+        return;
+    }
+    if (m_whole_ticks == 0 || !m_whole.waiting) return;
+    const auto it = m_docs.find(m_whole.path);
+    const auto& lsp = m_running[it->second.report.server->id].lsp;
+    m_whole.waiting(lsp ? lsp->index().percent : 0);
 }
 
 }  // namespace naomi

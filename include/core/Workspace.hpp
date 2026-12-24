@@ -24,7 +24,7 @@ struct Entry {
     bool operator==(const Entry&) const = default;
 };
 
-// .git, build and build-*; with `show_all` they are shown. Naomi's own
+// .git, .cache, build and build-*; with `show_all` they are shown. Naomi's own
 // half-written files (core/TextFile) never are.
 bool hidden_entry(const std::string& name, bool folder, bool show_all);
 

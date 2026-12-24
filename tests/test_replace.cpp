@@ -123,6 +123,32 @@ void test_replace() {
         check("changed since: undo touches only what was done", b.disk("a.txt") == "a.txt: one foo, two foo\n" &&
               b.disk("b.txt") == "a git pull put foo here\n" && b.contents.trouble().empty());
     }
+    {   // A name in the code: all of its places, or none
+        const auto edits = [](const std::vector<core::FileHits>& hits, const core::Finder& f, const std::string& with) {
+            std::vector<choices::FileEdits> all;
+            for (const auto& h : hits) all.push_back({h.path, h.text, core::plan_file(h, f, with)});
+            return all;
+        };
+        Bench b(root);
+        auto& tab = b.open("b.txt");
+        tab.text += "typed foo\n";
+        tab.dirty = true;
+        const auto hits = b.search();
+        check("rename: in a tab with unsaved text, and in the others' files", choices::rename_symbol(b.j, b.desk, "foo", "bar", edits(hits, *b.finder, "bar")) &&
+              tab.text == "b.txt: one bar, two bar\ntyped bar\n" && tab.dirty && b.disk("b.txt") == "b.txt: one foo, two foo\n" && b.disk("c.txt") == "c.txt: one bar, two bar\n" &&
+              b.contents.left_unsaved() == 1, tab.text);
+        check("rename: is one step, with a name", b.j.size() == 1 && b.j.undo_label() == "Rename “foo” to “bar” in 3 Files", b.j.undo_label());
+        b.j.undo();
+        check("rename: and one undo", tab.text == "b.txt: one foo, two foo\ntyped foo\n" && b.disk("a.txt") == "a.txt: one foo, two foo\n" && b.disk("c.txt") == "c.txt: one foo, two foo\n");
+
+        spill(b.w / "c.txt", "a git pull put foo here\n");   // the last one: the others are done by then
+        const bool kept = choices::rename_symbol(b.j, b.desk, "foo", "baz", edits(hits, *b.finder, "baz"));
+        check("rename: one that has changed, and none is done", !kept && b.disk("a.txt") == "a.txt: one foo, two foo\n" && tab.text == "b.txt: one foo, two foo\ntyped foo\n" &&
+              b.disk("c.txt") == "a git pull put foo here\n", b.disk("a.txt") + tab.text);
+        const auto why = b.contents.trouble();
+        check("rename: and it says which", why == "“c.txt”: It has changed since, so it was left alone.", why);
+        check("rename: that is no step, and no stray write", !b.j.can_undo() && b.contents.strays() == 0);
+    }
     {   // One changed between the replace and the undo
         Bench b(root);
         b.replace(b.search(), "bar");

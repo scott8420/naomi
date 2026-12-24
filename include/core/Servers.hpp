@@ -2,7 +2,10 @@
 #include "core/BuildLog.hpp"   // Severity
 
 #include <chrono>
+#include <filesystem>
+#include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -19,6 +22,7 @@ struct Server {
     std::string program;
     std::vector<std::string> args;
     std::string fedora, debian, arch;        // the line that installs it
+    std::string files;                       // what its files are called, for core/Search's in_filter
 };
 const std::vector<Server>& servers();
 const Server* server_for(const std::string& language);      // null: Naomi knows none
@@ -38,6 +42,18 @@ struct Fault {
 // for them where this does: in each folder upwards, and its build/.
 // The file that has them (compile_commands.json, compile_flags.txt), "" if none does.
 std::string flags_file(const std::string& path);
+// What that file is about: the folder it is in, or the one above its build/.
+std::string project_root(const std::string& flags);
+// clangd reads the whole project when it has a compile_commands.json, and keeps what it
+// found in PROJECT/.cache/clangd. "" if it won't.
+std::string index_folder(const std::string& flags);
+// So that git doesn't take that for part of the project: the folder gets a .gitignore of
+// its own, and the project's stays as it is. Nothing happens outside a repository.
+void hide_from_git(const std::string& index_folder);
+// Was any of these files (Server::files) below `root` written since? clangd reads one
+// that isn't open only once, so then it must start afresh. `but`: the ones it is told of.
+bool written_since(const std::string& root, const std::string& files, std::filesystem::file_time_type when,
+                   const std::set<std::string>& but, const std::function<bool()>& stop = {});
 // Without one: the command it should make do with, "" for its own guess. Its own is an
 // older C++ than ours.
 std::vector<std::string> guessed_command(const Server& s, const std::string& language, const std::string& path);

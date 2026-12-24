@@ -65,6 +65,7 @@ void Shell::save_these_then(std::vector<TabPtr> tabs, Then then) {  // build
 
 void Shell::on_problem(const core::Problem& p) {  // build
     const std::string path = core::tidy_path(p.place.path);
+    leave();
     open_target({path, 0, 0});
     const auto tab = tab_of(path);
     if (!tab || tab != m_tab) return;   // it has been said why

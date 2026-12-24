@@ -209,6 +209,8 @@ int characters(const std::string& s, std::size_t from, std::size_t to) {
                                           s.begin() + static_cast<std::ptrdiff_t>(to), starts_char));
 }
 
+}  // namespace
+
 std::vector<Hit> describe(const std::string& text, std::vector<Match>&& matches) {
     std::vector<Hit> out;
     std::size_t line_at = 0, seen = 0, counted = 0;   // counted: `column` characters into the line
@@ -243,6 +245,8 @@ std::vector<Hit> describe(const std::string& text, std::vector<Match>&& matches)
     }
     return out;
 }
+
+namespace {
 
 std::string trimmed(const std::string& s) {
     const auto a = s.find_first_not_of(" \t");

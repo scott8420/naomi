@@ -106,7 +106,7 @@ std::string EditorPane::faults_at(int x, int y, bool keyboard) const {
     return out;
 }
 
-void EditorPane::explain_faults() {
+void EditorPane::show_faults() {
     m->fault_lines = [this] {
         std::vector<std::pair<int, core::Severity>> out;
         for (const auto& f : m->faults) {
@@ -119,7 +119,9 @@ void EditorPane::explain_faults() {
     };
     gtk_widget_set_has_tooltip(GTK_WIDGET(m->view), TRUE);
     const auto ask = +[](GtkWidget*, int x, int y, gboolean keyboard, GtkTooltip* tip, gpointer pane) -> gboolean {
-        const std::string what = static_cast<EditorPane*>(pane)->faults_at(x, y, keyboard);
+        auto& me = *static_cast<EditorPane*>(pane);
+        std::string what = me.faults_at(x, y, keyboard);
+        if (const auto name = keyboard ? "" : me.hover_at(x, y); !name.empty()) what += (what.empty() ? "" : "\n\n") + name;
         if (what.empty()) return FALSE;
         gtk_tooltip_set_text(tip, what.c_str());
         return TRUE;

@@ -252,7 +252,8 @@ EditorPane::EditorPane(std::string_view name)
     gtk_widget_set_size_request(m->strip, kDots, -1);
     gtk_widget_set_visible(m->strip, FALSE);
     gtk_source_gutter_insert(gtk_source_view_get_gutter(m->view, GTK_TEXT_WINDOW_LEFT), GTK_SOURCE_GUTTER_RENDERER(m->strip), -50);
-    explain_faults();
+    show_faults();
+    watch_names();
     settle_indent();
 
     auto* tv = GTK_TEXT_VIEW(m->view);
@@ -325,6 +326,11 @@ EditorPane::~EditorPane() {
     m->scrolled.disconnect();
     m->settle_soon.disconnect();
     m->undone.disconnect();
+    m->rest.disconnect();
+    if (m->bubble) {
+        g_signal_handlers_disconnect_by_data(m->bubble, this);
+        gtk_widget_unparent(m->bubble);
+    }
     for (const auto id : m->signals) g_signal_handler_disconnect(m->buffer, id);
     if (m->search) {
         g_signal_handlers_disconnect_by_data(m->search, &on_found);

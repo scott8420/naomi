@@ -1,10 +1,9 @@
-#include "core/Lsp.hpp"
-
+#include "LspJson.hpp"
 #include "core/Preview.hpp"   // file_uri
 #include "core/Rpc.hpp"
-#include "json.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <map>
 #include <mutex>
 #include <set>
@@ -13,73 +12,11 @@
 
 #include <unistd.h>
 
-using nlohmann::json;
-
 namespace naomi::core {
 
 namespace {
 using Clock = std::chrono::steady_clock;
 constexpr std::size_t kMostFaults = 500;     // of one file: more than anybody reads
-
-std::string dumped(const json& j) { return j.dump(-1, ' ', false, json::error_handler_t::replace); }
-
-// Whatever is not there, or is something else than it should be, is `otherwise`.
-std::string words(const json& j, const char* key) {
-    const auto it = j.is_object() ? j.find(key) : j.end();
-    return j.is_object() && it != j.end() && it->is_string() ? it->get<std::string>() : "";
-}
-long long number(const json& j, const char* key, long long otherwise) {
-    const auto it = j.is_object() ? j.find(key) : j.end();
-    return j.is_object() && it != j.end() && it->is_number_integer() ? it->get<long long>() : otherwise;
-}
-const json& part(const json& j, const char* key) {
-    static const json nothing;
-    if (!j.is_object()) return nothing;
-    const auto it = j.find(key);
-    return it == j.end() ? nothing : *it;
-}
-
-bool starts_char(char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }
-
-// Places in a text, from what a server says to characters from its start.
-class Ruler {
-public:
-    Ruler(const std::string& text, Units units) : m_text(text), m_units(units) {
-        m_lines.push_back({0, 0});
-        int chars = 0;
-        for (std::size_t i = 0; i < text.size(); ++i) {
-            if (starts_char(text[i])) ++chars;
-            if (text[i] == '\n') m_lines.push_back({i + 1, chars});
-        }
-        m_chars = chars;
-    }
-    int chars() const { return m_chars; }
-    struct Spot { int at = 0, line = 0; };
-    Spot spot(const json& position) const {
-        const auto line = number(position, "line", 0), across = number(position, "character", 0);
-        if (line < 0) return {0, 0};
-        if (line >= static_cast<long long>(m_lines.size())) return {m_chars, static_cast<int>(m_lines.size()) - 1};
-        const auto [byte, chars] = m_lines[static_cast<std::size_t>(line)];
-        int at = chars;
-        long long gone = 0;
-        for (std::size_t i = byte; i < m_text.size() && m_text[i] != '\n' && gone < across; ++at) {
-            const std::size_t start = i;
-            do ++i; while (i < m_text.size() && !starts_char(m_text[i]));
-            gone += m_units == Units::Utf32 ? 1 : m_units == Units::Utf8 ? static_cast<long long>(i - start) : i - start == 4 ? 2 : 1;
-        }
-        return {at, static_cast<int>(line)};
-    }
-    int begin(int line) const { return m_lines[static_cast<std::size_t>(line)].second; }
-    int end(int line) const {   // before its line end
-        return static_cast<std::size_t>(line) + 1 < m_lines.size() ? m_lines[static_cast<std::size_t>(line) + 1].second - 1 : m_chars;
-    }
-
-private:
-    const std::string& m_text;
-    Units              m_units;
-    std::vector<std::pair<std::size_t, int>> m_lines;   // where each starts: its byte, its character
-    int                m_chars = 0;
-};
 
 std::vector<Fault> read_faults(const json& all, const std::string& text, Units units) {
     std::vector<Fault> out;
@@ -172,6 +109,9 @@ struct Lsp::Inside {
     std::set<std::string>     closing;                   // the server has them, and shouldn't
     bool                      again = false;
     std::map<std::string, Found> results;
+    std::map<Wish, std::pair<int, Question>> wishes;     // not yet asked
+    std::vector<Answer>       answered;
+    Index                     index;
     std::optional<Ended>      end;                       // to here
 
     // The thread's own
@@ -180,6 +120,13 @@ struct Lsp::Inside {
     Units                     units = Units::Utf16;      // what LSP says if nobody asks
     long long                 next_id = 1;
     std::map<long long, Clock::time_point> owed;         // answers, and since when
+    struct Asked {
+        int      id = 0;                                 // ask()'s
+        Question q;
+        int      version = 0;
+        std::map<std::string, std::shared_ptr<const std::string>> texts;   // what it had then: its places are in these
+    };
+    std::map<long long, Asked> asked;                    // by the id it went over with
     std::string               replies;                   // to what it asked us
 
     std::unique_ptr<Talk>     talk;                      // last: gone first
@@ -194,6 +141,9 @@ struct Lsp::Inside {
     std::string more();
     bool heard(std::string_view bytes);
     void read(const json& message);
+    void put(std::string& out, int id, Question q);
+    void answer(const json& message, const Asked& a);
+    void progress(const json& params);
     void published(const json& params);
 };
 
@@ -211,10 +161,14 @@ std::string Lsp::Inside::more() {
             {"capabilities", {
                 {"general", {{"positionEncodings", units_known}}},
                 {"offsetEncoding", units_known},                          // clangd's name for it, from before LSP had one
+                {"window", {{"workDoneProgress", true}}},                 // how far its index is
                 {"workspace", {{"configuration", true}, {"workspaceFolders", true}}},
                 {"textDocument", {
                     {"synchronization", {{"didSave", true}}},
                     {"publishDiagnostics", {{"versionSupport", true}}},
+                    {"hover", {{"contentFormat", {"plaintext"}}}},
+                    {"definition", {{"linkSupport", true}}},
+                    {"rename", {{"prepareSupport", true}}},
                 }},
             }},
         });
@@ -224,9 +178,11 @@ std::string Lsp::Inside::more() {
     struct Going { std::string path; Doc doc; bool fresh; };
     std::vector<Going> going;
     std::set<std::string> shut, look;
+    std::map<Wish, std::pair<int, Question>> wanted;
     {
         const std::lock_guard hold(lock);
         shut.swap(closing);
+        wanted.swap(wishes);
         if (std::exchange(again, false)) for (const auto& [path, d] : docs) if (d.sent && !d.due) look.insert(path);
         for (auto& [path, d] : docs) {
             if (!d.due) continue;
@@ -250,10 +206,60 @@ std::string Lsp::Inside::more() {
     }
     // As if it had been saved: a server then sees whether what it includes has changed.
     for (const auto& path : look) say(out, "textDocument/didSave", {{"textDocument", {{"uri", file_uri(path)}}}});
+    for (auto& [wish, w] : wanted) put(out, w.first, std::move(w.second));
     // Is it still there? LSP has every server refuse a "$/" it doesn't know, at once,
     // however busy it is with the texts.
     if (!out.empty() && owed.empty()) ask(out, "$/naomi/there", json::object());
     return out;
+}
+
+void Lsp::Inside::put(std::string& out, int id, Question q) {
+    std::erase_if(asked, [&](const auto& a) {   // nobody waits for that one any more
+        if (a.second.q.wish != q.wish) return false;
+        say(out, "$/cancelRequest", {{"id", a.first}});
+        return true;
+    });
+    Asked a{id, std::move(q), 0, {}};
+    {
+        const std::lock_guard hold(lock);
+        for (const auto& [path, d] : docs) if (d.sent) a.texts[path] = d.sent;
+        if (const auto it = docs.find(a.q.path); it != docs.end()) a.version = it->second.sent_version;
+    }
+    const auto text = a.texts.find(a.q.path);
+    if (text == a.texts.end()) { answer(json(), a); return; }
+    out += frame(dumped({{"jsonrpc", "2.0"}, {"id", next_id}, {"method", method_of(a.q.wish)}, {"params", question(a.q, *text->second, units)}}));
+    asked[next_id++] = std::move(a);
+}
+
+void Lsp::Inside::answer(const json& message, const Asked& a) {
+    Answer out;
+    out.id = a.id;
+    out.version = a.version;
+    read_answer(message, a.q, units, folder, [&](const std::string& path) {
+        const auto it = a.texts.find(path);
+        return it == a.texts.end() ? nullptr : it->second.get();
+    }, out);
+    {
+        const std::lock_guard hold(lock);
+        answered.push_back(std::move(out));
+    }
+    news();
+}
+
+// clangd's name for reading the project. Another server's progress is with other things.
+void Lsp::Inside::progress(const json& params) {
+    if (words(params, "token") != "backgroundIndexProgress") return;
+    const auto& value = part(params, "value");
+    const std::string kind = words(value, "kind");
+    {
+        const std::lock_guard hold(lock);
+        const auto was = index;
+        index.begun = true;
+        index.done = kind == "end";
+        index.percent = index.done ? 100 : static_cast<int>(std::clamp(number(value, "percentage", kind == "begin" ? 0 : index.percent), 0LL, 100LL));
+        if (was.begun && was.done == index.done && was.percent == index.percent) return;
+    }
+    news();
 }
 
 bool Lsp::Inside::heard(std::string_view bytes) {
@@ -271,6 +277,7 @@ void Lsp::Inside::read(const json& message) {
     if (method.empty()) {   // an answer
         if (!has_id || !message["id"].is_number_integer()) return;
         const auto id = message["id"].get<long long>();
+        if (const auto a = asked.extract(id)) { answer(message, a.mapped()); return; }
         if (owed.erase(id) == 0 || id != 1) return;
         const auto& can = part(part(message, "result"), "capabilities");
         std::string counts = words(can, "positionEncoding");
@@ -289,6 +296,7 @@ void Lsp::Inside::read(const json& message) {
         else r["error"] = {{"code", -32601}, {"message", "Naomi doesn't do that"}};
         replies += frame(dumped(r));
     } else if (method == "textDocument/publishDiagnostics") published(part(message, "params"));
+    else if (method == "$/progress") progress(part(message, "params"));
 }
 
 void Lsp::Inside::published(const json& params) {
@@ -378,6 +386,27 @@ std::vector<Lsp::Found> Lsp::found() {
     for (auto& [path, f] : m->results) out.push_back(std::move(f));
     m->results.clear();
     return out;
+}
+
+int Lsp::ask(Question q) {
+    static std::atomic<int> last{0};         // never the same twice, also after a new start
+    const int id = ++last;
+    {
+        const std::lock_guard hold(m->lock);
+        m->wishes[q.wish] = {id, std::move(q)};
+    }
+    m->talk->wake();
+    return id;
+}
+
+std::vector<Lsp::Answer> Lsp::answers() {
+    const std::lock_guard hold(m->lock);
+    return std::exchange(m->answered, {});
+}
+
+Lsp::Index Lsp::index() const {
+    const std::lock_guard hold(m->lock);
+    return m->index;
 }
 
 std::optional<Lsp::Ended> Lsp::ended() const {

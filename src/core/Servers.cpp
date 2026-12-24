@@ -1,20 +1,25 @@
 #include "core/Servers.hpp"
+#include "core/Git.hpp"
+#include "core/Search.hpp"     // in_filter
+#include "core/Workspace.hpp"  // all_files
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 
 namespace fs = std::filesystem;
 
 namespace naomi::core {
 
 const std::vector<Server>& servers() {
-    // clangd: its index would be written into the project (.cache/clangd), and only
-    // finding uses needs that. The headers it has read stay in memory, or a crash
-    // would leave them in /tmp.
+    // clangd: the index is for uses and renaming, all over the project; no limits, or it
+    // would leave some out without a word. The headers it has read stay in memory, or a
+    // crash would leave them in /tmp.
     static const std::vector<Server> k = {
         {"clangd", "C and C++", {"c", "cpp", "chdr", "cpphdr", "objc"}, "clangd",
-         {"--background-index=false", "--pch-storage=memory", "--log=error"},
-         "sudo dnf install clang-tools-extra", "sudo apt install clangd", "sudo pacman -S clang"},
+         {"--background-index", "--limit-references=0", "--rename-file-limit=0", "--pch-storage=memory", "--log=error"},
+         "sudo dnf install clang-tools-extra", "sudo apt install clangd", "sudo pacman -S clang",
+         "*.c, *.cc, *.cpp, *.cxx, *.c++, *.h, *.hh, *.hpp, *.hxx, *.h++, *.inl, *.ipp, *.tpp, *.ixx, *.cppm, *.m, *.mm"},
     };
     return k;
 }
@@ -33,6 +38,38 @@ std::string flags_file(const std::string& path) {
             if (fs::is_regular_file(f / name, ec)) return (f / name).string();
         if (!f.has_relative_path()) return {};
     }
+}
+
+std::string project_root(const std::string& flags) {
+    if (flags.empty()) return {};
+    const auto folder = fs::path(flags).parent_path();
+    return (folder.filename() == "build" && folder.has_parent_path() ? folder.parent_path() : folder).string();
+}
+
+std::string index_folder(const std::string& flags) {
+    return fs::path(flags).filename() == "compile_commands.json" ? (fs::path(project_root(flags)) / ".cache" / "clangd").string() : "";
+}
+
+void hide_from_git(const std::string& folder) {
+    std::error_code ec;
+    if (folder.empty()) return;
+    const auto ignore = fs::path(folder) / ".gitignore";
+    if (fs::exists(fs::symlink_status(ignore, ec)) || git_top(fs::path(folder).parent_path().parent_path().string()).empty()) return;
+    fs::create_directories(folder, ec);
+    if (!ec) std::ofstream(ignore) << "# From Naomi: clangd keeps here what it knows about the project. It can be deleted.\n*\n";
+}
+
+bool written_since(const std::string& root, const std::string& files, fs::file_time_type when, const std::set<std::string>& but,
+                   const std::function<bool()>& stop) {
+    bool cut = false;
+    for (const auto& name : all_files(root, false, cut, stop)) {
+        if (stop && stop()) return false;
+        if (!in_filter(files, name)) continue;
+        const auto path = fs::path(root) / name;
+        std::error_code ec;
+        if (const auto t = fs::last_write_time(path, ec); !ec && t > when && !but.contains(path.string())) return true;
+    }
+    return false;
 }
 
 std::vector<std::string> guessed_command(const Server& s, const std::string& language, const std::string& path) {

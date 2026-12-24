@@ -3,6 +3,7 @@
 #include "core/Proc.hpp"
 #include "core/Rpc.hpp"
 #include "core/Servers.hpp"
+#include "Watched.hpp"
 #include "json.hpp"
 #include "selftest.hpp"
 
@@ -80,6 +81,11 @@ int fake_server(const std::string& mode) {
                 json p = {{"uri", d["uri"]}, {"version", d["version"]}, {"diagnostics", found}};
                 if (mode == "bare") p.erase("version");
                 put({{"jsonrpc", "2.0"}, {"method", "textDocument/publishDiagnostics"}, {"params", p}});
+            } else if (method == "textDocument/hover") {   // the last one of several, and what it was asked about
+                if (mode == "slow") std::this_thread::sleep_for(100ms);
+                const auto& at = m["params"]["position"];
+                put({{"jsonrpc", "2.0"}, {"id", m["id"]}, {"result", {{"contents", "asked " + at["line"].dump() + ":" + at["character"].dump()}}}});
+            } else if (method == "$/cancelRequest") {
             } else if (method.empty()) {   // what we asked
                 if (m.value("id", "") != "q1" || m["result"] != json::array({nullptr, nullptr})) ++wrong;
                 put({{"jsonrpc", "2.0"}, {"id", "q2"}, {"method", "no/such"}});
@@ -92,45 +98,6 @@ int fake_server(const std::string& mode) {
 }
 
 namespace {
-
-// Something running, and what it has said so far.
-struct Watched {
-    std::mutex lock;
-    std::condition_variable rung;
-    int news = 0;
-    std::unique_ptr<core::Lsp> lsp;
-
-    Watched(core::Command c, std::chrono::milliseconds patience) {
-        lsp = std::make_unique<core::Lsp>(std::move(c), "/tmp", [this] {
-            const std::lock_guard hold(lock);
-            ++news;
-            rung.notify_all();
-        }, patience);
-    }
-    static core::Command fake(const std::string& mode) {
-        core::Command c;
-        c.args = {"/proc/" + std::to_string(::getpid()) + "/exe", "--server", mode};
-        return c;
-    }
-    explicit Watched(const std::string& mode, std::chrono::milliseconds patience = 10s) : Watched(fake(mode), patience) {}
-
-    // Until one about this version comes, or it has ended.
-    std::optional<core::Lsp::Found> about(int version, std::chrono::milliseconds most = 10s) {
-        const auto until = Clock::now() + most;
-        while (Clock::now() < until) {
-            for (auto& f : lsp->found()) if (f.version == version) return std::move(f);
-            if (lsp->ended()) return std::nullopt;
-            std::unique_lock hold(lock);
-            const int had = news;
-            rung.wait_until(hold, std::min(until, Clock::now() + 50ms), [&] { return news != had; });
-        }
-        return std::nullopt;
-    }
-    std::optional<core::Lsp::Ended> end(std::chrono::milliseconds most = 10s) {
-        for (const auto until = Clock::now() + most; Clock::now() < until && !lsp->ended();) std::this_thread::sleep_for(5ms);
-        return lsp->ended();
-    }
-};
 
 std::string told(const std::vector<core::Fault>& faults) {
     std::string out;
@@ -360,7 +327,7 @@ void test_clangd(const fs::path& dir) {
     const auto e = w.about(3, 60s);
     check("clangd: a header that isn't there spoils the guess", e && core::guess_failed(e->faults));
     std::error_code ec;
-    check("clangd: writes nothing beside the code", !fs::exists(dir / "c/.cache", ec) && !fs::exists(dir / ".cache", ec));
+    check("clangd: writes nothing beside the code, if nobody says how it is built", !fs::exists(dir / "c/.cache", ec) && !fs::exists(dir / ".cache", ec));
 }
 
 }  // namespace

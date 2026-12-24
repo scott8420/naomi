@@ -23,7 +23,7 @@ bool hidden_entry(const std::string& name, bool folder, bool show_all) {
     const auto tmp = name.rfind(".naomi-");
     if (name.starts_with('.') && tmp != std::string::npos && tmp > 0 && name.size() == tmp + 13) return true;
     if (show_all) return false;
-    return name == ".git" || (folder && (name == "build" || name.starts_with("build-")));
+    return name == ".git" || (folder && (name == "build" || name.starts_with("build-") || name == ".cache"));
 }
 
 bool name_before(const std::string& a, const std::string& b) {

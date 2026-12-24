@@ -122,6 +122,7 @@ void Shell::on_file_moved(const std::string& from, const std::string& to) {  // 
                 if (!t->doc.dirty) drop_tab(t);
                 continue;
             }
+            m_trail.moved(t->doc.path, core::moved_path(t->doc.path, was, now));
             t->doc.path = core::moved_path(t->doc.path, was, now);
             t->keep_due = true;
             keep_soon();

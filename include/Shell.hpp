@@ -10,6 +10,7 @@
 #include "Palettes.hpp"
 #include "PreviewPane.hpp"
 #include "QuickOpenBox.hpp"
+#include "RenameBar.hpp"
 #include "SearchPane.hpp"
 #include "Tab.hpp"
 #include "TerminalPane.hpp"
@@ -17,6 +18,7 @@
 #include "core/Choices.hpp"
 #include "core/OpenTarget.hpp"
 #include "core/Session.hpp"
+#include "core/Trail.hpp"
 #include "core/Unsaved.hpp"
 #include "widgets/Widgets.hpp"
 
@@ -55,6 +57,7 @@
 //   git       src/Shell_git.cpp       what changed since the last commit, the branch
 //   compare   src/Shell_compare.cpp   the last commit beside the text, or in Plunk
 //   help      src/Shell_help.cpp      errors while typing: which files, the status line, stepping
+//   names     src/Shell_names.cpp     what is this, where is it defined and used, renaming it, and the way back
 //   info      src/Shell_info.cpp      the panel about the selected file
 //   disk      src/Shell_disk.cpp      files changed underneath us; unsaved text kept safe
 //   preview   src/Shell_preview.cpp   the page beside the text, and its links
@@ -76,6 +79,8 @@
 //   "What does Build run?"                 core/Project; run by BuildPane
 //   "What is an error in its output?"      core/BuildLog
 //   "What marks an error while I type?"    core/Lsp, kept by LanguageHelp; on_help_news; which program: core/Servers
+//   "What does F12 ask, and of whom?"      core/Lsp: Question, Answer; what comes of it: on_answer
+//   "What does renaming in the code write?"  on_renamed; core/Lsp_answers trusts no edit; core/Contents writes
 //   "Whose is a key in the terminal?"      core/Terminal: terminal_first
 //   "What does git say?"                   core/Git; asked by GitWatch; shown by git_look, mark_lines
 //   "Which file is the info about?"        on_selected; what it says: core/FileInfo
@@ -111,6 +116,7 @@ private:
     Glib::RefPtr<Gio::Menu> build_menu();                        // zone
     Glib::RefPtr<Gio::Menu> build_file_menu();                   // zone
     Glib::RefPtr<Gio::Menu> build_edit_menu();                   // zone
+    Glib::RefPtr<Gio::Menu> build_names_menu();                  // zone: on a right click in the text
     Glib::RefPtr<Gio::Menu> build_find_menu();                   // zone
     Glib::RefPtr<Gio::Menu> build_view_menu();                   // zone
     Glib::RefPtr<Gio::Menu> build_project_menu();                // zone
@@ -127,6 +133,7 @@ private:
     void bind_terminal();                                        // bindings: its key, its button, and the keys it needs
     void bind_git();                                             // bindings: what makes the marks look again, and comparing
     void bind_help();                                            // bindings: the servers' news, and the keys to it
+    void bind_names();                                           // bindings: the keys for a name in the code, and the way back
     void bind_info();                                            // bindings: the panel, and what selects a file
     void bind_format();                                          // bindings: the key and the switches
     void bind_preview();                                         // bindings: the page and the text, each to the other
@@ -281,6 +288,25 @@ private:
     void on_step_fault(int by);                                  // help: Ctrl+F8
     void help_missing(const core::Server& s);                    // help
 
+    // ── names in the code ─────────────────────────────────────────────────────
+    bool knows_names();                                          // names: is there a server for the tab in front? Says so if not
+    void on_answer(const core::Lsp::Answer& a);                  // names: whatever was asked
+    void on_definition();                                        // names: F12
+    void on_defined(const core::Lsp::Answer& a);                 // names
+    void on_uses();                                              // names: Shift+F12
+    void on_used(const core::Lsp::Answer& a);                    // names
+    void on_explain();                                           // names: Ctrl+F1
+    void on_hover_wanted(const Tab& tab, int at);                // names: the mouse rests on one
+    void on_rename_name();                                       // names: F2
+    void on_rename_to(const std::string& now);                   // names: once the whole project has been read
+    void on_renamed(const core::Lsp::Answer& a);                 // names: one undo step
+    void look_for_rest(const std::string& was, const std::string& root, const std::string& files, const std::string& said);   // names: where the old name still is
+    void close_rename();                                         // names
+    void names_changed();                                        // names: the text did
+    void own_names(std::vector<core::FileHits>& files) const;    // names: a file as its tab calls it
+    void leave();                                                // names: a jump from here; Alt+Left comes back
+    void on_trail(bool forward);                                 // names
+
     // ── the info ───────────────────────────────────────────────────────────
     void show_info(bool shown);                                  // info: Shift+F9
     void on_selected(const std::string& path);                   // info: "" is the tab in front
@@ -356,6 +382,7 @@ private:
     widgets::Notebook   m_strip;
     FindBar             m_find;
     GoBar               m_go;           // there too, never both
+    RenameBar           m_rename;       // and there
     LanguageBox         m_language_box; // floats, as quick open does
     widgets::Box        m_below;        // one of the next three
     SearchPane          m_search;
@@ -405,6 +432,12 @@ private:
 
     LanguageHelp        m_help;
     std::vector<std::weak_ptr<Tab>> m_looked_at;   // the last one first
+    struct Renaming { std::string path, was, now; int at = 0; };
+    Renaming            m_renaming;              // from F2 until it is done; no path: nothing is
+    std::string         m_uses_of;               // the name whose uses are asked for
+    bool                m_explaining = false;    // the hover asked for goes to the caret
+    core::Trail         m_trail;
+    OnThread<std::vector<core::FileHits>> m_rest_work;
 
     std::string         m_info_of;               // the row of the tree it is about; "" = the tab in front
     std::string         m_info_path;             // the file m_info_plain is about

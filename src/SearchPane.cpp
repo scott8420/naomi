@@ -121,7 +121,7 @@ SearchPane::SearchPane(std::string_view name)
     m_go.signal_clicked().connect([this] { if (m_running) halt(); else start(); });
     m_shut.signal_clicked().connect([this] { if (on_closed) on_closed(); });
     m_mode.signal_toggled().connect([this] {
-        m_with_row.set_visible(replacing());
+        m_with_row.set_visible(m_mode.get_active());
         repaint();
         note();
     });
@@ -377,6 +377,7 @@ void SearchPane::clear() {
     m_files.clear();
     m_folded.clear();
     m_finder.reset();
+    m_given = false;
     m_hits = 0;
     m_tally = {};
     m_said.clear();
@@ -421,6 +422,27 @@ void SearchPane::start() {
             }, [&] { return enough.stop_requested(); });
         tell(std::move(batch), &tally, true);
     });
+    note();
+}
+
+void SearchPane::show(const std::string& what, std::vector<core::FileHits> files, const std::string& note) {
+    clear();
+    m_given = true;
+    m_what.set_text(what);   // Enter looks for the word itself
+    m_mode.set_active(false);
+    std::vector<Glib::RefPtr<Item>> rows;
+    for (auto& f : files) {
+        auto file = std::make_shared<core::FileHits>(std::move(f));
+        m_hits += file->hits.size();
+        add_rows(file, rows);
+        m_files.push_back(std::move(file));
+    }
+    if (!rows.empty()) m_items->splice(0, 0, rows);
+    say(note);
+}
+
+void SearchPane::say(const std::string& what) {
+    m_said = what;
     note();
 }
 
@@ -484,7 +506,7 @@ void SearchPane::note() {
     if (wrong) m_note.add_css_class("trouble");
     else m_note.remove_css_class("trouble");
     m_do.set_label(on == 0 ? "Replace" : "Replace " + std::to_string(on) + " in " + counted(files, "File", "Files"));
-    m_do.set_sensitive(on > 0 && !m_running && trouble.empty());
+    m_do.set_sensitive(m_finder && on > 0 && !m_running && trouble.empty());
 }
 
 void SearchPane::go_replace() {

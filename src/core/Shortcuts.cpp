@@ -127,6 +127,7 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Edit", "win.duplicate-down", {"<Shift><Alt>Down"}, "", "Duplicate the lines, and go to the lower ones"},
         {"Edit", "win.duplicate-up",   {"<Shift><Alt>Up"},   "", "Duplicate the lines, and stay on the upper ones"},
         {"Edit", "", {}, "Alt+\u2191  /  Alt+\u2193", "Move the lines"},
+        {"Edit", "", {}, "F2", "Rename the name at the caret, everywhere in the project (C and C++)"},
         {"Edit", "win.format", {"<Ctrl><Shift>i", "<Shift><Alt>f"}, "", "Format the file, with its language's own tool"},
 
         // ── File ──────────────────────────────────────────────────────────────
@@ -141,6 +142,11 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Find", "win.find",      {"<Ctrl>f"},   "", "Find in this file"},
         {"Find", "win.replace",   {"<Ctrl>h"},   "", "Find and replace in this file"},
         {"Find", "win.go-to-line", {"<Ctrl>g"},  "", "Go to a line, or line:column"},
+        {"Find", "win.go-back",    {"<Alt>Left"},  "", "Back to where you jumped from"},
+        {"Find", "win.go-forward", {"<Alt>Right"}, "", "Forward again"},
+        {"Find", "win.definition", {"F12"}, "F12  /  Ctrl+click", "Go to where this name is defined; there, to where it is declared"},
+        {"Find", "win.uses",       {"<Shift>F12"}, "", "Find where this name is used, in the whole project"},
+        {"Find", "win.explain",    {"<Ctrl>F1"},   "", "What is this? Its type and comment, as when the mouse rests on it"},
         {"Find", "win.find-next", {"F3"},        "", "Next match"},
         {"Find", "win.find-prev", {"<Shift>F3"}, "", "Previous match"},
         {"Find", "", {}, "Ctrl+Enter", "In the \u201cReplace with\u201d box: replace every one in this file"},

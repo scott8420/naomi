@@ -24,6 +24,8 @@
 // the window never waits, and Stop stops it. With Replace on, each line shows
 // what it would become, and a tick says whether it will.
 //
+// It also lists the places a language server found (core/Lsp), to go to.
+//
 // It changes no file: the edits go to the Shell, which runs them through the
 // undo journal.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -36,6 +38,10 @@ public:
 
     void open(bool replace, const std::string& selected);
     void clear();                              // stops, and forgets the results
+    // Places that were found some other way: the uses of a name. They are only to go to.
+    void show(const std::string& what, std::vector<core::FileHits> files, const std::string& note);
+    void say(const std::string& note);         // the line of words above them
+    bool showing() const { return m_given; }   // such places, and no search since
     void step(int by);                         // F4: the next result, whichever file it is in
 
     struct Place { std::string root; bool show_all = false; std::map<std::string, std::string> unsaved; };
@@ -66,7 +72,7 @@ private:
     void select(guint at, bool focus);
     void note();                               // the line of words, and the Replace button
     void go_replace();
-    bool replacing() const { return m_mode.get_active(); }
+    bool replacing() const { return m_mode.get_active() && !m_given; }
 
     widgets::Box            m_row, m_with_row;
     widgets::Entry          m_what, m_only, m_with;
@@ -86,6 +92,7 @@ private:
     std::size_t                         m_hits = 0;
     core::SearchTally                   m_tally;
     bool                                m_running = false, m_stopped = false;
+    bool                                m_given = false;   // see show()
     std::string                         m_said;        // instead of the count
 
     std::mutex                  m_lock;                // guards the five below

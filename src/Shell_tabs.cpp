@@ -27,6 +27,7 @@ TabPtr Shell::add_tab(TabPtr tab) {  // tab: after the current one
     m_tabs.insert(m_tabs.begin() + static_cast<std::ptrdiff_t>(at), tab);   // before the strip: it may switch at once
     m_strip.insert_page(tab->page, tab->head, static_cast<int>(at));
     m_strip.set_tab_reorderable(tab->page);
+    tab->pane.set_menu(build_names_menu());
     paint_tabs();
     session_changed();
     return tab;
@@ -104,6 +105,8 @@ void Shell::on_shown(guint page) {  // tab: the strip switched
     if (m_tab) m_tab->pane.mark("", false);
     m_tab = page < m_tabs.size() ? m_tabs[page] : nullptr;
     m_go.set_visible(false);   // "of 529" was the other one's
+    if (m_rename.get_visible()) close_rename();
+    m_renaming = {};
     if (m_tab && m_tab->comparing) m_find.shut();   // it searches the text, which isn't there
     m_language_box.stop();
     m_say_timer.disconnect();

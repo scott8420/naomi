@@ -71,7 +71,7 @@ SettingsWindow::SettingsWindow(Gtk::Window& parent, const std::string& file)
     });
 
     auto& typing = card("WHILE TYPING");
-    row(typing, "Mark errors", "In C and C++, with clangd", m_check_typing);
+    row(typing, "Mark errors", "In C and C++, with clangd, which also finds definitions and uses", m_check_typing);
     m_check_typing.property_active().signal_changed().connect([this] {
         if (!m_painting && check_typing_chosen) check_typing_chosen(m_check_typing.get_active());
     });

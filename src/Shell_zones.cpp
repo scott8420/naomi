@@ -72,6 +72,7 @@ void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the 
     m_text_side.append(m_strip);
     m_text_side.append(m_find);
     m_text_side.append(m_go);
+    m_text_side.append(m_rename);
     m_stack.add(m_text_side, "tabs");
     m_stack.set_hexpand(true);
 
@@ -174,6 +175,26 @@ Glib::RefPtr<Gio::Menu> Shell::build_file_menu() {  // zone
     return menu;
 }
 
+namespace {
+// A key that isn't an accelerator, beside its row all the same.
+Glib::RefPtr<Gio::MenuItem> key_shown(const Glib::ustring& label, const Glib::ustring& action, const Glib::ustring& key) {
+    auto item = Gio::MenuItem::create(label, action);
+    item->set_attribute_value("accel", Glib::Variant<Glib::ustring>::create(key));
+    return item;
+}
+}  // namespace
+
+Glib::RefPtr<Gio::Menu> Shell::build_names_menu() {  // zone
+    auto menu = Gio::Menu::create();
+    auto name = Gio::Menu::create();
+    name->append("Go to Definition", "win.definition");
+    name->append("Find Uses", "win.uses");
+    name->append_item(key_shown("Rename in the Code…", "win.rename-name", "F2"));
+    name->append("What Is This?", "win.explain");
+    menu->append_section(name);
+    return menu;
+}
+
 Glib::RefPtr<Gio::Menu> Shell::build_edit_menu() {  // zone
     auto menu = Gio::Menu::create();
     auto undo = Gio::Menu::create();
@@ -188,6 +209,7 @@ Glib::RefPtr<Gio::Menu> Shell::build_edit_menu() {  // zone
     lines->append("Duplicate Above", "win.duplicate-up");
     menu->append_section(lines);
     auto format = Gio::Menu::create();
+    format->append_item(key_shown("Rename in the Code…", "win.rename-name", "F2"));
     format->append("Format", "win.format");
     auto on_save = Gio::Menu::create();
     for (const auto& f : core::formatters())
@@ -211,7 +233,14 @@ Glib::RefPtr<Gio::Menu> Shell::build_find_menu() {  // zone
     auto go = Gio::Menu::create();
     go->append("Go to File…", "win.quick-open");
     go->append("Go to Line…", "win.go-to-line");
+    go->append("Back", "win.go-back");
+    go->append("Forward", "win.go-forward");
     menu->append_section(go);
+    auto name = Gio::Menu::create();
+    name->append("Go to Definition", "win.definition");
+    name->append("Find Uses", "win.uses");
+    name->append("What Is This?", "win.explain");
+    menu->append_section(name);
     return menu;
 }
 

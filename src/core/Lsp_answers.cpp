@@ -1,0 +1,209 @@
+#include "LspJson.hpp"
+#include "core/Preview.hpp"   // file_uri
+#include "core/Workspace.hpp"
+
+#include <algorithm>
+#include <filesystem>
+#include <map>
+#include <optional>
+
+// Lsp_answers.cpp -- what a language server is asked, and what its answers say. The
+// places come back as core/Search's FileHits, so the panel can list them and
+// core/Contents can write them.
+
+namespace fs = std::filesystem;
+
+namespace naomi::core {
+
+namespace {
+constexpr std::size_t kMostWords = 2000;     // of a hover: a tooltip can't scroll
+
+// "Cannot rename symbol: there is no symbol at the given location": the last part says it.
+std::string reason(const json& error) {
+    std::string s = words(error, "message");
+    for (const std::string lead : {"Cannot rename symbol: ", "invalid name: "})
+        if (s.starts_with(lead)) s.erase(0, lead.size());
+    if (s.empty()) return "It gave no answer";
+    if (s[0] >= 'a' && s[0] <= 'z') s[0] = static_cast<char>(s[0] - 'a' + 'A');
+    return s;
+}
+
+std::string hover_words(const json& contents) {
+    if (contents.is_string()) return contents.get<std::string>();
+    if (contents.is_object()) return words(contents, "value");
+    std::string out;
+    if (contents.is_array())
+        for (const auto& c : contents)
+            if (const auto one = hover_words(c); !one.empty()) out += (out.empty() ? "" : "\n\n") + one;
+    return out;
+}
+
+std::string cut_short(std::string s) {
+    while (!s.empty() && (s.back() == '\n' || s.back() == ' ')) s.pop_back();
+    if (s.size() <= kMostWords) return s;
+    std::size_t n = kMostWords;
+    while (n > 0 && !starts_char(s[n])) --n;
+    return s.substr(0, n) + "…";
+}
+
+// Places, before anybody has looked at the files they are in.
+struct Range { const json* range = nullptr; };
+using Ranges = std::map<std::string, std::vector<Range>, decltype(&name_before)>;
+
+void add_place(const json& p, Ranges& out) {
+    const bool link = p.is_object() && p.contains("targetUri");
+    const auto path = path_in(words(p, link ? "targetUri" : "uri"));
+    const auto& range = part(p, link ? "targetSelectionRange" : "range");
+    if (!path.empty() && range.is_object()) out[path].push_back({&range});
+}
+
+struct Texts {
+    const TextOf& given;
+    TextFile      file;
+    const std::string* of(const std::string& path) {
+        if (const auto* t = given ? given(path) : nullptr) return t;
+        std::string why;
+        return read_text_file(path, file, why) ? &file.text : nullptr;
+    }
+};
+
+// Each file's places, in order; the same one twice is one. False: two overlap.
+bool lay_out(const std::string& text, Units units, const std::vector<Range>& ranges, FileHits& out) {
+    const Ruler ruler(text, units);
+    std::vector<Match> all;
+    for (const auto& r : ranges) {
+        const auto a = ruler.spot(part(*r.range, "start")).byte, b = ruler.spot(part(*r.range, "end")).byte;
+        all.push_back({a, std::max(a, b), {}});
+    }
+    std::sort(all.begin(), all.end(), [](const Match& a, const Match& b) { return std::pair(a.begin, a.end) < std::pair(b.begin, b.end); });
+    all.erase(std::unique(all.begin(), all.end(), [](const Match& a, const Match& b) { return a.begin == b.begin && a.end == b.end; }), all.end());
+    for (std::size_t i = 1; i < all.size(); ++i) if (all[i].begin < all[i - 1].end) return false;
+    out.text = stamp_of(text);
+    out.hits = describe(text, std::move(all));
+    return true;
+}
+
+std::string shown_as(const std::string& path, const std::string& folder) {
+    return !folder.empty() && path != folder && is_inside(path, folder) ? path.substr(folder.ends_with('/') ? folder.size() : folder.size() + 1) : path;
+}
+
+void read_places(const json& result, Units units, const std::string& folder, const TextOf& text_of, Lsp::Answer& out) {
+    Ranges places(&name_before);
+    if (result.is_array()) for (const auto& p : result) add_place(p, places);
+    else add_place(result, places);
+    Texts texts{text_of, {}};
+    for (const auto& [path, ranges] : places) {
+        FileHits f;
+        f.path = path;
+        f.shown = shown_as(path, folder);
+        const auto* text = texts.of(path);
+        // Overlapping ones are no trouble to look at: the first of them will do.
+        if (!text || (!lay_out(*text, units, ranges, f) && !lay_out(*text, units, {ranges.front()}, f))) out.unread += static_cast<int>(ranges.size());
+        else out.files.push_back(std::move(f));
+    }
+    out.ok = true;
+}
+
+// Nothing is taken on trust here: these places get written to. Every one must have the
+// old name in it, whole, in the text as Naomi has it.
+void read_rename(const json& result, const Lsp::Question& q, Units units, const std::string& folder, const TextOf& text_of, Lsp::Answer& out) {
+    Ranges places(&name_before);
+    const auto refuse = [&](const std::string& why) { out.files.clear(); out.words = why; };
+    const auto take = [&](const std::string& uri, const json& edits) {
+        const auto path = path_in(uri);
+        if (path.empty() || !edits.is_array()) return false;
+        for (const auto& e : edits) {
+            if (!part(e, "range").is_object() || words(e, "newText") != q.now) return false;
+            places[path].push_back({&part(e, "range")});
+        }
+        return true;
+    };
+    bool plain = true;
+    const auto& changes = part(result, "changes");
+    const auto& documents = part(result, "documentChanges");
+    if (documents.is_array()) for (const auto& d : documents) plain = plain && !d.contains("kind") && take(words(part(d, "textDocument"), "uri"), part(d, "edits"));
+    else if (changes.is_object()) for (const auto& [uri, edits] : changes.items()) plain = plain && take(uri, edits);
+    if (!plain) { refuse("It would change more than the name"); return; }
+    if (q.was.empty() || q.now.empty() || places.empty()) { refuse("It found nothing to change"); return; }
+
+    Texts texts{text_of, {}};
+    for (const auto& [path, ranges] : places) {
+        const std::string name = "“" + fs::path(path).filename().string() + "”";
+        FileHits f;
+        f.path = path;
+        f.shown = shown_as(path, folder);
+        const auto* text = texts.of(path);
+        if (!text) { refuse(name + " can't be read"); return; }
+        const auto in_word = [&](std::size_t i) {
+            const auto c = static_cast<unsigned char>((*text)[i]);
+            return c == '_' || c >= 0x80 || (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        };
+        const bool good = lay_out(*text, units, ranges, f) && std::all_of(f.hits.begin(), f.hits.end(), [&](const Hit& h) {
+            const auto end = h.at + h.was.size();
+            return h.was == q.was && (h.at == 0 || !in_word(h.at - 1)) && (end >= text->size() || !in_word(end));
+        });
+        if (!good) { refuse(name + " isn't as it was when it was read: save it, and try again"); return; }
+        out.files.push_back(std::move(f));
+    }
+    out.ok = true;
+}
+}  // namespace
+
+const char* method_of(Lsp::Wish w) {
+    switch (w) {
+        case Lsp::Wish::Hover:      return "textDocument/hover";
+        case Lsp::Wish::Definition: return "textDocument/definition";
+        case Lsp::Wish::Uses:       return "textDocument/references";
+        case Lsp::Wish::Name:       return "textDocument/prepareRename";
+        case Lsp::Wish::Rename:     return "textDocument/rename";
+    }
+    return "";
+}
+
+json question(const Lsp::Question& q, const std::string& text, Units units) {
+    json p = {{"textDocument", {{"uri", file_uri(q.path)}}}, {"position", Ruler(text, units).position(q.at)}};
+    if (q.wish == Lsp::Wish::Uses) p["context"] = {{"includeDeclaration", true}};
+    if (q.wish == Lsp::Wish::Rename) p["newName"] = q.now;
+    return p;
+}
+
+void read_answer(const json& message, const Lsp::Question& q, Units units, const std::string& folder, const TextOf& text_of, Lsp::Answer& out) {
+    out.wish = q.wish;
+    out.path = q.path;
+    if (!message.is_object() || !message.contains("result")) { out.words = reason(part(message, "error")); return; }
+    const auto& result = message["result"];
+    const auto about = [&](const json& range) {
+        const auto* text = text_of ? text_of(q.path) : nullptr;
+        if (!text || !range.is_object()) return false;
+        const Ruler ruler(*text, units);
+        out.from = ruler.spot(part(range, "start")).at;
+        out.to = std::max(out.from, ruler.spot(part(range, "end")).at);
+        return true;
+    };
+    switch (q.wish) {
+        case Lsp::Wish::Hover:
+            out.words = cut_short(hover_words(part(result, "contents")));
+            if (!about(part(result, "range"))) out.from = out.to = q.at;
+            out.ok = true;
+            return;
+        case Lsp::Wish::Name:   // the range, or that and a name for it
+            out.ok = about(result.contains("range") ? part(result, "range") : result) && out.from < out.to;
+            if (!out.ok) out.words = "There is no name here";
+            return;
+        case Lsp::Wish::Rename: read_rename(result, q, units, folder, text_of, out); return;
+        case Lsp::Wish::Definition: case Lsp::Wish::Uses: read_places(result, units, folder, text_of, out); return;
+    }
+}
+
+Lsp::Answer answer_in(const std::string& message, const Lsp::Question& q, Units units, const std::string& folder, const TextOf& text_of) {
+    Lsp::Answer out;
+    read_answer(json::parse(message, nullptr, false), q, units, folder, text_of, out);
+    return out;
+}
+
+std::string server_place(const std::string& text, int at, Units units) {
+    const auto p = Ruler(text, units).position(at);
+    return std::to_string(number(p, "line", -1)) + ":" + std::to_string(number(p, "character", -1));
+}
+
+}  // namespace naomi::core

@@ -67,6 +67,7 @@ void Shell::bind_tab(const TabPtr& tab) {  // bindings
         keep_soon();
         if (t == m_tab.get()) { m_preview.text_changed(); mark_lines_soon(); }
         m_help.changed(t->doc.path);
+        if (t == m_tab.get()) names_changed();
         if (m_info.out() && (t == m_tab.get() || t->doc.path == m_info_path)) info_soon();
     };
     t->watch.on_news = [this, weak = std::weak_ptr(tab)] { if (const auto alive = weak.lock()) check_disk(alive); };
@@ -77,6 +78,9 @@ void Shell::bind_tab(const TabPtr& tab) {  // bindings
             std::chrono::steady_clock::now() - m_preview_led < std::chrono::milliseconds(300)) return;
         m_preview.scroll_to(t->pane.place());
     };
+    t->pane.on_hover      = [this, t](int at) { on_hover_wanted(*t, at); };
+    // From the idle loop: it may open a tab, in the middle of a click in this one.
+    t->pane.on_follow     = [this] { Glib::signal_idle().connect_once([this] { on_definition(); }); };
     t->pane.on_zoom       = [this](int by) { on_zoom(by); };
     t->pane.on_found      = [this, t] { if (t == m_tab.get()) count_found(); };
     // From the idle loop: closing destroys the button that was clicked.
@@ -149,6 +153,7 @@ void Shell::bind_folder() {  // bindings
     };
 
     m_quick.on_open = [this](const std::string& path, int line, int column) {
+        leave();
         open_target({core::tidy_path(path), line, column});
     };
     m_quick.on_closed = [this] { focus_text(); };
@@ -166,6 +171,7 @@ void Shell::bind_edit() {  // bindings
 
     m_go.on_go = [this](int line, int column) {
         if (m_tab && line > m_tab->pane.lines()) say("The last line is " + std::to_string(m_tab->pane.lines()));
+        leave();
         if (m_tab) m_tab->pane.go_to(line, column);
         close_go();
     };
@@ -190,7 +196,7 @@ void Shell::bind_find() {  // bindings
     m_find.on_closed  = [this] { close_find(); };
 
     m_search.on_start   = [this] { return search_place(); };
-    m_search.on_go      = [this](const std::string& p, int l, int c, int n) { on_search_go(p, l, c, n); };
+    m_search.on_go      = [this](const std::string& p, int l, int c, int n) { leave(); on_search_go(p, l, c, n); };
     m_search.on_replace = [this](const std::string& what, const std::string& with, const std::vector<core::FileHits>& files,
                                  const core::Finder& finder) { on_replace_in_folder(what, with, files, finder); };
     m_search.on_closed  = [this] { close_search(); };
@@ -198,8 +204,8 @@ void Shell::bind_find() {  // bindings
     // Esc in the text shuts the bar, whichever it is, as in Kate. Only what the text didn't want.
     auto keys = Gtk::EventControllerKey::create();
     keys->signal_key_pressed().connect([this](guint key, guint, Gdk::ModifierType) {
-        if (key != GDK_KEY_Escape || !(m_find.get_visible() || m_go.get_visible())) return false;
-        if (m_go.get_visible()) close_go(); else close_find();
+        if (key != GDK_KEY_Escape || !(m_find.get_visible() || m_go.get_visible() || m_rename.get_visible())) return false;
+        if (m_rename.get_visible()) close_rename(); else if (m_go.get_visible()) close_go(); else close_find();
         return true;
     }, false);
     m_text_side.add_controller(keys);
@@ -260,6 +266,28 @@ void Shell::bind_help() {  // bindings
     m_help.on_say     = [this](const std::string& what) { say(what); };
     // A git pull or a build in some terminal changes what a file includes.
     property_is_active().signal_changed().connect([this] { if (property_is_active()) m_help.look_again(); });
+}
+
+void Shell::bind_names() {  // bindings
+    add_action("definition",  sigc::mem_fun(*this, &Shell::on_definition));
+    add_action("uses",        sigc::mem_fun(*this, &Shell::on_uses));
+    add_action("explain",     [this] { once_menu_shut([this] { on_explain(); }); });
+    add_action("rename-name", [this] { once_menu_shut([this] { on_rename_name(); }); });
+    add_action("go-back",     [this] { on_trail(false); });
+    add_action("go-forward",  [this] { on_trail(true); });
+    m_help.on_answer   = [this](const core::Lsp::Answer& a) { on_answer(a); };
+    m_rename.on_rename = [this](const std::string& now) { on_rename_to(now); };
+    m_rename.on_closed = [this] { close_rename(); };
+
+    // Not an accelerator, which would take F2 from the tree.
+    auto keys = Gtk::EventControllerKey::create();
+    keys->signal_key_pressed().connect([this](guint key, guint, Gdk::ModifierType state) {
+        const auto held = state & (Gdk::ModifierType::CONTROL_MASK | Gdk::ModifierType::SHIFT_MASK | Gdk::ModifierType::ALT_MASK);
+        if (key != GDK_KEY_F2 || held != Gdk::ModifierType{}) return false;
+        on_rename_name();
+        return true;
+    }, false);
+    m_text_side.add_controller(keys);
 }
 
 void Shell::bind_info() {  // bindings

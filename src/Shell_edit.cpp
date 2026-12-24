@@ -53,6 +53,7 @@ void Shell::on_go_to_line() {  // edit: Ctrl+G
     if (!m_tab) return;
     end_comparison(m_tab);
     if (m_find.get_visible()) close_find();   // one bar at a time
+    if (m_rename.get_visible()) close_rename();
     m_go.open(m_tab->pane.line(), m_tab->pane.lines());
 }
 

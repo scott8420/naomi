@@ -93,6 +93,9 @@ struct Hit {
     bool on = true;                          // ticked: a replace includes it
 };
 
+// Matches in order, as they are listed: with their place and the rest of their line.
+std::vector<Hit> describe(const std::string& text, std::vector<Match>&& matches);
+
 struct FileHits {
     std::string      path;
     std::string      shown;                  // below the folder: "src/main.cpp"

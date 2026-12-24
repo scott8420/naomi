@@ -18,6 +18,7 @@ void Shell::on_find(bool replace) {  // find
     if (!m_tab) return;
     end_comparison(m_tab);   // it is the text that is searched
     m_go.set_visible(false);
+    if (m_rename.get_visible()) close_rename();
     m_find.open(replace, m_tab->pane.selected_line());
 }
 

@@ -7,6 +7,7 @@
 #include <sigc++/connection.h>
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -39,6 +40,16 @@ struct EditorPane::Source {
     GtkTextTag*      fault_tags[3] = {};    // by Severity; made when first needed
     std::function<std::vector<std::pair<int, core::Severity>>()> fault_lines;
     std::pair<int, int> span(const Mark& f) const;   // where it is now, in characters
+    struct Name { int from = 0, to = 0; std::string words; };
+    std::optional<Name> hover;          // what is known of the name last asked about, until the text changes
+    int              asked = -1;        // where a name starts that has been asked about, or is about to be
+    sigc::connection rest;              // the mouse is on it, and may move on
+    std::function<void()> forget;       // all of that
+    GtkWidget*       bubble = nullptr;  // explain()'s popover, made when first needed; its words
+    GtkWidget*       said = nullptr;
+    // The name round a place, in characters; nothing if there is none.
+    std::optional<std::pair<int, int>> name_at(GtkTextIter at) const;
+    bool at_point(int x, int y, GtkTextIter& it) const;   // of the view; false: beside the text, or in the margin
     std::vector<gulong> signals;
     GtkSourceSearchContext* search = nullptr;   // made when first asked for
     bool             seeking = false;   // a scroll is still settling (see settle)

@@ -42,6 +42,7 @@ add_library(naomi_core STATIC
     src/core/Rpc.cpp           # message after message on its pipe (LSP, DAP)
     src/core/Servers.cpp       # which language server for what, and how a file is built
     src/core/Lsp.cpp           # the conversation with one
+    src/core/Lsp_answers.cpp   # what it is asked, and what its answers say
     src/core/Git.cpp           # the branch, what changed since the last commit, and what it was
     src/core/FileInfo.cpp      # what there is to know about one file
     src/core/Project.cpp       # what the open folder is, its papers, and its build, selftest and install
@@ -85,6 +86,7 @@ add_executable(naomi_selftest
     tests/test_git.cpp
     tests/test_compare.cpp
     tests/test_help.cpp
+    tests/test_names.cpp
     tests/test_info.cpp
     tests/test_edit.cpp
     tests/test_preview.cpp
@@ -141,6 +143,7 @@ add_executable(naomi
     src/Shell_git.cpp
     src/Shell_compare.cpp
     src/Shell_help.cpp
+    src/Shell_names.cpp
     src/Shell_disk.cpp
     src/Shell_info.cpp
     src/Shell_preview.cpp
@@ -163,8 +166,10 @@ add_executable(naomi
     src/EditorPane.cpp         # the only file that includes gtksourceview/
     src/EditorPane_text.cpp    # its other half: scrolling, selecting, changing
     src/EditorPane_faults.cpp  # the errors in it, underlined
+    src/EditorPane_names.cpp   # what there is to know of a name in it
     src/LanguageHelp.cpp       # the servers the open files need
     src/GoBar.cpp              # Ctrl+G
+    src/RenameBar.cpp          # F2
     src/LanguageBox.cpp        # Ctrl+Shift+L
     src/PreviewPane.cpp        # the only file that includes webkit/
     src/WelcomePage.cpp

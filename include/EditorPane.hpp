@@ -10,6 +10,8 @@
 #include "core/Servers.hpp"
 #include "widgets/Widgets.hpp"
 
+#include <giomm/menumodel.h>
+
 #include <functional>
 #include <memory>
 #include <optional>
@@ -23,7 +25,8 @@
 // (there is no gtkmm wrapper for GtkSourceView 5, so it uses the C API).
 //
 // src/EditorPane_text.cpp has the half that is any text view's, and
-// src/EditorPane_faults.cpp the errors underlined in it.
+// src/EditorPane_faults.cpp the errors underlined in it, and src/EditorPane_names.cpp
+// what there is to know of a name in it.
 //
 // It knows nothing about files on disk. The Shell hands it text and a name to
 // colour by, and asks for the text back.
@@ -74,6 +77,13 @@ public:
     std::pair<int, int> faults() const;     // how many errors and warnings are still there
     std::optional<core::Fault> step_fault(int by);               // to the next error or warning, round and round; nothing: there is none
 
+    // ── what a language server knows of a name ─────────────────────────────
+    int at() const;                         // the caret, in characters from the start
+    std::string part(int from, int to) const;                    // of the text, in characters
+    void set_hover(int from, int to, const std::string& words);  // the answer to on_hover, "" if there is nothing to say
+    bool explain(const std::string& words);                      // at the caret, until a key or a click; with the errors there. false: nothing to say
+    void set_menu(const Glib::RefPtr<Gio::MenuModel>& extra);    // below the text's own, on a right click
+
     // Turns the pane into one side of a comparison, for good: read-only, each line
     // with its own file's number, the gaps shaded. set_language_for comes next.
     void show_side(const core::CompareSide& side, bool newer, bool plain);
@@ -120,6 +130,8 @@ public:
     std::function<void()> on_undo_state;    // can_undo / can_redo changed
     std::function<void()> on_found;         // found() has news
     std::function<void(int by)> on_zoom;    // Ctrl and the wheel
+    std::function<void(int at)> on_hover;   // the mouse rests on a name; set_hover answers. Only if check() is on
+    std::function<void()> on_follow;        // Ctrl and a click on one: the caret is there now. The same
 
 private:
     struct Still { bool caret = true; double down = 0; int top = 0; };
@@ -129,7 +141,9 @@ private:
     void tag_side();                        // show_side's colours: where,
     void colour_side();                     // and which
     void copy_without_gaps();
-    void explain_faults();                  // when the mouse rests on one
+    void show_faults();                     // sets up the dots, and the words where the mouse rests
+    void watch_names();                     // sets up the hovering, Ctrl and a click, the right click
+    std::string hover_at(int x, int y);
     std::string faults_at(int x, int y, bool keyboard) const;
     void colour_faults();
     void recolour();                        // from scratch

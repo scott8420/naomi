@@ -11,6 +11,18 @@ std::string quoted(const std::string& path) { return "“" + std::filesystem::pa
 bool place(Choices& j, Desk& d, const std::string& label, const Files::Id& id, const std::optional<std::string>& to) {
     return j.run(label, {id}, [&] { d.put(id, to); });
 }
+
+std::string brief(const std::string& s) {   // it goes in a menu
+    std::size_t n = std::min<std::size_t>(s.size(), 24);
+    while (n < s.size() && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) ++n;
+    return "“" + s.substr(0, n) + (n < s.size() ? "…”" : "”");
+}
+std::vector<Contents::Id> records(Desk& d, std::vector<FileEdits>&& files) {
+    std::vector<Contents::Id> ids;
+    for (auto& f : files)
+        if (!f.edits.empty()) ids.push_back(d.contents.edits(f.path, f.text, std::move(f.edits)));
+    return ids;
+}
 }  // namespace
 
 bool palette(Choices& j, Desk& d, const std::string& id, const std::string& title) {
@@ -59,17 +71,24 @@ bool trash(Choices& j, Desk& d, const std::string& path) {
 }
 
 bool replace(Choices& j, Desk& d, const std::string& what, const std::string& with, std::vector<FileEdits> files) {
-    const auto brief = [](const std::string& s) {   // it goes in a menu
-        std::size_t n = std::min<std::size_t>(s.size(), 24);
-        while (n < s.size() && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) ++n;
-        return "“" + s.substr(0, n) + (n < s.size() ? "…”" : "”");
-    };
-    std::vector<Contents::Id> ids;
-    for (auto& f : files)
-        if (!f.edits.empty()) ids.push_back(d.contents.edits(f.path, f.text, std::move(f.edits)));
+    const auto ids = records(d, std::move(files));
     const std::string label = "Replace " + brief(what) + (with.empty() ? " with nothing" : " with " + brief(with)) + " in " +
                               std::to_string(ids.size()) + (ids.size() == 1 ? " File" : " Files");
     return j.run(label, ids, [&] { for (const auto& id : ids) d.put(id, Contents::kReplaced); });
+}
+
+bool rename_symbol(Choices& j, Desk& d, const std::string& was, const std::string& now, std::vector<FileEdits> files) {
+    const auto ids = records(d, std::move(files));
+    const std::string label = "Rename " + brief(was) + " to " + brief(now) + " in " + std::to_string(ids.size()) + (ids.size() == 1 ? " File" : " Files");
+    return j.run(label, ids, [&] {
+        for (const auto& id : ids) {
+            d.put(id, Contents::kReplaced);
+            if (d.get(id) == Contents::kReplaced) continue;
+            // Half a rename doesn't compile: back with those that were done.
+            for (const auto& done : ids) d.put(done, Contents::kFound);
+            return;
+        }
+    });
 }
 
 const std::vector<Verb>& verbs() {
@@ -91,6 +110,13 @@ const std::vector<Verb>& verbs() {
             read_text_file(f + "/a.txt", file, why);
             const std::string all = file.text;
             replace(j, d, all, "new", {{f + "/a.txt", stamp_of(all), {{0, all, "new"}}}});
+        }},
+        {"rename-symbol", [](Choices& j, Desk& d, const std::string& f) {
+            TextFile file;
+            std::string why;
+            read_text_file(f + "/a.txt", file, why);
+            const std::string all = file.text;
+            rename_symbol(j, d, all, "name", {{f + "/a.txt", stamp_of(all), {{0, all, "name"}}}});
         }},
     };
     return table;

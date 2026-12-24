@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Search.hpp"     // FileHits
 #include "core/Servers.hpp"
 #include "core/Talk.hpp"
 
@@ -11,7 +12,8 @@
 
 // ─────────────────────────────────────────────────────────────────────────────
 // core/Lsp -- one language server, running: it is told which files are open and what
-// is in them, and says what is wrong with them.
+// is in them, and says what is wrong with them. And it is asked: what is this, where
+// is it defined, where is it used, what would change if it had another name.
 //
 // Nothing here waits. A text is put down, and goes over when the server has taken
 // what was before it; a newer one put down meanwhile takes its place, so however
@@ -27,6 +29,27 @@ public:
         int                version = 0;      // of the text it is about
         std::vector<Fault> faults;           // in the text's order
     };
+    enum class Wish { Hover, Definition, Uses, Name, Rename };   // Name: can it be renamed, and what is it called?
+    struct Question {
+        Wish        wish = Wish::Hover;
+        std::string path;                    // one that is shown, and
+        int         at = 0;                  // where in it: characters from its start
+        std::string was, now;                // of Rename
+    };
+    struct Answer {
+        int         id = 0;                  // ask()'s
+        Wish        wish = Wish::Hover;
+        std::string path;
+        int         version = 0;             // of the text it was asked about
+        bool        ok = false;              // it was answered. There may be nothing in it all the same
+        std::string words;                   // of Hover; or why it isn't ok
+        int         from = 0, to = 0;        // Hover, Name: what it is about
+        std::vector<FileHits> files;         // the places, by file, in the order of their names
+        int         unread = 0;              // places in files that can't be read
+    };
+    // How far it has read the whole project. Until it has, uses are missing.
+    struct Index { bool begun = false, done = false; int percent = 0; };
+
     struct Ended {
         Talk::End   how = Talk::End::Gone;
         std::string why;
@@ -43,7 +66,13 @@ public:
     void hide(const std::string& path);      // it is closed: no more about it
     void look_again();                       // files on the disk may have changed: headers, say
 
+    // About the text last shown. A newer question takes the place of an older one like
+    // it, which is then never answered. Gives its id.
+    int ask(Question q);
+
     std::vector<Found>   found();            // since last asked; the latest of each file
+    std::vector<Answer>  answers();          // since last asked
+    Index                index() const;
     std::optional<Ended> ended() const;      // then it is of no more use
 
 private:
@@ -58,5 +87,13 @@ enum class Units { Utf8, Utf16, Utf32 };                     // what the server 
 // The "diagnostics" of a message, as JSON, about `text`. Nothing wrong with any part
 // of it can throw or point outside the text.
 std::vector<Fault> faults_in(const std::string& diagnostics, const std::string& text, Units units);
+
+// The text of a file the server was given; null: it went by the disk.
+using TextOf = std::function<const std::string*(const std::string& path)>;
+// A whole message that answers `q`, as JSON, taken apart. Of Rename: ok only if every
+// single edit turns exactly `was` into `now`, and nothing else is asked for.
+Lsp::Answer answer_in(const std::string& message, const Lsp::Question& q, Units units, const std::string& folder, const TextOf& text_of);
+// Where `at` is, as the server would say it: "line:character", both from 0.
+std::string server_place(const std::string& text, int at, Units units);
 
 }  // namespace naomi::core

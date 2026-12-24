@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // core/Choices -- everything the app does that isn't typing, behind one undo
 // journal: settings (the palette, the font, what is formatted on save), files (new, rename, duplicate, Trash), what
-// is in them (replace in the folder), and the language one is coloured as. One Ctrl+Z walks back through them all, in
+// is in them (replace in the folder, renaming in the code), and the language one is coloured as. One Ctrl+Z walks back through them all, in
 // the order they happened.
 // ─────────────────────────────────────────────────────────────────────────────
 namespace naomi::core {
@@ -70,6 +70,8 @@ bool trash(Choices& j, Desk& d, const std::string& path);
 
 struct FileEdits { std::string path; Stamp text; std::vector<Edit> edits; };
 bool replace(Choices& j, Desk& d, const std::string& what, const std::string& with, std::vector<FileEdits> files);
+// The same for a name in the code: in all of them, or, if one can't be, in none.
+bool rename_symbol(Choices& j, Desk& d, const std::string& was, const std::string& now, std::vector<FileEdits> files);
 
 // The selftest walks this, in a folder that holds "a.txt". A new verb goes in
 // with the button that calls it.

@@ -49,6 +49,7 @@ Shell::Shell()
       m_strip("shell.tabs"),
       m_find("shell.find"),
       m_go("shell.go"),
+      m_rename("shell.rename"),
       m_language_box("shell.language"),
       m_below("shell.below"),
       m_search("shell.search"),
@@ -91,6 +92,7 @@ void Shell::build_ui() {
     bind_terminal();
     bind_git();
     bind_help();
+    bind_names();
     bind_info();
     bind_format();
     bind_preview();
