@@ -5,6 +5,7 @@
 #include <gtkmm/cssprovider.h>
 #include <gtkmm/settings.h>
 #include <gtkmm/stylecontext.h>
+#include <gtkmm/version.h>
 #include <pangomm/fontdescription.h>
 
 #include <algorithm>
@@ -67,8 +68,13 @@ std::optional<core::Trouble> wear(const core::Palette& p, const Source& source) 
     colours->load_from_data(core::palette_defines(p));
     if (first) return first;
 
-    if (auto settings = Gtk::Settings::get_default())
+    if (auto settings = Gtk::Settings::get_default()) {
+#if GTKMM_CHECK_VERSION(4, 20, 0)
+        settings->property_gtk_interface_color_scheme() = p.light() ? Gtk::InterfaceColorScheme::LIGHT : Gtk::InterfaceColorScheme::DARK;
+#else   // the older setting; a newer GTK says so in the terminal each time it is used
         settings->property_gtk_application_prefer_dark_theme() = !p.light();
+#endif
+    }
     swap_in(g_colours, colours, GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
     swap_in(g_palette, palette, GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);   // over naomi.css
     return std::nullopt;

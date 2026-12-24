@@ -61,6 +61,18 @@ G_DEFINE_TYPE(Margin, margin, GTK_SOURCE_TYPE_GUTTER_RENDERER)
 
 constexpr int kMargin = 7, kBar = 4;
 
+// Where a line is, in whole pixels. Both ends are rounded, so bars on lines that touch still touch.
+void line_at(GtkSourceGutterLines* lines, guint at, GtkSourceGutterRendererAlignmentMode mode, int& y, int& height) {
+#if GTK_SOURCE_CHECK_VERSION(5, 16, 0)
+    double top = 0, tall = 0;
+    gtk_source_gutter_lines_get_line_extent(lines, at, mode, &top, &tall);
+    y = static_cast<int>(std::lround(top));
+    height = static_cast<int>(std::lround(top + tall)) - y;
+#else   // the older call, deprecated since
+    gtk_source_gutter_lines_get_line_yrange(lines, at, mode, &y, &height);
+#endif
+}
+
 void margin_line(GtkSourceGutterRenderer* self, GtkSnapshot* snapshot, GtkSourceGutterLines* lines, guint at) {
     const auto* changes = reinterpret_cast<Margin*>(self)->changes;
     if (!changes || changes->empty()) return;
@@ -68,7 +80,7 @@ void margin_line(GtkSourceGutterRenderer* self, GtkSnapshot* snapshot, GtkSource
     // The last one that starts here or above; one of no lines may share it with the next.
     auto it = std::upper_bound(changes->begin(), changes->end(), line, [](int l, const core::LineChange& c) { return l < c.line; });
     int y = 0, height = 0;
-    gtk_source_gutter_lines_get_line_yrange(lines, at, GTK_SOURCE_GUTTER_RENDERER_ALIGNMENT_MODE_CELL, &y, &height);
+    line_at(lines, at, GTK_SOURCE_GUTTER_RENDERER_ALIGNMENT_MODE_CELL, y, height);
     const auto draw = [&](const GdkRGBA& colour, int top, int wide, int tall) {
         const graphene_rect_t r = GRAPHENE_RECT_INIT(0.0f, static_cast<float>(top), static_cast<float>(wide), static_cast<float>(tall));
         gtk_snapshot_append_color(snapshot, &colour, &r);
@@ -109,7 +121,7 @@ void dots_line(GtkSourceGutterRenderer* self, GtkSnapshot* snapshot, GtkSourceGu
          it != all.end() && it->first == static_cast<int>(at); ++it) worst = std::min(worst, it->second);
     if (worst == core::Severity::Note) return;
     int y = 0, height = 0;
-    gtk_source_gutter_lines_get_line_yrange(lines, at, GTK_SOURCE_GUTTER_RENDERER_ALIGNMENT_MODE_FIRST, &y, &height);
+    line_at(lines, at, GTK_SOURCE_GUTTER_RENDERER_ALIGNMENT_MODE_FIRST, y, height);
     const bool error = worst == core::Severity::Error;   // round, or a small square: not only by its colour
     const float size = error ? 8.0f : 6.0f;
     const graphene_rect_t r = GRAPHENE_RECT_INIT((kDots - size) / 2, static_cast<float>(y) + (static_cast<float>(height) - size) / 2, size, size);

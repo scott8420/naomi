@@ -229,7 +229,11 @@ bool TerminalPane::has_keyboard() const {
 }
 
 void TerminalPane::send_key(Gtk::EventControllerKey& from) {
+    // GTK 4.24 deprecates this for a call that only text entries have. A terminal is not one, and VTE
+    // offers nothing else that takes a key press, so this one warning is turned off, here only.
+    G_GNUC_BEGIN_IGNORE_DEPRECATIONS
     gtk_event_controller_key_forward(from.gobj(), GTK_WIDGET(m_view));
+    G_GNUC_END_IGNORE_DEPRECATIONS
 }
 
 void TerminalPane::copy() {
