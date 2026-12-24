@@ -115,7 +115,8 @@ void Shell::write_to(const TabPtr& tab, const std::string& path, Then then, bool
             let_go(tab);
             note_recent(path);
             paint_tabs();
-            if (!same && tab == m_tab) follow_preview();
+            if (!same && tab == m_tab) { follow_preview(); follow_git(); }
+            m_git.soon();
             session_changed();
             say(said);
             then();

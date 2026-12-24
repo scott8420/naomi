@@ -48,6 +48,41 @@ GtkSourceStyleScheme* make_scheme(const core::Palette& p) {
 }
 
 GtkSourceStyleScheme* g_scheme = nullptr;   // what mix() made last; ours to keep
+GdkRGBA g_new, g_changed, g_gone;           // and the margin's
+
+// ── The margin: a strip between the line numbers and the text ──────────────
+struct Margin {
+    GtkSourceGutterRenderer parent;
+    const std::vector<core::LineChange>* changes;   // the pane's, in order
+};
+struct MarginClass { GtkSourceGutterRendererClass parent; };
+G_DEFINE_TYPE(Margin, margin, GTK_SOURCE_TYPE_GUTTER_RENDERER)
+
+constexpr int kMargin = 6, kBar = 4;
+
+void margin_line(GtkSourceGutterRenderer* self, GtkSnapshot* snapshot, GtkSourceGutterLines* lines, guint at) {
+    const auto* changes = reinterpret_cast<Margin*>(self)->changes;
+    if (!changes || changes->empty()) return;
+    const int line = static_cast<int>(at) + 1;
+    // The last one that starts here or above; one of no lines may share it with the next.
+    auto it = std::upper_bound(changes->begin(), changes->end(), line, [](int l, const core::LineChange& c) { return l < c.line; });
+    int y = 0, height = 0;
+    gtk_source_gutter_lines_get_line_yrange(lines, at, GTK_SOURCE_GUTTER_RENDERER_ALIGNMENT_MODE_CELL, &y, &height);
+    const auto draw = [&](const GdkRGBA& colour, int top, int tall) {
+        const graphene_rect_t r = GRAPHENE_RECT_INIT(1.0f, static_cast<float>(top), static_cast<float>(kBar), static_cast<float>(tall));
+        gtk_snapshot_append_color(snapshot, &colour, &r);
+    };
+    if (it != changes->end() && it->lines == 0 && it->line == line + 1 &&   // taken off the end: there is no line below to say it
+        line == gtk_text_buffer_get_line_count(GTK_TEXT_BUFFER(gtk_source_gutter_renderer_get_buffer(self))))
+        draw(g_gone, y + height - 4, 4);
+    if (it == changes->begin()) return;
+    --it;
+    if (it->lines == 0) { if (it->line == line) draw(g_gone, y, 4); }
+    else if (line < it->line + it->lines) draw(it->gone > 0 ? g_changed : g_new, y, height);
+}
+
+void margin_init(Margin*) {}
+void margin_class_init(MarginClass* c) { c->parent.snapshot_line = margin_line; }
 
 void call(gpointer slot) {
     const auto& f = *static_cast<std::function<void()>*>(slot);
@@ -73,6 +108,10 @@ EditorPane::EditorPane(std::string_view name)
     gtk_source_view_set_indent_on_tab(m->view, TRUE);
     gtk_source_view_set_smart_backspace(m->view, TRUE);
     gtk_source_view_set_smart_home_end(m->view, GTK_SOURCE_SMART_HOME_END_BEFORE);
+    m->margin = GTK_WIDGET(g_object_new(margin_get_type(), nullptr));
+    reinterpret_cast<Margin*>(m->margin)->changes = &m->changes;
+    gtk_widget_set_size_request(m->margin, kMargin, -1);
+    gtk_source_gutter_insert(gtk_source_view_get_gutter(m->view, GTK_TEXT_WINDOW_LEFT), GTK_SOURCE_GUTTER_RENDERER(m->margin), 0);
     settle_indent();
 
     auto* tv = GTK_TEXT_VIEW(m->view);
@@ -159,11 +198,21 @@ bool EditorPane::mix(const core::Palette& p) {
         scheme = gtk_source_style_scheme_manager_get_scheme(gtk_source_style_scheme_manager_get_default(),
                                                             p.light() ? "Adwaita" : "Adwaita-dark");
     g_set_object(&g_scheme, scheme);
+    gdk_rgba_parse(&g_new, p.at("code_good").c_str());
+    gdk_rgba_parse(&g_changed, p.at("code_type").c_str());
+    gdk_rgba_parse(&g_gone, p.at("code_bad").c_str());
     return ours;
 }
 
 void EditorPane::wear() {
     if (g_scheme) gtk_source_buffer_set_style_scheme(m->buffer, g_scheme);
+    gtk_widget_queue_draw(m->margin);
+}
+
+void EditorPane::set_changes(const std::vector<core::LineChange>& changes) {
+    if (changes == m->changes) return;
+    m->changes = changes;
+    gtk_widget_queue_draw(m->margin);
 }
 
 void EditorPane::load(const std::string& text, bool plain) {

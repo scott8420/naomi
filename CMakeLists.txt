@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.11.0 LANGUAGES C CXX)
+project(naomi VERSION 0.12.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -35,6 +35,7 @@ add_library(naomi_core STATIC
     src/core/Search.cpp        # what matches, in a text and across the folder; what a replace changes
     src/core/Diff.cpp          # one text to another in small edits
     src/core/Proc.cpp          # the one door for running a program
+    src/core/Git.cpp           # the branch, what changed since the last commit, and what it was
     src/core/Project.cpp       # what the open folder is, its papers, and its build, selftest and install
     src/core/BuildLog.cpp      # what a build says, and the errors in it
     src/core/Formatters.cpp    # which one for which language, and whether to believe it
@@ -69,6 +70,7 @@ add_executable(naomi_selftest
     tests/test_replace.cpp
     tests/test_format.cpp
     tests/test_build.cpp
+    tests/test_git.cpp
     tests/test_edit.cpp
     tests/test_preview.cpp
     tests/test_undo.cpp
@@ -119,12 +121,14 @@ add_executable(naomi
     src/Shell_find.cpp
     src/Shell_build.cpp
     src/Shell_format.cpp
+    src/Shell_git.cpp
     src/Shell_disk.cpp
     src/Shell_preview.cpp
     src/Shell_helpers.cpp
     src/Tab.cpp
     src/NoticeBar.cpp          # what a tab has to say about its file
     src/DiskWatch.cpp          # something wrote to it
+    src/GitWatch.cpp           # what git says, kept up to date
     src/FolderPane.cpp         # the tree; follows the disk
     src/FolderPane_menu.cpp    # its menu, and the box that asks for a name
     src/QuickOpenBox.cpp       # Ctrl+P

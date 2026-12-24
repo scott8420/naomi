@@ -37,6 +37,12 @@ window.look .tree-head { padding: 4px 4px 4px 14px; }
 window.look .tree-head button { color: alpha(@ground_text, 0.75); padding: 4px; min-height: 22px; min-width: 22px; border-radius: 9999px; }
 window.look .tree-head button:hover { color: @ground_text; background: alpha(@ground_text, 0.14); }
 window.look .tree .tag { font-size: 0.82em; color: alpha(@ground_text, 0.55); }
+window.look .tree .git-mark {   /* on the code's ground, where these colours are known to be readable */
+  font-size: 0.75em; font-weight: 700; min-width: 14px; padding: 0 2px; border-radius: 5px; background-color: @code_ground; color: @code_type;
+}
+window.look .tree .git-mark.new { color: @code_good; }
+window.look .tree .git-mark.conflict { color: @code_bad; }
+window.look .tree .git-mark.inside { background-color: transparent; color: alpha(@ground_text, 0.55); }
 window.look .tree .papers { padding: 0 10px 6px 10px; }
 window.look .tree .papers button {
   color: alpha(@ground_text, 0.88); background: alpha(@ground_text, 0.08); border: none; box-shadow: none;

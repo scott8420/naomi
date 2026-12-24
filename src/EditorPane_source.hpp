@@ -21,6 +21,8 @@ struct EditorPane::Source {
     GtkSourceBuffer* buffer = nullptr;
     GtkSourceView*   view = nullptr;
     bool             plain = false;
+    GtkWidget*       margin = nullptr;  // the marks beside the lines; the view's
+    std::vector<core::LineChange> changes;
     std::vector<gulong> signals;
     GtkSourceSearchContext* search = nullptr;   // made when first asked for
     bool             seeking = false;   // a scroll is still settling (see settle)

@@ -35,6 +35,7 @@ struct Command {
     // Told to end (SIGTERM), this long to do it, and only then killed: make takes
     // away the file it was half-way through, which would otherwise look finished.
     std::chrono::milliseconds grace{0};
+    std::vector<std::string> without{};                    // variables of ours it doesn't get
 };
 
 struct Ran {
@@ -47,6 +48,10 @@ struct Ran {
 };
 
 Ran run(const Command& c, const std::function<bool()>& stop = {});   // stop: asked about 20 times a second
+
+// Starts a program that lives its own life: Naomi may quit and it stays. 0, with a
+// sentence, if it can't be started. The caller waits for the pid, or nobody does.
+int launch(const std::vector<std::string>& args, std::string& why);
 
 // Where a program is, or "". PATH first, then ~/.local/bin, ~/go/bin and
 // ~/.cargo/bin: an app started from the desktop often doesn't have those on

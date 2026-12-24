@@ -57,7 +57,15 @@ void Shell::update_status() {  // helper
     m_status_left.set_tooltip_text(message);
     if (message.empty() || message != m_trouble) m_status_left.remove_css_class("trouble");
     else m_status_left.add_css_class("trouble");
+    const auto* git = m_tab ? m_git.of(m_tab->doc.path) : nullptr;
+    m_status_branch.set_visible(git && !git->branch_name().empty());
     if (!m_tab) return;
+    if (git) {
+        m_status_branch.set_text(git->branch_name());
+        std::string more = "Branch " + git->branch_name() + "\n" + git->summary();
+        if (git->ahead || git->behind) more += "\n" + std::to_string(git->ahead) + " to push, " + std::to_string(git->behind) + " to pull, as last fetched";
+        m_status_branch.set_tooltip_text(more);
+    }
     const auto& f = m_tab->format;
     m_status_place.set_text("Line " + std::to_string(m_tab->line()) + ", Col " + std::to_string(m_tab->column()));
     m_status_language.set_label(m_tab->pane.language());

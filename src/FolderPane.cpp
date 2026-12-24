@@ -35,7 +35,7 @@ private:
 struct FolderPane::Line {
     Gtk::Box   box{Gtk::Orientation::HORIZONTAL, 6};
     Gtk::Image arrow, icon;
-    Gtk::Label name, tag;
+    Gtk::Label name, tag, mark;
     Glib::RefPtr<Item> item;
 };
 
@@ -43,6 +43,7 @@ FolderPane::FolderPane(std::string_view name)
     : widgets::Box(name, Gtk::Orientation::VERTICAL),
       m_head("shell.tree.head", Gtk::Orientation::HORIZONTAL, 2),
       m_title("shell.tree.title"),
+      m_branch("shell.tree.branch"),
       m_new_file("shell.tree.new_file"),
       m_new_folder("shell.tree.new_folder"),
       m_papers("shell.tree.papers", Gtk::Orientation::HORIZONTAL, 4),
@@ -54,6 +55,10 @@ FolderPane::FolderPane(std::string_view name)
     m_title.add_css_class("section");
     m_head.add_css_class("tree-head");
     m_head.append(m_title);
+    m_branch.add_css_class("tag");
+    m_branch.set_ellipsize(Pango::EllipsizeMode::MIDDLE);
+    m_branch.set_max_width_chars(16);
+    m_head.append(m_branch);
     const auto button = [this](widgets::Button& b, const char* icon, const char* tip, const char* action) {
         b.set_icon_name(icon);
         b.set_tooltip_text(tip);
@@ -111,7 +116,10 @@ void FolderPane::build_list() {
         line->box.append(line->icon);
         line->box.append(line->name);
         line->tag.add_css_class("tag");
+        line->tag.set_ellipsize(Pango::EllipsizeMode::MIDDLE);
+        line->tag.set_max_width_chars(16);
         line->box.append(line->tag);
+        line->box.append(line->mark);
 
         auto click = Gtk::GestureClick::create();
         click->set_button(GDK_BUTTON_PRIMARY);
@@ -192,9 +200,24 @@ void FolderPane::paint(Line& line) {
         case core::Part::Backups: icon = "drive-harddisk-symbolic"; tip = "The zips of earlier sessions"; break;
         case core::Part::None: break;
     }
-    line.tag.set_text(tag);
-    line.tag.set_visible(*tag);
-    line.box.set_tooltip_text(tip);
+    const GitLook git = git_look ? git_look(r.path) : GitLook{};
+    line.tag.set_text(git.branch.empty() ? tag : git.branch);
+    line.tag.set_visible(*tag || !git.branch.empty());
+    const char *letter = "", *kind = "", *word = "";   // git's own letters
+    switch (git.mark) {
+        case core::GitMark::Changed:  letter = "M"; kind = "changed"; word = "Changed since the last commit"; break;
+        case core::GitMark::New:      letter = "N"; kind = "new"; word = "New: not in the last commit"; break;
+        case core::GitMark::Conflict: letter = "!"; kind = "conflict"; word = "In conflict: both sides changed it"; break;
+        case core::GitMark::Inside:   letter = "●"; kind = "inside"; word = "Something in it changed since the last commit"; break;
+        case core::GitMark::Gone: case core::GitMark::None: break;
+    }
+    line.mark.set_text(letter);
+    line.mark.set_visible(*letter);
+    line.mark.set_css_classes({"git-mark", kind});
+    std::string say = tip;
+    if (!git.branch.empty()) say += (say.empty() ? "" : "\n") + ("Branch " + git.branch) + "\n" + git.summary;
+    else if (*word) say += (say.empty() ? "" : "\n") + std::string(word);
+    line.box.set_tooltip_text(say);
     if (icon) line.icon.set_from_icon_name(icon);
     else if (r.folder) line.icon.set_from_icon_name(r.expanded ? "folder-open-symbolic" : "folder-symbolic");
     else {
@@ -210,6 +233,10 @@ void FolderPane::paint_head() {
     if (project) m_title.set_markup(Glib::Markup::escape_text(shown(project.name)) + "  <span weight=\"normal\" letter_spacing=\"0\">project</span>");
     else m_title.set_text(shown(name.empty() ? root() : name));
     m_title.set_tooltip_text(shown(root()));
+    const GitLook git = git_look ? git_look(root()) : GitLook{};
+    m_branch.set_text(git.branch);
+    m_branch.set_visible(!git.branch.empty());
+    m_branch.set_tooltip_text("Branch " + git.branch + "\n" + git.summary);
     bool any = false;
     for (std::size_t i = 0; i < m_paper.size(); ++i) {
         const auto path = core::find_paper(root(), core::papers()[i]);
@@ -247,6 +274,12 @@ void FolderPane::sync() {
     }
     paint_head();
     watch();
+    if (on_folders) on_folders();
+}
+
+void FolderPane::repaint() {
+    for (const auto& [_, line] : m_lines) if (line->item) paint(*line);
+    paint_head();
 }
 
 std::string FolderPane::selected() const {
@@ -382,6 +415,7 @@ void FolderPane::watch() {
         try {
             auto m = Gio::File::create_for_path(folder)->monitor_directory(Gio::FileMonitorFlags::WATCH_MOVES);
             m->signal_changed().connect([this](const Glib::RefPtr<Gio::File>&, const Glib::RefPtr<Gio::File>&, Gio::FileMonitor::Event e) {
+                if (on_written && e != Gio::FileMonitor::Event::CHANGED) on_written();
                 // What is in a file is not the tree's business.
                 if (e == Gio::FileMonitor::Event::CHANGED || e == Gio::FileMonitor::Event::CHANGES_DONE_HINT ||
                     e == Gio::FileMonitor::Event::ATTRIBUTE_CHANGED) return;

@@ -2,6 +2,7 @@
 #include "BuildPane.hpp"
 #include "FindBar.hpp"
 #include "FolderPane.hpp"
+#include "GitWatch.hpp"
 #include "GoBar.hpp"
 #include "LanguageBox.hpp"
 #include "Palettes.hpp"
@@ -46,6 +47,7 @@
 //   find      src/Shell_find.cpp      the find bar, the search panel, replacing
 //   build     src/Shell_build.cpp     the project's scripts, their errors, the space below the text
 //   format    src/Shell_format.cpp    one key, on save, what to install
+//   git       src/Shell_git.cpp       what changed since the last commit, the branch, Plunk
 //   disk      src/Shell_disk.cpp      files changed underneath us; unsaved text kept safe
 //   preview   src/Shell_preview.cpp   the page beside the text, and its links
 //   helper    src/Shell_helpers.cpp   painting: title, status, menus
@@ -65,6 +67,8 @@
 //   "What makes a folder a project?"       core/Project; the tree shows it: FolderPane
 //   "What does Build run?"                 core/Project; run by BuildPane
 //   "What is an error in its output?"      core/BuildLog
+//   "What does git say?"                   core/Git; asked by GitWatch; shown by git_look, mark_lines
+//   "How is Plunk started?"                core/Git: compare_command, from on_compare
 //   "What may a previewed page do?"        PreviewPane; its links: on_preview_link
 //   "Another program wrote to an open file?"  check_disk; the rule is core/DiskNews
 //   "What survives a crash?"               keep_now, offer_unsaved; the files are core/Unsaved
@@ -102,6 +106,7 @@ private:
     void bind_edit();                                            // bindings: the editing keys, their bar and box
     void bind_find();                                            // bindings: the find bar and the search panel
     void bind_build();                                           // bindings: the scripts' keys and their panel
+    void bind_git();                                             // bindings: what makes the marks look again, and comparing
     void bind_format();                                          // bindings: the key and the switches
     void bind_preview();                                         // bindings: the page and the text, each to the other
     void bind_disk();                                            // bindings: what looks at the disk again, and being told to stop
@@ -222,6 +227,14 @@ private:
     void on_format_on_save(const core::Formatter& f, bool on);   // format: a switch
     void paint_format();                                         // format: the switches
 
+    // ── git ────────────────────────────────────────────────────────────────
+    void follow_git();                                           // git: the repositories in view
+    void on_git_news();                                          // git
+    FolderPane::GitLook git_look(const std::string& path) const; // git: for the tree
+    void mark_lines();                                           // git: in the margin of the tab in front
+    void mark_lines_soon();                                      // git
+    void on_compare(const std::string& path);                    // git: hand it to Plunk
+
     // ── the disk ───────────────────────────────────────────────────────────
     void check_disks();                                          // disk: every tab, if its file looks touched
     void check_disk(const TabPtr& tab);                          // disk: reload, ask, or say it is gone
@@ -289,6 +302,7 @@ private:
     BuildPane           m_build;
     widgets::Box        m_status;
     widgets::Label      m_status_left;  // the path, or what say() said
+    widgets::Label      m_status_branch;
     widgets::Label      m_status_place; // the caret
     widgets::Button     m_status_language;
     widgets::Label      m_status_right; // indenting, encoding, line endings, zoom
@@ -312,6 +326,14 @@ private:
     core::Project       m_project;               // of the open folder
     std::map<std::string, std::string> m_built;  // path -> the text that was built, of the files opened since
 
+    struct Lines { std::shared_ptr<const std::string> was; std::vector<core::LineChange> changes; };
+    GitWatch            m_git;
+    bool                m_git_missing = false;   // and that was said
+    bool                m_lines_again = false;   // the text changed while the last ones were worked out
+    std::size_t         m_lines_size = 0;        // of the text they were worked out for
+    OnThread<Lines>     m_lines_work;
+    OnThread<std::string> m_compare_work;        // "" when it went well
+
     std::vector<TabPtr> m_tabs;                  // as the strip shows them
     TabPtr              m_tab;                   // the one in front; null on the welcome page
     std::vector<core::Session::Tab> m_closed;    // for Reopen, last at the back
@@ -324,7 +346,7 @@ private:
     bool                m_quitting = false;   // already asked: really close now
     int                 m_dialogs = 0;        // open dialogs of ours
     std::vector<core::OpenTarget> m_waiting;  // files that arrived while one was open
-    sigc::connection    m_say_timer, m_session_timer, m_keep_timer;
+    sigc::connection    m_say_timer, m_session_timer, m_keep_timer, m_lines_soon;
     bool                m_check_later = false;   // the disk had news while a question was up
     std::string         m_said;
 

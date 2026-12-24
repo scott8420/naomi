@@ -24,4 +24,14 @@ std::vector<Edit> one_edit(const std::string& was, const std::vector<Edit>& edit
 // in front of.
 std::size_t place_after(const std::string& was, const std::vector<Edit>& edits, std::size_t at);
 
+// Which lines of `now` differ from `was`. A text ending in a newline has an empty
+// last line, as in the editor. Exact, spacing too. Far too different to match up:
+// one change from the first to the last. Takes a moment on a big text.
+struct LineChange {
+    int line = 1, lines = 0;      // 1-based, of `now`; 0 lines: something was taken out before `line`
+    int gone = 0;                 // how many of `was` they replace; 0: these are new
+    bool operator==(const LineChange&) const = default;
+};
+std::vector<LineChange> changed_lines(const std::string& was, const std::string& now);
+
 }  // namespace naomi::core

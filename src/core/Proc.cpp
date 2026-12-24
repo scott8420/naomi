@@ -83,6 +83,7 @@ Ran run(const Command& c, const std::function<bool()>& stop) {
         const auto eq = s.find('=');
         if (eq != std::string::npos) vars[s.substr(0, eq)] = s.substr(eq + 1);
     }
+    for (const auto& k : c.without) vars.erase(k);
     for (const auto& [k, v] : c.env) vars[k] = v;
     std::vector<std::string> env, args = c.args;
     for (const auto& [k, v] : vars) env.push_back(k + "=" + v);
@@ -177,6 +178,27 @@ Ran run(const Command& c, const std::function<bool()>& stop) {
         r.why = name + " crashed" + (WIFSIGNALED(status) ? std::string(" (") + ::strsignal(WTERMSIG(status)) + ")." : ".");
     }
     return r;
+}
+
+int launch(const std::vector<std::string>& given, std::string& why) {
+    if (given.empty()) { why = "There is nothing to start."; return 0; }
+    auto args = given;
+    posix_spawn_file_actions_t files;
+    posix_spawnattr_t attr;
+    posix_spawn_file_actions_init(&files);
+    posix_spawnattr_init(&attr);
+    posix_spawn_file_actions_addopen(&files, 0, "/dev/null", O_RDONLY, 0);
+    sigset_t none;
+    sigemptyset(&none);
+    posix_spawnattr_setsigmask(&attr, &none);
+    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSID | POSIX_SPAWN_SETSIGMASK);   // not ended with our terminal either
+    pid_t pid = 0;
+    const int e = ::posix_spawnp(&pid, args.front().c_str(), &files, &attr, pointers(args).data(), environ);
+    posix_spawn_file_actions_destroy(&files);
+    posix_spawnattr_destroy(&attr);
+    if (e == 0) return pid;
+    why = fs::path(args.front()).filename().string() + " could not be started: " + std::strerror(e) + ".";
+    return 0;
 }
 
 std::string find_program(const std::string& name) {

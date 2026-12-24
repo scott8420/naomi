@@ -42,6 +42,7 @@ void FolderPane::build_menu() {
                  [this, path](const std::string& name) { if (on_rename) on_rename(path, name); });
     });
     m_act_duplicate = add("duplicate", true, [this] { if (on_duplicate) on_duplicate(std::string(m_target)); });
+    m_act_compare = add("compare", false, [this] { if (on_compare) on_compare(std::string(m_target)); });
     add("trash", true, [this] {
         const std::string path = m_target;
         const int at = m_tree.find(path);
@@ -65,6 +66,9 @@ void FolderPane::build_menu() {
     item->append("Duplicate", "tree.duplicate");
     item->append("Move to Trash", "tree.trash");
     menu->append_section(item);
+    auto git = Gio::Menu::create();
+    git->append("Compare with Last Commit", "tree.compare");
+    menu->append_section(git);
     auto rest = Gio::Menu::create();
     rest->append("Copy Path", "tree.copy-path");
     rest->append("Show Build Folders", "win.show-all");
@@ -83,6 +87,8 @@ void FolderPane::show_menu(const std::string& path, double x, double y) {
     const int at = m_tree.find(path);
     for (const auto& a : m_on_item) a->set_enabled(at >= 0);
     m_act_duplicate->set_enabled(at >= 0 && !m_tree.rows()[static_cast<std::size_t>(at)].folder);
+    const auto mark = git_look && at >= 0 && !m_tree.rows()[static_cast<std::size_t>(at)].folder ? git_look(path).mark : core::GitMark::None;
+    m_act_compare->set_enabled(mark == core::GitMark::Changed || mark == core::GitMark::Conflict);
     m_menu.set_pointing_to({static_cast<int>(x), static_cast<int>(y), 1, 1});
     m_menu.popup();
 }

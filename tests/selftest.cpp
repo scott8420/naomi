@@ -43,6 +43,8 @@ int main() {
     test_format();
     std::cout << "\n-- build --\n";
     test_build();
+    std::cout << "\n-- git --\n";
+    test_git();
     std::cout << "\n-- edit --\n";
     test_edit();
     std::cout << "\n-- preview --\n";

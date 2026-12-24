@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Git.hpp"
 #include "core/Workspace.hpp"
 #include "widgets/Widgets.hpp"
 
@@ -37,6 +38,8 @@ public:
     void open(const std::string& root, const std::vector<std::string>& expanded = {});   // "" = none
     const std::string& root() const { return m_tree.root(); }
     std::vector<std::string> expanded() const { return m_tree.expanded(); }
+    std::vector<std::string> open_folders() const { return m_tree.watched(); }   // the root too
+    const core::Layout& layout() const { return m_tree.layout(); }
     void show_all(bool on);
 
     void refresh();                                   // read the disk now, not in a moment
@@ -48,7 +51,15 @@ public:
     std::function<void(const std::string& folder, const std::string& name, bool is_folder)> on_new;
     std::function<void(const std::string& path, const std::string& name)> on_rename;
     std::function<void(const std::string& path)> on_duplicate, on_trash, on_copy_path;
+    std::function<void(const std::string& path)> on_compare;
     std::function<void(const std::string& message)> on_say;
+
+    // What git says of a path; a repository's own folder has a branch, too.
+    struct GitLook { core::GitMark mark = core::GitMark::None; std::string branch, summary; };
+    std::function<GitLook(const std::string& path)> git_look;
+    void repaint();                                   // it says something else now
+    std::function<void()> on_folders;                 // other folders are open
+    std::function<void()> on_written;                 // something in one of them was
 
 private:
     class Item;
@@ -76,7 +87,7 @@ private:
     bool              m_gone = false;
 
     widgets::Box            m_head;
-    widgets::Label          m_title;
+    widgets::Label          m_title, m_branch;
     widgets::Button         m_new_file, m_new_folder;
     widgets::Box            m_papers;
     std::vector<std::unique_ptr<widgets::Button>> m_paper;   // as core::papers()
@@ -88,7 +99,7 @@ private:
     Gtk::PopoverMenu                         m_menu;
     Gtk::Popover                             m_name_box;
     std::vector<Glib::RefPtr<Gio::SimpleAction>> m_on_item;   // greyed when the menu is about the folder itself
-    Glib::RefPtr<Gio::SimpleAction>          m_act_duplicate;
+    Glib::RefPtr<Gio::SimpleAction>          m_act_duplicate, m_act_compare;
 
     std::map<std::string, Glib::RefPtr<Gio::FileMonitor>> m_watches;
     sigc::connection m_soon;

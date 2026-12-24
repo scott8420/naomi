@@ -91,6 +91,8 @@ void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the 
     m_status_left.set_xalign(0.0f);
     m_status_left.set_hexpand(true);
     m_status_left.set_ellipsize(Pango::EllipsizeMode::MIDDLE);
+    m_status_branch.set_ellipsize(Pango::EllipsizeMode::MIDDLE);
+    m_status_branch.set_max_width_chars(24);
     m_status_place.add_css_class("numeric");
     m_status_right.add_css_class("numeric");
     m_status_language.set_has_frame(false);
@@ -98,6 +100,7 @@ void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the 
     m_status_language.set_action_name("win.language");
     m_status_language.set_tooltip_text("Colour this file as another language (Ctrl+Shift+L)");
     m_status.append(m_status_left);
+    m_status.append(m_status_branch);
     m_status.append(m_status_place);
     m_status.append(m_status_language);
     m_status.append(m_status_right);
@@ -162,6 +165,7 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     auto docs = Gio::Menu::create();
     for (const auto& p : core::papers()) docs->append(p.title, "win.paper-" + p.id);
     project->append_submenu("Project Docs", docs);
+    project->append("Compare with Last Commit", "win.compare");
     menu->append_section(project);
 
     auto format = Gio::Menu::create();

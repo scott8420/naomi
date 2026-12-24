@@ -209,6 +209,40 @@ std::vector<Edit> edits_between(const std::string& was, const std::string& now) 
     return whole.m_out;
 }
 
+std::vector<LineChange> changed_lines(const std::string& was, const std::string& now) {
+    const auto split = [](std::string_view s) {
+        std::vector<std::string_view> out;
+        for (;;) {
+            const auto nl = s.find('\n');
+            out.push_back(s.substr(0, nl));
+            if (nl == std::string_view::npos) return out;
+            s.remove_prefix(nl + 1);
+        }
+    };
+    const auto a = split(was), b = split(now);
+    std::size_t head = 0, tail = 0;   // most typing is in one place
+    while (head < a.size() && head < b.size() && a[head] == b[head]) ++head;
+    while (tail < a.size() - head && tail < b.size() - head && a[a.size() - 1 - tail] == b[b.size() - 1 - tail]) ++tail;
+
+    std::unordered_map<std::string_view, int> known;
+    const auto ids = [&](const std::vector<std::string_view>& v) {
+        Ids out;
+        for (std::size_t i = head; i < v.size() - tail; ++i) out.push_back(known.try_emplace(v[i], static_cast<int>(known.size())).first->second);
+        return out;
+    };
+    const Ids x = ids(a), y = ids(b);
+    auto kept = common(x, y, 2000).value_or(Pairs{});
+    kept.emplace_back(x.size(), y.size());
+    std::vector<LineChange> out;
+    std::size_t i = 0, j = 0;
+    for (const auto& [p, q] : kept) {
+        if (p > i || q > j) out.push_back({static_cast<int>(head + j) + 1, static_cast<int>(q - j), static_cast<int>(p - i)});
+        i = p + 1;
+        j = q + 1;
+    }
+    return out;
+}
+
 std::vector<Edit> one_edit(const std::string& was, const std::vector<Edit>& edits) {
     if (edits.size() < 2) return edits;
     Edit all{edits.front().at, "", ""};

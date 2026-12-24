@@ -64,7 +64,7 @@ void Shell::bind_tab(const TabPtr& tab) {  // bindings
     t->pane.on_text   = [this, t] {
         t->keep_due = true;
         keep_soon();
-        if (t == m_tab.get()) m_preview.text_changed();
+        if (t == m_tab.get()) { m_preview.text_changed(); mark_lines_soon(); }
     };
     t->watch.on_news = [this, weak = std::weak_ptr(tab)] { if (const auto alive = weak.lock()) check_disk(alive); };
     t->pane.on_scroll = [this, t] {
@@ -217,6 +217,18 @@ void Shell::bind_build() {  // bindings
     m_build.on_ended  = [this](const std::string& verdict) { on_built(verdict); };
     m_build.on_say    = [this](const std::string& what) { say(what); };
     m_build.on_closed = [this] { close_build(); };
+}
+
+void Shell::bind_git() {  // bindings
+    add_action("compare", [this] { on_compare(m_tab ? m_tab->doc.path : ""); });
+    m_git.on_news      = [this] { on_git_news(); };
+    m_git.on_trouble   = [this](const std::string& why) { say("Changes are not marked, because git says: " + why); };
+    m_tree.git_look    = [this](const std::string& path) { return git_look(path); };
+    m_tree.on_folders  = [this] { follow_git(); };
+    m_tree.on_written  = [this] { m_git.soon(); };
+    m_tree.on_compare  = [this](const std::string& path) { on_compare(core::tidy_path(path)); };
+    // What happened in a folder that is shut, or on a disk that doesn't say.
+    property_is_active().signal_changed().connect([this] { if (property_is_active()) m_git.soon(); });
 }
 
 void Shell::bind_format() {  // bindings

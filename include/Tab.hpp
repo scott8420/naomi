@@ -45,6 +45,10 @@ struct Tab {
     bool           keep_due = false;      // it changed since
     std::size_t    kept_size = 0;
 
+    // git (Shell_git.cpp): its text in the last commit, and of which commit and name that is
+    std::shared_ptr<const std::string> last_commit;
+    std::string    last_commit_key;
+
     int line() const   { return asleep ? asleep_line : pane.line(); }
     int column() const { return asleep ? asleep_column : pane.column(); }
     bool blank() const;           // Untitled with nothing in it: the next file may take its place

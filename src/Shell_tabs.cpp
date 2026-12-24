@@ -109,6 +109,8 @@ void Shell::on_shown(guint page) {  // tab: the strip switched
     if (m_tab && m_tab->asleep) wake(m_tab);
     mark_tab(false);
     follow_preview();
+    follow_git();
+    mark_lines();
     if (m_tab) m_tree.select(m_tab->doc.path);
     update_title();
     update_status();

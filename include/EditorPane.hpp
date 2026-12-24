@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Diff.hpp"
 #include "core/EditorConfig.hpp"
 #include "core/Languages.hpp"
 #include "core/LineEdits.hpp"
@@ -58,6 +59,9 @@ public:
 
     bool modified() const;
     void set_saved();                       // this text is what's on disk now
+
+    // Marked in the margin: new, changed, and where lines were taken out.
+    void set_changes(const std::vector<core::LineChange>& changes);
 
     bool plain() const;                     // shown without colours
 
