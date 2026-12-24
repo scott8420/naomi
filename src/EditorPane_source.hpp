@@ -30,7 +30,7 @@ struct EditorPane::Source {
     GtkTextMark*     top = nullptr;
     double           down = 0.35;
     double           driven = -1;       // where scroll_to() left the view: not news
-    sigc::connection settle_soon, undone;
+    sigc::connection settle_soon, undone, sized, scrolled;
     std::function<void()> after_undo;
 
     std::string chosen;                 // the language given by hand

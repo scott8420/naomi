@@ -12,6 +12,8 @@ namespace naomi {
 void Shell::find_project() {  // build: scripts come and go, so this is asked again each time it matters
     m_project = core::find_project(m_tree.root());
     m_build.set_project(m_project);
+    const auto code = core::find_layout(m_tree.root()).code;
+    m_terminal.set_home(code.empty() ? m_tree.root() : code);
     m_build_button.set_visible(m_project.any());
 }
 
@@ -97,7 +99,7 @@ void Shell::close_build() {  // build: whatever runs goes on, and says so when i
     focus_text();
 }
 
-// One panel at a time below the text: the search, the build, or none.
+// One panel at a time below the text: the search, the build, the terminal, or none.
 void Shell::show_below(Gtk::Widget* which) {  // build
     if (which && !m_below.get_visible())
         if (const int height = m_split.get_height(); height > 0) m_split.set_position(height * 3 / 5);
@@ -106,6 +108,7 @@ void Shell::show_below(Gtk::Widget* which) {  // build
     const bool lost = focus && focus->is_ancestor(m_below) && !(which && focus->is_ancestor(*which));
     m_search.set_visible(which == &m_search);
     m_build.set_visible(which == &m_build);
+    m_terminal.set_visible(which == &m_terminal);
     m_below.set_visible(which);
     if (lost) focus_text();
 }

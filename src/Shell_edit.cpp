@@ -140,6 +140,7 @@ void Shell::on_zoom(int by) {  // edit: 0 is back to its own size
 
 void Shell::wear_font() {  // edit: the one chosen, at the size it is zoomed to
     look::font(m_settings.get(core::choices::kFont).value_or(""), m_window.zoom);
+    m_terminal.font(m_settings.get(core::choices::kFont).value_or(""), m_window.zoom);
 }
 
 }  // namespace naomi

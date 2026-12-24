@@ -89,6 +89,7 @@ bool Shell::on_close_request() {  // handler: true = not yet
             });
         return true;
     }
+    if (ask_about_terminal()) return true;
     save_session();
     end_keeping();
     return false;

@@ -221,6 +221,21 @@ void Shell::bind_build() {  // bindings
     m_build.on_closed = [this] { close_build(); };
 }
 
+void Shell::bind_terminal() {  // bindings
+    add_action("terminal", sigc::mem_fun(*this, &Shell::on_terminal));
+    m_terminal_button.signal_clicked().connect([this] { if (m_terminal.get_visible()) close_terminal(); else on_terminal(); });
+    m_terminal.on_say    = [this](const std::string& what) { say(what); };
+    m_terminal.on_closed = [this] { close_terminal(); };
+    m_terminal.on_zoom   = [this](int by) { on_zoom(by); };
+
+    auto keys = Gtk::EventControllerKey::create();
+    keys->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
+    keys->signal_key_pressed().connect([this, k = keys.get()](guint key, guint, Gdk::ModifierType state) {
+        return key_for_terminal(*k, key, state);
+    }, false);
+    add_controller(keys);
+}
+
 void Shell::bind_git() {  // bindings
     add_action("compare", [this] { on_compare(m_tab ? m_tab->doc.path : ""); });
     m_git.on_news      = [this] { on_git_news(); };
@@ -367,6 +382,7 @@ void Shell::bind_palettes() {  // bindings
         for (const auto& t : m_tabs) t->pane.wear();
         m_preview.wear(p);
         m_build.wear(p);
+        m_terminal.wear(p);
         const auto hard = core::palette_hard_to_read(p);
         if (!painted) say("The code's colours could not be written to ~/.cache/naomi");
         else if (hard.size() == 1) say(hard.front());

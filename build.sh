@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Naomi build. Deps (Ubuntu/Debian): libgtkmm-4.0-dev libgtksourceview-5-dev libwebkitgtk-6.0-dev libmd4c-dev libspdlog-dev cmake g++.
+# Naomi build. Deps (Ubuntu/Debian): libgtkmm-4.0-dev libgtksourceview-5-dev libwebkitgtk-6.0-dev libvte-2.91-gtk4-dev libmd4c-dev libspdlog-dev cmake g++.
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
@@ -21,6 +21,7 @@ DEPS=(
     "req|pc:spdlog,hdr:spdlog/spdlog.h|spdlog (logging)|spdlog-devel|libspdlog-dev|spdlog"
     "req|pc:md4c|md4c (reads Markdown)|md4c-devel|libmd4c-dev|md4c"
     "req|pc:webkitgtk-6.0|WebKitGTK 6 (shows the preview)|webkitgtk6.0-devel|libwebkitgtk-6.0-dev|webkitgtk-6.0"
+    "req|pc:vte-2.91-gtk4|VTE for GTK 4 (the terminal)|vte291-gtk4-devel|libvte-2.91-gtk4-dev|vte4"
     "opt|cmd:clang-format|clang-format (formats C and C++)|clang-tools-extra|clang-format|clang"
     "opt|cmd:black|black (formats Python)|black|black|python-black"
     "opt|cmd:shfmt|shfmt (formats shell scripts)|-|shfmt|shfmt"
