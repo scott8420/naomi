@@ -1,0 +1,36 @@
+/* Naomi palette: Morning
+   Light: paper, lilac and rose.
+
+   Save this file and Naomi repaints. A name you leave out keeps Dusk's colour.
+   These must be plain #rrggbb. Below them you can write any GTK CSS. */
+
+/* The window: a gradient from ground through ground_mid to ground_end, with
+   the accent glowing at the top right. */
+@define-color ground               #eee4f8;
+@define-color ground_mid           #f9e4ee;
+@define-color ground_end           #e4e2f8;
+@define-color ground_text          #2b1d47;
+@define-color accent               #f0a6cf;
+@define-color button               #b01e68;   /* the main button, a gradient too */
+@define-color button_end           #8a1a94;
+@define-color button_text          #ffffff;
+@define-color menu                 #fdf9ff;   /* menus and questions */
+
+/* The code. Its ground is one solid colour. */
+@define-color code_ground          #fffdfa;
+@define-color code_line            #f5effa;   /* the line the caret is on */
+@define-color code_text            #2a2140;
+@define-color code_dim             #85799f;   /* line numbers */
+@define-color code_selection       #d9c7f5;
+@define-color code_selection_text  #2a2140;
+@define-color code_keyword         #b3156b;   /* and the caret */
+@define-color code_type            #0b6a94;
+@define-color code_string          #855600;
+@define-color code_number          #a8400c;
+@define-color code_name            #5b36b5;   /* functions */
+@define-color code_comment         #6f6590;
+@define-color code_good            #1a7a3c;   /* added lines in a diff */
+@define-color code_bad             #c02626;   /* removed lines, errors */
+
+/* Your own rules. An example:
+   window.look .status-line { font-size: 1em; color: @accent; } */

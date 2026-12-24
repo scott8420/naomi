@@ -4,7 +4,9 @@
 <gresources>
   <gresource prefix="/io/github/scott8420/Naomi">
     <file>naomi.css</file>
-    <file preprocess="xml-stripblanks">styles/naomi.xml</file>
+    <file>palettes/dusk.css</file>
+    <file>palettes/harbor.css</file>
+    <file>palettes/morning.css</file>
     <file preprocess="xml-stripblanks">icons/scalable/apps/naomi-logo-symbolic.svg</file>
   </gresource>
 </gresources>

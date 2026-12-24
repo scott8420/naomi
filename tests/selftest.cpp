@@ -25,6 +25,10 @@ int main() {
     test_text_file();
     std::cout << "\n-- app --\n";
     test_app();
+    std::cout << "\n-- palette --\n";
+    test_palette();
+    std::cout << "\n-- settings --\n";
+    test_settings();
     std::cout << "\n-- undo --\n";
     test_undo();
     std::cout << "-----------------------------------------------\n"

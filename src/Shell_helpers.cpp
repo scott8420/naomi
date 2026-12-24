@@ -29,6 +29,13 @@ std::string with_tilde(const std::string& path) {
     const std::string home = Glib::get_home_dir();
     return !home.empty() && path.starts_with(home + "/") ? "~" + path.substr(home.size()) : path;
 }
+
+// Menu labels read _ as "underline the next letter".
+std::string menu_label(const std::string& s) {
+    std::string out;
+    for (const char c : s) out += c == '_' ? std::string("__") : std::string(1, c);
+    return out;
+}
 }  // namespace
 
 // ── Opening ────────────────────────────────────────────────────────────────
@@ -194,7 +201,6 @@ void Shell::dialog_done() {  // helper
 
 void Shell::set_closed(bool closed) {  // helper
     m_stack.set_visible_child(closed ? "welcome" : "editor");
-    m_status.set_visible(!closed);
     m_save_button.set_visible(!closed);
     for (const auto& name : core::doc_actions())
         if (auto a = std::dynamic_pointer_cast<Gio::SimpleAction>(lookup_action(name))) a->set_enabled(!closed);
@@ -222,8 +228,16 @@ void Shell::update_title() {  // helper
 }
 
 void Shell::update_status() {  // helper
+    // The welcome page has no status line unless there is something to say.
+    const std::string& message = !m_said.empty() ? m_said : m_trouble;
+    m_status.set_visible(m_doc.open || !message.empty());
+    m_status_right.set_visible(m_doc.open);
+    m_status_left.set_text(!message.empty() ? message : m_doc.path.empty() ? "Not saved yet" : with_tilde(m_doc.path));
+    m_status_left.set_ellipsize(message.empty() ? Pango::EllipsizeMode::MIDDLE : Pango::EllipsizeMode::END);
+    m_status_left.set_tooltip_text(message);
+    if (message.empty() || message != m_trouble) m_status_left.remove_css_class("trouble");
+    else m_status_left.add_css_class("trouble");
     if (!m_doc.open) return;
-    m_status_left.set_text(!m_said.empty() ? m_said : m_doc.path.empty() ? "Not saved yet" : with_tilde(m_doc.path));
     m_status_right.set_text("Line " + std::to_string(m_editor.line()) + ", Col " + std::to_string(m_editor.column()) +
                             "   ·   " + m_editor.language() + "   ·   " + core::encoding_name(m_format.encoding) +
                             (m_format.bom ? " BOM" : "") + "   ·   " + core::eol_name(m_format.eol));
@@ -248,10 +262,7 @@ void Shell::paint_recents() {  // helper: the submenu and the welcome page
     const auto names = core::recents_labels(m_recents);
     m_recents_menu->remove_all();
     for (std::size_t i = 0; i < m_recents.size(); ++i) {
-        // Menu labels read _ as "underline the next letter".
-        std::string label;
-        for (const char c : names[i]) label += c == '_' ? std::string("__") : std::string(1, c);
-        auto item = Gio::MenuItem::create(label, "");
+        auto item = Gio::MenuItem::create(menu_label(names[i]), "");
         item->set_action_and_target("recents.open", Glib::Variant<Glib::ustring>::create(m_recents[i]));
         m_recents_menu->append_item(item);
     }
@@ -260,6 +271,55 @@ void Shell::paint_recents() {  // helper: the submenu and the welcome page
     m_recents_menu->append_section("", tail);
     m_recents_clear->set_enabled(!m_recents.empty());
     m_welcome.set_recents(m_recents, names);
+}
+
+// ── Settings and palettes ──────────────────────────────────────────────────
+
+std::string Shell::settings_file() const {  // helper
+    return (fs::path(Glib::get_user_config_dir()) / "naomi" / "settings.json").string();
+}
+
+std::string Shell::chosen_palette() const {  // helper
+    return m_settings.get(core::choices::kPalette).value_or(core::shipped_palettes().front().id);
+}
+
+void Shell::load_settings() {  // helper
+    std::string why;
+    const bool ok = m_settings.load(settings_file(), why);
+    m_palettes.start();
+    m_palettes.wear(chosen_palette());
+    paint_palettes();
+    if (!ok) say("Settings: " + why);
+}
+
+void Shell::paint_palettes() {  // helper: the submenu
+    m_palette_menu->remove_all();
+    const auto section = [this](const std::vector<core::ShelfItem>& items) {
+        auto part = Gio::Menu::create();
+        for (const auto& p : items) {
+            auto item = Gio::MenuItem::create(menu_label(p.title), "");
+            item->set_action_and_target("win.palette", Glib::Variant<Glib::ustring>::create(p.id));
+            part->append_item(item);
+        }
+        if (!items.empty()) m_palette_menu->append_section("", part);
+    };
+    section(core::shipped_palettes());
+    section(m_palettes.mine());
+
+    auto tail = Gio::Menu::create();
+    tail->append(core::is_shipped(chosen_palette()) ? "Edit a Copy" : "Edit Palette", "win.edit-palette");
+    if (m_choices.can_undo()) tail->append(menu_label("Undo " + m_choices.undo_label()), "win.undo-choice");
+    if (m_choices.can_redo()) tail->append(menu_label("Redo " + m_choices.redo_label()), "win.redo-choice");
+    m_palette_menu->append_section("", tail);
+
+    m_act_palette->set_state(Glib::Variant<Glib::ustring>::create(chosen_palette()));
+    m_act_undo_choice->set_enabled(m_choices.can_undo());
+    m_act_redo_choice->set_enabled(m_choices.can_redo());
+}
+
+bool Shell::focus_is_text() {  // helper
+    auto* w = get_focus();
+    return w && (GTK_IS_TEXT_VIEW(w->gobj()) || GTK_IS_EDITABLE(w->gobj()));
 }
 
 }  // namespace naomi

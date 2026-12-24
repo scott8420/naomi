@@ -1,8 +1,10 @@
 #pragma once
 #include "EditorPane.hpp"
+#include "Palettes.hpp"
 #include "WelcomePage.hpp"
 #include "core/Document.hpp"
 #include "core/OpenTarget.hpp"
+#include "core/Settings.hpp"
 #include "core/TextFile.hpp"
 #include "widgets/Widgets.hpp"
 
@@ -30,6 +32,7 @@
 //   "What happens to `naomi FILE:LINE`?"   App.cpp, then open_from_outside
 //   "What asks before losing work?"        confirm_discard
 //   "What asks when the disk changed?"     save_to
+//   "What happens when a palette is saved?"  Palettes, then bind_palettes
 //   "Where is a file read or written?"     core/TextFile, nowhere else
 // ─────────────────────────────────────────────────────────────────────────────
 namespace naomi {
@@ -58,6 +61,7 @@ private:
     // ── bindings ───────────────────────────────────────────────────────────
     void bind_actions();                                         // bindings
     void bind_editor();                                          // bindings: the pane's callbacks
+    void bind_palettes();                                        // bindings: the choice, the file watch, Ctrl+Z
 
     // ── handlers ───────────────────────────────────────────────────────────
     void on_new();                                               // handler
@@ -68,6 +72,9 @@ private:
     bool on_close_request() override;                            // handler: the window's X, and Quit
     void on_recent_open(const std::string& path);                // handler
     void on_recent_clear();                                      // handler
+    void on_palette(const std::string& id);                      // handler: chosen in the menu
+    void on_edit_palette();                                      // handler: a shipped one is copied first
+    void on_undo_choice(bool redo);                              // handler
     void on_shortcuts();                                         // handler
     void on_about();                                             // handler
 
@@ -90,6 +97,11 @@ private:
     void note_recent(const std::string& path);                   // helper
     void paint_recents();                                        // helper: the submenu and the welcome page
     std::string recents_file() const;                            // helper
+    void load_settings();                                        // helper: and wear the chosen palette
+    std::string chosen_palette() const;                          // helper: its id
+    void paint_palettes();                                       // helper: the submenu
+    bool focus_is_text();                                        // helper: a text box has its own Ctrl+Z
+    std::string settings_file() const;                           // helper
 
     widgets::Button     m_open_button;
     widgets::Button     m_save_button;
@@ -102,6 +114,11 @@ private:
     widgets::Box        m_status;
     widgets::Label      m_status_left;  // the path, or what say() said
     widgets::Label      m_status_right; // caret, language, encoding, line endings
+
+    core::Settings      m_settings;
+    core::Choices       m_choices{m_settings};   // the app's own undo; typing has the text's
+    Palettes            m_palettes;
+    std::string         m_trouble;               // what is wrong with the palette, until it's mended
 
     // The open file. m_format and m_stamp came with it from core/TextFile and
     // go back with it on save.
@@ -117,7 +134,9 @@ private:
 
     std::vector<std::string>        m_recents;
     Glib::RefPtr<Gio::Menu>         m_recents_menu;
+    Glib::RefPtr<Gio::Menu>         m_palette_menu;
     Glib::RefPtr<Gio::SimpleAction> m_recents_clear, m_act_undo, m_act_redo;
+    Glib::RefPtr<Gio::SimpleAction> m_act_palette, m_act_undo_choice, m_act_redo_choice;
 
     std::unique_ptr<AboutWindow>     m_about;       // built once, hidden on close
     std::unique_ptr<ShortcutsDialog> m_shortcuts;   // the same

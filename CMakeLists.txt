@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.1.0 LANGUAGES C CXX)
+project(naomi VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,6 +23,9 @@ add_library(naomi_core STATIC
     src/core/OpenTarget.cpp    # FILE:LINE
     src/core/Document.cpp      # open / untitled / dirty, the title
     src/core/Recents.cpp
+    src/core/Palette.cpp       # the palette file: names -> the code's colours
+    src/core/PaletteShelf.cpp  # which palettes there are; copying a shipped one
+    src/core/Settings.cpp      # settings.json, behind the undo journal
     src/core/Shortcuts.cpp     # one list: the keys, and the window that shows them
 )
 target_include_directories(naomi_core PUBLIC include)
@@ -34,6 +37,8 @@ add_executable(naomi_selftest
     tests/test_textcodec.cpp
     tests/test_textfile.cpp
     tests/test_app.cpp
+    tests/test_palette.cpp
+    tests/test_settings.cpp
     tests/test_undo.cpp
     tests/Stones.cpp           # the undo journal's demo model
 )
@@ -41,7 +46,7 @@ target_include_directories(naomi_selftest PRIVATE tests)
 target_link_libraries(naomi_selftest PRIVATE naomi_core)
 target_compile_definitions(naomi_selftest PRIVATE NAOMI_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
-# ── Resources: the skin, the code colours, the icon ────────────────────────────
+# ── Resources: the skin, the palettes, the icon ────────────────────────────
 # Packed into the binary by glib-compile-resources. The generated file is C, so
 # naomi_resources_get_resource() has C linkage, matching App.cpp's prototype.
 find_program(GLIB_COMPILE_RESOURCES glib-compile-resources REQUIRED)
@@ -53,7 +58,9 @@ add_custom_command(
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/resources"
     DEPENDS resources/naomi.gresource.xml
             resources/naomi.css
-            resources/styles/naomi.xml
+            resources/palettes/dusk.css
+            resources/palettes/harbor.css
+            resources/palettes/morning.css
             resources/icons/scalable/apps/naomi-logo-symbolic.svg
     COMMENT "Packing the resources"
     VERBATIM)
@@ -64,6 +71,7 @@ add_executable(naomi
     src/main.cpp
     src/App.cpp
     src/Look.cpp
+    src/Palettes.cpp           # wearing a palette, and watching its file
     # Shell is one class in several files, by category: the index is Shell.hpp.
     src/Shell.cpp
     src/Shell_zones.cpp

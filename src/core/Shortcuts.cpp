@@ -108,7 +108,7 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         // ── Edit ──────────────────────────────────────────────────────────────
         // Doc-only ON PURPOSE: the text view has these keys itself, and an
         // accelerator would take them from every other text box.
-        {"Edit", "", {}, "Ctrl+Z", "Undo"},
+        {"Edit", "", {}, "Ctrl+Z", "Undo typing. Outside the text: undo a palette choice"},
         {"Edit", "", {}, "Ctrl+Shift+Z  /  Ctrl+Y", "Redo"},
 
         // ── File ──────────────────────────────────────────────────────────────
@@ -121,6 +121,7 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         // ── General ───────────────────────────────────────────────────────────
         {"General", "win.shortcuts",     {"<Ctrl>question", "<Ctrl>slash"}, "",
          "Keyboard shortcuts (this window)"},
+        {"General", "win.edit-palette",  {"<Ctrl><Alt>p"}, "", "Edit the palette (a copy, if it is one of Naomi's)"},
         {"General", "win.about",         {"F1"}, "", "About Naomi"},
         {"General", "win.quit",          {"<Ctrl>q"}, "", "Quit"},
     };

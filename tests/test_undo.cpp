@@ -8,8 +8,8 @@
 #include <vector>
 
 // The app's undo journal (core/Undo.hpp), tested on the seed's demo model
-// (tests/Stones.*). Nothing in Naomi uses it yet: typing is the text buffer's
-// own undo, and the first choices about files arrive with the tree (s003).
+// (tests/Stones.*). Naomi's own choices go through it in test_settings.cpp;
+// typing is the text buffer's own undo.
 
 namespace core = naomi::core;
 

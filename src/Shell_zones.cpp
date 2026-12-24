@@ -68,6 +68,11 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     edit->append("Redo", "win.redo");
     menu->append_section(edit);
 
+    auto look = Gio::Menu::create();
+    m_palette_menu = Gio::Menu::create();
+    look->append_submenu("Palette", m_palette_menu);
+    menu->append_section(look);
+
     auto app = Gio::Menu::create();
     app->append("Keyboard Shortcuts", "win.shortcuts");
     app->append("About Naomi", "win.about");

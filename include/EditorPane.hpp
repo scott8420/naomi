@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Palette.hpp"
 #include "widgets/Widgets.hpp"
 
 #include <functional>
@@ -28,6 +29,10 @@ public:
     // Colour by file name and contents.
     void set_language_for(const std::string& path);
     std::string language() const;           // "C++", "sh", or "Plain text"
+
+    // Paint the code. False if the colours could not be put where GtkSourceView
+    // reads them (~/.cache/naomi/styles); a plain look stands in.
+    bool wear(const core::Palette& p);
 
     bool modified() const;
     void set_saved();                       // this text is what's on disk now

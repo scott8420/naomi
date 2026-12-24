@@ -35,27 +35,30 @@ struct EditorPane::Source {
 namespace {
 
 // GtkSourceView reads colour schemes from real files only (5.12 lists a
-// resource:// folder and then fails to open what it found), so the packed one
-// is written out to ~/.cache/naomi/styles at every start.
-void unpack_scheme(GtkSourceStyleSchemeManager* mgr) {
-    GBytes* bytes = g_resources_lookup_data("/io/github/scott8420/Naomi/styles/naomi.xml",
-                                            G_RESOURCE_LOOKUP_FLAGS_NONE, nullptr);
-    if (!bytes) return;
-    const std::string dir = std::string(g_get_user_cache_dir()) + "/naomi/styles";
-    g_mkdir_with_parents(dir.c_str(), 0700);
-    gsize size = 0;
-    const auto* data = static_cast<const char*>(g_bytes_get_data(bytes, &size));
-    if (g_file_set_contents((dir + "/naomi.xml").c_str(), data, static_cast<gssize>(size), nullptr))
-        gtk_source_style_scheme_manager_append_search_path(mgr, dir.c_str());
-    g_bytes_unref(bytes);
-}
-
-GtkSourceStyleScheme* naomi_scheme() {
+// resource:// folder and then fails to open what it found), so each is written
+// to ~/.cache/naomi/styles first. It also caches by id: the same id again gives
+// the old colours, hence the count.
+GtkSourceStyleScheme* make_scheme(const core::Palette& p) {
+    static int count = 0;
+    static const std::string dir = std::string(g_get_user_cache_dir()) + "/naomi/styles";
     auto* mgr = gtk_source_style_scheme_manager_get_default();
-    unpack_scheme(mgr);
-    if (auto* s = gtk_source_style_scheme_manager_get_scheme(mgr, "naomi")) return s;
-    if (auto lg = log::get(log::Area::Shell)) lg->error("the built-in colours did not load");
-    return gtk_source_style_scheme_manager_get_scheme(mgr, "Adwaita-dark");
+    if (count == 0) gtk_source_style_scheme_manager_append_search_path(mgr, dir.c_str());
+
+    const std::string id = "naomi-" + std::to_string(++count);
+    const std::string xml = core::palette_scheme(p, id);
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    std::vector<std::filesystem::path> old;   // the last one, and an earlier run's
+    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+        if (it->path().extension() == ".xml" && it->path().filename().string().starts_with("naomi")) old.push_back(it->path());
+    for (const auto& f : old) std::filesystem::remove(f, ec);
+
+    if (g_file_set_contents((dir + "/" + id + ".xml").c_str(), xml.c_str(), static_cast<gssize>(xml.size()), nullptr)) {
+        gtk_source_style_scheme_manager_force_rescan(mgr);
+        if (auto* s = gtk_source_style_scheme_manager_get_scheme(mgr, id.c_str())) return s;
+    }
+    if (auto lg = log::get(log::Area::Shell)) lg->error("the code's colours could not be written to {}", dir);
+    return nullptr;
 }
 
 void call(gpointer slot) {
@@ -71,7 +74,6 @@ EditorPane::EditorPane(std::string_view name)
     m->buffer = gtk_source_buffer_new(nullptr);
     m->view = GTK_SOURCE_VIEW(gtk_source_view_new_with_buffer(m->buffer));   // holds its own ref; ours goes in ~
 
-    gtk_source_buffer_set_style_scheme(m->buffer, naomi_scheme());
     gtk_source_buffer_set_highlight_matching_brackets(m->buffer, TRUE);
     // What is typed is what is saved: no newline the user can't see.
     gtk_source_buffer_set_implicit_trailing_newline(m->buffer, FALSE);
@@ -129,6 +131,16 @@ EditorPane::~EditorPane() {
     m->settle_soon.disconnect();
     for (const auto id : m->signals) g_signal_handler_disconnect(m->buffer, id);
     g_object_unref(m->buffer);
+}
+
+bool EditorPane::wear(const core::Palette& p) {
+    auto* scheme = make_scheme(p);
+    const bool ours = scheme != nullptr;
+    if (!ours)   // never dark text on a dark ground: GTK's own, light or dark to match
+        scheme = gtk_source_style_scheme_manager_get_scheme(gtk_source_style_scheme_manager_get_default(),
+                                                            p.light() ? "Adwaita" : "Adwaita-dark");
+    gtk_source_buffer_set_style_scheme(m->buffer, scheme);
+    return ours;
 }
 
 void EditorPane::load(const std::string& text, const std::string& path, bool plain) {

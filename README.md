@@ -9,8 +9,15 @@ one CSS file.
 - One palette file colours the window, the code and the preview. Save it and
   the app repaints.
 
-**Status:** first light. It opens a file, colours it, and saves it safely. The
-rest of the list above is on its way.
+**Status:** it opens a file, colours it, saves it safely, and wears a palette.
+The rest of the list above is on its way.
+
+## Palettes
+
+Menu > Palette has Dusk, Harbor and Morning. `Ctrl+Alt+P` edits the one you are
+wearing (a copy, if it is one of those three). Yours are the `.css` files in
+`~/.config/naomi/palettes`. Save one, from any editor, and Naomi repaints; if it
+has a mistake the last good look stays and the status line names the line.
 
 ## Build
 

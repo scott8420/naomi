@@ -111,6 +111,37 @@ void Shell::on_recent_clear() {  // handler
     paint_recents();
 }
 
+void Shell::on_palette(const std::string& id) {  // handler
+    std::string title = id;
+    for (const auto& p : core::shipped_palettes()) if (p.id == id) title = p.title;
+    for (const auto& p : m_palettes.mine())        if (p.id == id) title = p.title;
+    core::choices::palette(m_choices, m_settings, id, title);
+    paint_palettes();   // the same one again is no step, and still needs its dot
+}
+
+void Shell::on_edit_palette() {  // handler
+    const std::string id = chosen_palette();
+    if (!core::is_shipped(id)) {
+        const std::string file = m_palettes.file_of(id);
+        if (file.empty()) show_error("There is no palette file called “" + id + "”", "Choose another from the menu.");
+        else open_target({file, 0, 0});
+        return;
+    }
+    // Asked first: "Cancel" must not leave a copy behind.
+    confirm_discard([this, id] {
+        std::string why;
+        const std::string made = m_palettes.copy(id, why);
+        if (made.empty()) { show_error("Could not copy the palette", why); return; }
+        on_palette(made);
+        if (open_document(m_palettes.file_of(made))) m_editor.focus_text();
+    });
+}
+
+void Shell::on_undo_choice(bool redo) {  // handler
+    const auto r = redo ? m_choices.redo() : m_choices.undo();
+    if (r.done && m_trouble.empty()) say((redo ? "Redone: " : "Undone: ") + r.label);
+}
+
 void Shell::on_shortcuts() {  // handler
     if (!m_shortcuts) m_shortcuts = std::make_unique<ShortcutsDialog>();
     m_shortcuts->show(*this);

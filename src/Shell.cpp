@@ -3,6 +3,8 @@
 #include "ShortcutsDialog.hpp"
 #include "core/Recents.hpp"
 
+#include <glibmm/miscutils.h>
+
 // Shell.cpp -- GLUE. The ctor and the order things are built in. Every other
 // body lives in its category's file (the index is in Shell.hpp).
 
@@ -28,7 +30,8 @@ Shell::Shell()
       m_editor("shell.editor"),
       m_status("shell.status", Gtk::Orientation::HORIZONTAL, 16),
       m_status_left("shell.status.left"),
-      m_status_right("shell.status.right") {
+      m_status_right("shell.status.right"),
+      m_palettes(Glib::build_filename(Glib::get_user_config_dir(), "naomi", "palettes")) {
     set_name("shell.window");
     add_css_class("look");
 }
@@ -40,9 +43,11 @@ void Shell::build_ui() {
     build_body();
     bind_actions();
     bind_editor();
+    bind_palettes();
     m_recents = core::load_recents(recents_file());
     paint_recents();
     set_closed(true);
+    load_settings();
     update_undo();
 }
 
