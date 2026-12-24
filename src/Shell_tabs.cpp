@@ -25,8 +25,8 @@ TabPtr Shell::add_tab(TabPtr tab) {  // tab: after the current one
     const auto here = std::find(m_tabs.begin(), m_tabs.end(), m_tab);
     const auto at = here == m_tabs.end() ? m_tabs.size() : static_cast<std::size_t>(here - m_tabs.begin()) + 1;
     m_tabs.insert(m_tabs.begin() + static_cast<std::ptrdiff_t>(at), tab);   // before the strip: it may switch at once
-    m_strip.insert_page(tab->pane, tab->head, static_cast<int>(at));
-    m_strip.set_tab_reorderable(tab->pane);
+    m_strip.insert_page(tab->page, tab->head, static_cast<int>(at));
+    m_strip.set_tab_reorderable(tab->page);
     paint_tabs();
     session_changed();
     return tab;
@@ -43,6 +43,8 @@ void Shell::drop_tab(const TabPtr& given) {  // tab: gone, no questions
         m_act_reopen->set_enabled(true);
     }
     tab->format_run.stop();
+    tab->watch.follow("");
+    let_go(tab);
     const auto page = static_cast<int>(it - m_tabs.begin());
     m_tabs.erase(it);
     if (m_tab == tab) m_tab = nullptr;
@@ -138,7 +140,7 @@ TabPtr Shell::tab_of(const std::string& path) const {  // tab
 }
 
 TabPtr Shell::tab_of(Gtk::Widget* page) const {  // tab
-    const auto it = std::find_if(m_tabs.begin(), m_tabs.end(), [&](const TabPtr& t) { return &t->pane == page; });
+    const auto it = std::find_if(m_tabs.begin(), m_tabs.end(), [&](const TabPtr& t) { return &t->page == page; });
     return it == m_tabs.end() ? nullptr : *it;
 }
 

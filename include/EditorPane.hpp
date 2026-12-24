@@ -45,6 +45,8 @@ public:
     bool modified() const;
     void set_saved();                       // this text is what's on disk now
 
+    bool plain() const;                     // shown without colours
+
     void undo();
     void redo();
     bool can_undo() const;

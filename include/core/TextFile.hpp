@@ -73,6 +73,11 @@ enum class Save {
 Save write_text_file(const std::string& path, const std::string& text, const Format& format,
                      const Stamp* expected, Stamp& now, std::string& why);
 
+// Naomi's own files (core/Unsaved): bytes in, bytes out, no checks. Written whole
+// and swapped in, on the disk for real, and readable by you alone (0600).
+bool read_bytes(const std::string& path, std::string& bytes, std::size_t most, std::string& why);
+bool replace_private_file(const std::string& path, const std::string& bytes, std::string& why);
+
 // ── The pure halves (tested on their own) ──────────────────────────────────
 bool valid_utf8(const std::string& s);
 bool decode(const std::string& bytes, std::string& text, Format& format, std::string& why);

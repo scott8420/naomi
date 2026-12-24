@@ -108,6 +108,9 @@ void Shell::on_file_moved(const std::string& from, const std::string& to) {  // 
                 continue;
             }
             t->doc.path = core::moved_path(t->doc.path, was, now);
+            t->keep_due = true;
+            keep_soon();
+            if (!t->asleep) t->watch.follow(t->doc.path);
             if (!t->asleep) t->pane.set_language_for(t->doc.path);
         }
         for (auto& c : m_closed) if (!to.empty()) c.path = core::moved_path(c.path, was, now);

@@ -20,4 +20,8 @@ struct Source {
 };
 std::optional<core::Trouble> wear(const core::Palette& p, const Source& css);
 
+// The code's font, "JetBrains Mono 12" as Pango writes it; over the palette
+// file. "" leaves it to naomi.css.
+void font(const std::string& name);
+
 }  // namespace naomi::look

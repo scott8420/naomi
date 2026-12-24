@@ -52,6 +52,7 @@ TabPtr Shell::open_document(const std::string& path) {  // file
 bool Shell::read_into(Tab& tab, const std::string& path, std::string& note, std::string& why) {  // file
     core::TextFile file;
     std::error_code ec;
+    const auto seen = core::glance(path);   // before the reading
     const bool fresh = !fs::exists(path, ec) && !ec && fs::is_directory(fs::path(path).parent_path(), ec);
     if (fresh) {
         note = "New file: it is made when you save";
@@ -69,7 +70,10 @@ bool Shell::read_into(Tab& tab, const std::string& path, std::string& note, std:
     tab.format = file.format;
     tab.stamp = file.stamp;
     tab.asleep = false;
+    tab.gone = tab.parted = false;
+    tab.seen = seen;
     tab.pane.load(file.text, path, plain);
+    tab.watch.follow(path);
     if (auto lg = log::get(log::Area::Io))
         lg->info("opened '{}': {} bytes, {}, {}, {}", path, tab.stamp.size, tab.pane.language(),
                  core::encoding_name(tab.format.encoding), core::eol_name(tab.format.eol));
@@ -88,7 +92,8 @@ void Shell::write_to(const TabPtr& tab, const std::string& path, Then then, bool
     }
     std::string why;
     core::Stamp now;
-    const auto r = core::write_text_file(path, tab->pane.text(), tab->format, same && !overwrite ? &tab->stamp : nullptr, now, why);
+    const core::Stamp was = tab->gone ? core::Stamp{} : tab->stamp;   // gone: it knows, and only a new one in its place is news
+    const auto r = core::write_text_file(path, tab->pane.text(), tab->format, same && !overwrite ? &was : nullptr, now, why);
     if (auto lg = log::get(log::Area::Io))
         lg->info("save '{}': {}", path, r == core::Save::Ok ? "ok" : why);
 
@@ -96,8 +101,13 @@ void Shell::write_to(const TabPtr& tab, const std::string& path, Then then, bool
         case core::Save::Ok:
             tab->doc.path = path;
             tab->stamp = now;
+            tab->seen = core::glance(path);
+            tab->gone = false;
+            tab->notice.hush();
+            tab->watch.follow(path);
             if (!same) tab->pane.set_language_for(path);
-            tab->pane.set_saved();
+            mark_saved(tab);
+            let_go(tab);
             note_recent(path);
             paint_tabs();
             if (!same && tab == m_tab) follow_preview();
@@ -209,6 +219,7 @@ void Shell::dialog_done() {  // file: open what arrived meanwhile
         m_waiting.erase(m_waiting.begin());
         open_target(t);
     }
+    if (m_check_later) check_disks();
 }
 
 }  // namespace naomi

@@ -1,4 +1,6 @@
 #include "Shell.hpp"
+#include "Look.hpp"
+#include "SettingsWindow.hpp"
 #include "core/Recents.hpp"
 
 #include <giomm/menuitem.h>
@@ -16,11 +18,6 @@ namespace fs = std::filesystem;
 namespace naomi {
 
 namespace {
-std::string with_tilde(const std::string& path) {
-    const std::string home = Glib::get_home_dir();
-    return !home.empty() && path.starts_with(home + "/") ? "~" + path.substr(home.size()) : path;
-}
-
 // Menu labels read _ as "underline the next letter".
 std::string menu_label(const std::string& s) {
     std::string out;
@@ -28,6 +25,11 @@ std::string menu_label(const std::string& s) {
     return out;
 }
 }  // namespace
+
+std::string Shell::with_tilde(const std::string& path) {  // helper
+    const std::string home = Glib::get_home_dir();
+    return !home.empty() && path.starts_with(home + "/") ? "~" + path.substr(home.size()) : path;
+}
 
 // ── Painting ───────────────────────────────────────────────────────────────
 
@@ -112,6 +114,7 @@ std::string Shell::chosen_palette() const {  // helper
 void Shell::load_settings() {  // helper
     std::string why;
     const bool ok = m_settings.load(settings_file(), why);
+    look::font(m_settings.get(core::choices::kFont).value_or(""));
     m_palettes.start();
     m_palettes.wear(chosen_palette());
     paint_palettes();
@@ -141,6 +144,18 @@ void Shell::paint_palettes() {  // helper: the submenu
     m_palette_menu->append_section("", tail);
 
     m_act_palette->set_state(Glib::Variant<Glib::ustring>::create(chosen_palette()));
+}
+
+void Shell::paint_settings() {  // helper
+    if (!m_settings_window) return;
+    SettingsWindow::State s;
+    s.palettes = core::shipped_palettes();
+    for (const auto& p : m_palettes.mine()) s.palettes.push_back(p);
+    s.palette = chosen_palette();
+    s.font = m_settings.get(core::choices::kFont);
+    s.show_all = show_all();
+    for (const auto& f : core::formatters()) s.on_save.push_back(core::on_save_switch(f, m_settings.get(core::on_save_key(f))));
+    m_settings_window->paint(s);
 }
 
 void Shell::paint_choices() {  // helper: "Undo Rename ..." in the menu

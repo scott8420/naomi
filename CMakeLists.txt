@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.6.0 LANGUAGES C CXX)
+project(naomi VERSION 0.7.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,6 +23,8 @@ find_package(spdlog REQUIRED)
 add_library(naomi_core STATIC
     src/core/TextCodec.cpp     # bytes <-> text: encoding, BOM, line endings
     src/core/TextFile.cpp      # reading a file; saving it without losing it
+    src/core/DiskNews.cpp      # something else wrote to an open file: what to do
+    src/core/Unsaved.cpp       # unsaved text, kept where a crash can't reach it
     src/core/OpenTarget.cpp    # FILE:LINE
     src/core/Document.cpp      # open / untitled / dirty, the title
     src/core/Recents.cpp
@@ -52,6 +54,7 @@ add_executable(naomi_selftest
     tests/selftest.cpp
     tests/test_textcodec.cpp
     tests/test_textfile.cpp
+    tests/test_unsaved.cpp
     tests/test_app.cpp
     tests/test_palette.cpp
     tests/test_settings.cpp
@@ -85,6 +88,7 @@ add_custom_command(
             resources/palettes/morning.css
             resources/preview/page.css
             resources/preview/page.js
+            data/io.github.scott8420.Naomi.svg
             resources/icons/scalable/apps/naomi-logo-symbolic.svg
     COMMENT "Packing the resources"
     VERBATIM)
@@ -106,9 +110,12 @@ add_executable(naomi
     src/Shell_folder.cpp
     src/Shell_find.cpp
     src/Shell_format.cpp
+    src/Shell_disk.cpp
     src/Shell_preview.cpp
     src/Shell_helpers.cpp
     src/Tab.cpp
+    src/NoticeBar.cpp          # what a tab has to say about its file
+    src/DiskWatch.cpp          # something wrote to it
     src/FolderPane.cpp         # the tree; follows the disk
     src/QuickOpenBox.cpp       # Ctrl+P
     src/FormatRun.cpp          # core/Formatters on a thread
@@ -119,6 +126,7 @@ add_executable(naomi
     src/PreviewPane.cpp        # the only file that includes webkit/
     src/WelcomePage.cpp
     src/AboutWindow.cpp
+    src/SettingsWindow.cpp
     src/ShortcutsDialog.cpp
     src/Registry.cpp
     src/Log.cpp

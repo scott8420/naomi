@@ -10,6 +10,7 @@
 # replaced, not overwritten; quit and reopen Naomi to use the new one.
 #
 # ./install.sh --release    build an optimised copy in build-release/, install that
+# ./install.sh --default    and make Naomi what opens text and code
 # ./install.sh --uninstall  take it all out. The recent list stays
 # (~/.local/share/naomi).
 # ─────────────────────────────────────────────────────────────────────────────
@@ -19,10 +20,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 # --release (see above) may go anywhere on the line: note it, drop it from the
 # options the rest of this script reads.
 RELEASE=0
+DEFAULT=()
 BUILD_TREE=build
 rel_args=()
 for a in "$@"; do
-    if [ "$a" = --release ]; then RELEASE=1; BUILD_TREE=build-release; else rel_args+=("$a"); fi
+    if [ "$a" = --release ]; then RELEASE=1; BUILD_TREE=build-release
+    elif [ "$a" = --default ]; then DEFAULT=(--default)
+    else rel_args+=("$a"); fi
 done
 set -- ${rel_args[@]+"${rel_args[@]}"}
 
@@ -44,7 +48,7 @@ if [ "${1:-}" = "--uninstall" ]; then
     rm -f "$BIN/naomi"
     rm -rf "$LIB"
     echo ""
-    echo "Naomi uninstalled. Kept: ~/.local/share/naomi (recents)."
+    echo "Naomi uninstalled. Kept: ~/.local/share/naomi (recents) and ~/.local/state/naomi (unsaved text, if any)."
     exit 0
 fi
 
@@ -66,4 +70,4 @@ echo "Installed: $LIB/naomi, linked from $BIN/naomi"
 case ":$PATH:" in *":$BIN:"*) ;; *) echo "Note: $BIN is not on your PATH, so typing 'naomi' won't find it yet." ;; esac
 echo ""
 
-APP_EXEC="$LIB/naomi" ./install-desktop.sh
+APP_EXEC="$LIB/naomi" ./install-desktop.sh ${DEFAULT[@]+"${DEFAULT[@]}"}

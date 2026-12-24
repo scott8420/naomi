@@ -10,16 +10,19 @@
 #include "core/Choices.hpp"
 #include "core/OpenTarget.hpp"
 #include "core/Session.hpp"
+#include "core/Unsaved.hpp"
 #include "widgets/Widgets.hpp"
 
 #include <giomm/menu.h>
 #include <giomm/simpleaction.h>
+#include <glibmm/dispatcher.h>
 #include <gtkmm/applicationwindow.h>
 #include <gtkmm/filedialog.h>
 
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <utility>
@@ -37,6 +40,7 @@
 //   folder    src/Shell_folder.cpp    the tree's verbs, quick open
 //   find      src/Shell_find.cpp      the find bar, the search panel, replacing
 //   format    src/Shell_format.cpp    one key, on save, what to install
+//   disk      src/Shell_disk.cpp      files changed underneath us; unsaved text kept safe
 //   preview   src/Shell_preview.cpp   the page beside the text, and its links
 //   helper    src/Shell_helpers.cpp   painting: title, status, menus
 //   glue      src/Shell.cpp           the ctor and the order of build_ui()
@@ -52,11 +56,14 @@
 //   "What is a match?"                     core/Search, for the file and the folder
 //   "Which tool formats this?"           core/Formatters; run by core/Proc
 //   "What may a previewed page do?"        PreviewPane; its links: on_preview_link
+//   "Another program wrote to an open file?"  check_disk; the rule is core/DiskNews
+//   "What survives a crash?"               keep_now, offer_unsaved; the files are core/Unsaved
 //   "What writes a replace in the folder?" core/Contents, through core/Choices
 // ─────────────────────────────────────────────────────────────────────────────
 namespace naomi {
 
 class AboutWindow;
+class SettingsWindow;
 class ShortcutsDialog;
 
 class Shell : public Gtk::ApplicationWindow {
@@ -85,6 +92,7 @@ private:
     void bind_find();                                            // bindings: the find bar and the search panel
     void bind_format();                                          // bindings: the key and the switches
     void bind_preview();                                         // bindings: the page and the text, each to the other
+    void bind_disk();                                            // bindings: what looks at the disk again, and being told to stop
     void bind_choices();                                         // bindings: the journal, what follows a choice, Ctrl+Z
     void bind_palettes();                                        // bindings: the choice and the file watch
 
@@ -100,6 +108,7 @@ private:
     void on_edit_palette();                                      // handler: a shipped one is copied first
     void on_undo_choice(bool redo);                              // handler
     void on_shortcuts();                                         // handler
+    void on_settings();                                          // handler
     void on_about();                                             // handler
 
     // ── files ──────────────────────────────────────────────────────────────
@@ -159,7 +168,7 @@ private:
     void on_search_go(const std::string& path, int line, int column, int length);   // find
     void on_replace_in_folder(const std::string& what, const std::string& with, const std::vector<core::FileHits>& files,
                               const core::Finder& finder);       // find: one undo step
-    std::optional<core::OpenText> open_text(const std::string& path) const;         // find: what a tab has for a file
+    std::optional<core::OpenText> open_text(const std::string& path);               // find: what a tab has for a file
 
     // ── formatting ─────────────────────────────────────────────────────────
     void on_format();                                            // format: Ctrl+Shift+I
@@ -168,8 +177,23 @@ private:
     void start_format(const TabPtr& tab, const core::Formatter& f, const std::string& path, std::chrono::milliseconds most,
                       std::function<void(const core::Formatted&, bool stale)> then);
     void show_missing(const core::Formatter& f);                 // format: the line that installs it
-    void on_format_on_save(const core::Formatter& f);            // format: a switch in the menu
+    void on_format_on_save(const core::Formatter& f, bool on);   // format: a switch
     void paint_format();                                         // format: the switches
+
+    // ── the disk ───────────────────────────────────────────────────────────
+    void check_disks();                                          // disk: every tab, if its file looks touched
+    void check_disk(const TabPtr& tab);                          // disk: reload, ask, or say it is gone
+    void reload(const TabPtr& tab, const core::TextFile& now);   // disk
+    void mark_saved(const TabPtr& tab);                          // disk
+    void mark_parted(const TabPtr& tab);                         // disk
+    void keep_soon();                                            // disk
+    void keep_now();                                             // disk: the unsaved text of each tab marked keep_due
+    void let_go(const TabPtr& tab);                              // disk: its kept copy isn't needed any more
+    void not_kept(const std::string& why);                       // disk
+    void end_keeping();                                          // disk: closing, with every question answered
+    void on_told_to_stop();                                      // disk: closing, with no time to ask
+    void offer_unsaved();                                        // disk: what a crash left, at the start
+    void bring_back(const core::Unsaved& u);                     // disk
 
     // ── the preview ────────────────────────────────────────────────────────
     void on_preview();                                           // preview: Ctrl+Shift+V
@@ -189,6 +213,8 @@ private:
     void load_settings();                                        // helper: and wear the chosen palette
     std::string chosen_palette() const;                          // helper: its id
     void paint_palettes();                                       // helper: the submenu
+    void paint_settings();                                       // helper: the window, if there is one
+    static std::string with_tilde(const std::string& path);      // helper
     void paint_choices();                                        // helper: "Undo Rename ..." in the menu
     bool focus_is_text();                                        // helper: a text box has its own Ctrl+Z
     std::string settings_file() const;                           // helper
@@ -223,6 +249,12 @@ private:
     core::Contents      m_contents;
     core::Desk          m_desk{m_settings, m_files, m_contents};
     core::Choices       m_choices{m_desk};       // everything but typing, which has the text's own undo
+    core::UnsavedRooms  m_rooms;                 // the kept copies: where,
+    std::mutex          m_kept_lock;             // guards the next one
+    std::string         m_kept_why;              // why they can't be kept
+    std::string         m_not_kept;              // and what was said of it
+    Glib::Dispatcher    m_kept_news;
+    core::Keeper        m_keeper;                // and the thread that writes them
     Palettes            m_palettes;
     std::string         m_trouble;               // what is wrong with the palette, until it's mended
 
@@ -239,7 +271,8 @@ private:
     bool                m_quitting = false;   // already asked: really close now
     int                 m_dialogs = 0;        // open dialogs of ours
     std::vector<core::OpenTarget> m_waiting;  // files that arrived while one was open
-    sigc::connection    m_say_timer, m_session_timer;
+    sigc::connection    m_say_timer, m_session_timer, m_keep_timer;
+    bool                m_check_later = false;   // the disk had news while a question was up
     std::string         m_said;
 
     std::vector<std::string>        m_recents;
@@ -254,6 +287,7 @@ private:
     std::vector<std::pair<const core::Formatter*, Glib::RefPtr<Gio::SimpleAction>>> m_act_format;   // on save, by language
 
     std::unique_ptr<AboutWindow>     m_about;       // built once, hidden on close
+    std::unique_ptr<SettingsWindow>  m_settings_window;   // the same
     std::unique_ptr<ShortcutsDialog> m_shortcuts;   // the same
 };
 

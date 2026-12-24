@@ -90,6 +90,7 @@ void test_files() {
             auto all = look(b.w);
             all["(palette)"] = b.settings.get(choices::kPalette).value_or("");
             all["(on save)"] = b.settings.get("format_on_save.cpp").value_or("");
+            all["(font)"] = b.settings.get(choices::kFont).value_or("");
             all["(all)"] = b.settings.get(choices::kShowAll).value_or("");
             return all;
         };

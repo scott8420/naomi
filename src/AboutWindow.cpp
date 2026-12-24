@@ -40,11 +40,10 @@ AboutWindow::AboutWindow(Gtk::Window& parent) {
     page->set_margin(24);
     page->set_halign(Gtk::Align::CENTER);
 
-    // Hero logo: symbolic icon from the gresource bundle, recoloured to the
-    // theme foreground by GTK. Proof the resource pipeline resolved.
+    // The app's own icon, from the resources: it is there before any install.
     auto* logo = Gtk::make_managed<widgets::Image>(widgets::unregistered, "shell.about.logo");
-    logo->set_from_icon_name("naomi-logo-symbolic");
-    logo->set_pixel_size(88);
+    logo->set_from_icon_name("io.github.scott8420.Naomi");
+    logo->set_pixel_size(112);
     page->append(*logo);
 
     auto* name = Gtk::make_managed<widgets::Label>(widgets::unregistered, "shell.about.name");

@@ -7,6 +7,7 @@ void skip(const std::string& name, const std::string& because);
 
 void test_text_codec();   // test_textcodec.cpp   bytes <-> text
 void test_text_file();    // test_textfile.cpp    reading and saving real files
+void test_unsaved();      // test_unsaved.cpp     text kept through a crash; files changed underneath a tab
 void test_app();          // test_app.cpp         FILE:LINE, titles, recents, shortcuts, the skin
 void test_palette();      // test_palette.cpp     the palette file, its scheme, the shelf
 void test_settings();     // test_settings.cpp    settings.json

@@ -5,7 +5,9 @@
 #include <gtkmm/cssprovider.h>
 #include <gtkmm/settings.h>
 #include <gtkmm/stylecontext.h>
+#include <pangomm/fontdescription.h>
 
+#include <algorithm>
 #include <functional>
 #include <string>
 
@@ -29,7 +31,7 @@ Css provider(std::function<void(int, const std::string&)> found) {
 }
 
 // The colours sit under the palette file, so a name it leaves out still exists.
-Css g_colours, g_palette;
+Css g_colours, g_palette, g_font;
 
 void swap_in(Css& worn, const Css& next, guint priority) {
     auto display = Gdk::Display::get_default();
@@ -70,6 +72,30 @@ std::optional<core::Trouble> wear(const core::Palette& p, const Source& source) 
     swap_in(g_colours, colours, GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
     swap_in(g_palette, palette, GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);   // over naomi.css
     return std::nullopt;
+}
+
+void font(const std::string& name) {
+    auto display = Gdk::Display::get_default();
+    if (!display) return;
+    std::string rule;
+    if (!name.empty()) {
+        const Pango::FontDescription d(name);
+        std::string family;
+        for (const char c : std::string(d.get_family())) {
+            if (c == '"' || c == '\\') family += '\\';
+            if (static_cast<unsigned char>(c) >= 0x20) family += c;
+        }
+        if (!family.empty()) rule += "font-family: \"" + family + "\", monospace; ";
+        if (d.get_size() > 0) rule += "font-size: " + std::to_string(d.get_size() / PANGO_SCALE) + (d.get_size_is_absolute() ? "px; " : "pt; ");
+        if (pango_font_description_get_set_fields(d.gobj()) & PANGO_FONT_MASK_WEIGHT)
+            rule += "font-weight: " + std::to_string(std::clamp(static_cast<int>(d.get_weight()), 1, 1000)) + "; ";
+        if (d.get_style() != Pango::Style::NORMAL) rule += "font-style: italic; ";
+    }
+    auto css = provider([&name](int, const std::string& what) {
+        if (auto lg = log::get(log::Area::App)) lg->error("font '{}': {}", name, what);
+    });
+    css->load_from_data("window.look textview.code { " + rule + "}");
+    swap_in(g_font, css, GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 2);
 }
 
 }  // namespace naomi::look

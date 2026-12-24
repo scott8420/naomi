@@ -1,6 +1,9 @@
 #pragma once
 #include "EditorPane.hpp"
+#include "DiskWatch.hpp"
 #include "FormatRun.hpp"
+#include "NoticeBar.hpp"
+#include "core/DiskNews.hpp"
 #include "core/Document.hpp"
 #include "core/TextFile.hpp"
 #include "widgets/Widgets.hpp"
@@ -31,18 +34,30 @@ struct Tab {
     bool           preview_web = false;   // scripts and the web are on in its preview
     int            asleep_line = 1, asleep_column = 1;
 
+    // The disk (Shell_disk.cpp)
+    core::Glance   seen;                  // the file, when last looked at
+    bool           parted = false;        // no text in its undo list is what the disk has: unsaved, however far undone
+    bool           gone = false;          // it is not there any more
+    bool           waited = false;        // it looked gone, and was given a moment
+    std::string    kept;                  // where its unsaved text is, if it has any
+    bool           keep_due = false;      // it changed since
+    std::size_t    kept_size = 0;
+
     int line() const   { return asleep ? asleep_line : pane.line(); }
     int column() const { return asleep ? asleep_column : pane.column(); }
     bool blank() const;           // Untitled with nothing in it: the next file may take its place
 
     void paint(const std::string& title);
 
+    widgets::Box   page;          // the notice over the text: what the strip switches between
+    NoticeBar      notice;
     EditorPane     pane;
     widgets::Box   head;          // what the strip shows
     widgets::Label dot;           // unsaved
     widgets::Label name;
     widgets::Button shut;
     std::function<void()> on_shut;   // the x, or a middle click
+    DiskWatch      watch;
     FormatRun      format_run;    // its answer keeps the tab alive: stop() when the tab goes
 };
 

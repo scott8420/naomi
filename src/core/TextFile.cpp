@@ -44,14 +44,14 @@ std::string reason(int err) {
 }
 
 // 0, or an errno.
-int read_all(int fd, std::string& out) {
+int read_all(int fd, std::string& out, std::size_t most = kMaxFileBytes) {
     std::vector<char> buf(1 << 16);
     for (;;) {
         const ssize_t n = ::read(fd, buf.data(), buf.size());
         if (n < 0) { if (errno == EINTR) continue; return errno; }
         if (n == 0) return 0;
         out.append(buf.data(), static_cast<std::size_t>(n));
-        if (out.size() > kMaxFileBytes) return EFBIG;
+        if (out.size() > most) return EFBIG;
     }
 }
 
@@ -116,6 +116,35 @@ std::string follow_links(const std::string& path) {
         p = to.is_absolute() ? to : p.parent_path() / to;
     }
     return {};
+}
+
+bool read_bytes(const std::string& path, std::string& bytes, std::size_t most, std::string& why) {
+    bytes.clear();
+    Fd f(::open(path.c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK));   // a pipe must not hang us
+    if (f.fd < 0) { why = reason(errno); return false; }
+    struct stat st{};
+    if (::fstat(f.fd, &st) != 0) { why = reason(errno); return false; }
+    if (!S_ISREG(st.st_mode)) { why = "That is not an ordinary file."; return false; }
+    const int err = read_all(f.fd, bytes, most);
+    if (err != 0) why = reason(err);
+    return err == 0;
+}
+
+bool replace_private_file(const std::string& path, const std::string& bytes, std::string& why) {
+    std::string tmp = temp_template(path);
+    Fd out(::mkostemp(tmp.data(), O_CLOEXEC));   // 0600
+    if (out.fd < 0) { why = reason(errno); return false; }
+    int err = write_all(out.fd, bytes);
+    if (!out.close() && err == 0) err = errno;
+    if (err == 0 && ::rename(tmp.c_str(), path.c_str()) != 0) err = errno;
+    if (err != 0) {
+        ::unlink(tmp.c_str());
+        why = reason(err);
+        return false;
+    }
+    Fd dir(::open(fs::path(path).parent_path().c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
+    if (dir.fd >= 0) (void)::fsync(dir.fd);
+    return true;
 }
 
 bool read_text_file(const std::string& path, TextFile& out, std::string& why) {

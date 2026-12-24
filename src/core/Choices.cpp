@@ -17,6 +17,10 @@ bool palette(Choices& j, Desk& d, const std::string& id, const std::string& titl
     return j.run("Palette “" + title + "”", {kPalette}, [&] { d.put(kPalette, id); });
 }
 
+bool font(Choices& j, Desk& d, const std::optional<std::string>& name) {
+    return j.run(name ? "Font “" + *name + "”" : "Standard Font", {kFont}, [&] { d.put(kFont, name); });
+}
+
 bool show_all(Choices& j, Desk& d, bool on) {
     return j.run(on ? "Show Build Folders" : "Hide Build Folders", {kShowAll},
                  [&] { d.put(kShowAll, on ? std::optional<std::string>("yes") : std::nullopt); });
@@ -61,6 +65,7 @@ bool replace(Choices& j, Desk& d, const std::string& what, const std::string& wi
 const std::vector<Verb>& verbs() {
     static const std::vector<Verb> table = {
         {"palette",    [](Choices& j, Desk& d, const std::string&)   { palette(j, d, "harbor", "Harbor"); }},
+        {"font",       [](Choices& j, Desk& d, const std::string&)   { font(j, d, "Hack 13"); }},
         {"show-all",   [](Choices& j, Desk& d, const std::string&)   { show_all(j, d, true); }},
         {"format-on-save", [](Choices& j, Desk& d, const std::string&) { format_on_save(j, d, formatters().front(), false); }},
         {"new-file",   [](Choices& j, Desk& d, const std::string& f) { new_file(j, d, f + "/new.txt"); }},

@@ -143,6 +143,7 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         // ── General ───────────────────────────────────────────────────────────
         {"General", "win.shortcuts",     {"<Ctrl>question", "<Ctrl>slash"}, "",
          "Keyboard shortcuts (this window)"},
+        {"General", "win.settings",      {"<Ctrl>comma"}, "", "Settings"},
         {"General", "win.edit-palette",  {"<Ctrl><Alt>p"}, "", "Edit the palette (a copy, if it is one of Naomi's)"},
         {"General", "win.about",         {"F1"}, "", "About Naomi"},
         {"General", "win.quit",          {"<Ctrl>q"}, "", "Quit"},

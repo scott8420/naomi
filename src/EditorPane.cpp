@@ -254,6 +254,8 @@ std::string EditorPane::language_id(const std::string& path) const {
 bool EditorPane::modified() const { return gtk_text_buffer_get_modified(m->text()); }
 void EditorPane::set_saved()      { gtk_text_buffer_set_modified(m->text(), FALSE); }
 
+bool EditorPane::plain() const { return m->plain; }
+
 bool EditorPane::can_undo() const { return gtk_text_buffer_get_can_undo(m->text()); }
 bool EditorPane::can_redo() const { return gtk_text_buffer_get_can_redo(m->text()); }
 

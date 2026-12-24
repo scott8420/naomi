@@ -23,6 +23,8 @@ int main() {
     test_text_codec();
     std::cout << "\n-- text file --\n";
     test_text_file();
+    std::cout << "\n-- unsaved, and the disk --\n";
+    test_unsaved();
     std::cout << "\n-- app --\n";
     test_app();
     std::cout << "\n-- palette --\n";

@@ -124,15 +124,16 @@ void Shell::on_replace_in_folder(const std::string& what, const std::string& wit
 }
 
 // What core/Contents asks for: is this file open, and what does its tab say?
-std::optional<core::OpenText> Shell::open_text(const std::string& path) const {  // find
+std::optional<core::OpenText> Shell::open_text(const std::string& path) {  // find
     const auto tab = tab_of(path);
     if (!tab || tab->asleep) return std::nullopt;   // asleep: it reads the disk when it wakes
     return core::OpenText{tab->pane.text(), tab->doc.dirty, tab->format, tab->stamp,
-                          [tab](const std::vector<core::Edit>& edits, const std::optional<core::Stamp>& saved) {
+                          [this, tab](const std::vector<core::Edit>& edits, const std::optional<core::Stamp>& saved) {
                               tab->pane.apply(edits);
                               if (!saved) return;
                               tab->stamp = *saved;
-                              tab->pane.set_saved();
+                              tab->gone = false;
+                              mark_saved(tab);
                           }};
 }
 

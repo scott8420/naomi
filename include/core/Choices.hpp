@@ -12,7 +12,7 @@
 
 // ─────────────────────────────────────────────────────────────────────────────
 // core/Choices -- everything the app does that isn't typing, behind one undo
-// journal: settings (the palette, what is formatted on save), files (new, rename, duplicate, Trash) and what
+// journal: settings (the palette, the font, what is formatted on save), files (new, rename, duplicate, Trash) and what
 // is in them (replace in the folder). One Ctrl+Z walks back through them all, in
 // the order they happened.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -47,9 +47,11 @@ using Choices = Journal<Desk>;
 // Contents::trouble() names those.
 namespace choices {
 inline constexpr const char* kPalette = "palette";
+inline constexpr const char* kFont    = "font";       // "JetBrains Mono 12"; nothing: the desktop's own, at 11
 inline constexpr const char* kShowAll = "show_all";   // "yes": the tree shows build and .git too
 
 bool palette(Choices& j, Desk& d, const std::string& id, const std::string& title);
+bool font(Choices& j, Desk& d, const std::optional<std::string>& name);
 bool show_all(Choices& j, Desk& d, bool on);
 bool format_on_save(Choices& j, Desk& d, const Formatter& f, bool on);
 bool new_file(Choices& j, Desk& d, const std::string& path);

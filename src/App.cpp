@@ -8,6 +8,7 @@
 
 #include <gdkmm/display.h>
 #include <gtkmm/icontheme.h>
+#include <gtkmm/window.h>
 
 #include <filesystem>
 #include <string>
@@ -66,6 +67,7 @@ Shell& App::ensure_shell() {
     g_resources_register(naomi_resources_get_resource());
     if (auto display = Gdk::Display::get_default())
         Gtk::IconTheme::get_for_display(display)->add_resource_path("/io/github/scott8420/Naomi/icons");
+    Gtk::Window::set_default_icon_name("io.github.scott8420.Naomi");
     look::install();   // before the first window, so it never flashes light
 
     m_shell = new Shell();

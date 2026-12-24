@@ -91,8 +91,7 @@ void Shell::show_missing(const core::Formatter& f) {  // format: what it is, and
     });
 }
 
-void Shell::on_format_on_save(const core::Formatter& f) {  // format: its switch in the menu
-    const bool on = !core::on_save_switch(f, m_settings.get(core::on_save_key(f)));
+void Shell::on_format_on_save(const core::Formatter& f, bool on) {  // format: its switch in the menu, or in the settings
     core::choices::format_on_save(m_choices, m_desk, f, on);
     if (on && !f.tool.empty() && core::find_program(f.tool).empty()) show_missing(f);
 }

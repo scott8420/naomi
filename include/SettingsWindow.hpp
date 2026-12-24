@@ -1,0 +1,63 @@
+#pragma once
+#include "core/Formatters.hpp"
+#include "core/PaletteShelf.hpp"
+#include "widgets/Widgets.hpp"
+
+#include <gtkmm/dropdown.h>
+#include <gtkmm/fontdialogbutton.h>
+#include <gtkmm/stringlist.h>
+#include <gtkmm/window.h>
+
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SettingsWindow -- what settings.json holds, as switches. It decides nothing:
+// each change goes to the Shell, through the undo journal like the same choice
+// in the menu, and paint() shows what came of it. No OK button: it is done, and
+// Ctrl+Z here takes it back.
+//
+// Built once and hidden on close, like AboutWindow.
+// ─────────────────────────────────────────────────────────────────────────────
+namespace naomi {
+
+class SettingsWindow : public Gtk::Window {
+public:
+    struct State {
+        std::vector<core::ShelfItem> palettes;
+        std::string                  palette;    // its id
+        std::optional<std::string>   font;
+        bool                         show_all = false;
+        std::vector<bool>            on_save;    // as core::formatters()
+    };
+
+    SettingsWindow(Gtk::Window& parent, const std::string& file);
+    ~SettingsWindow() override;
+    void paint(const State& s);
+
+    std::function<void(const std::string& id)>                palette_chosen;
+    std::function<void(const std::optional<std::string>&)>    font_chosen;
+    std::function<void(bool)>                                 show_all_chosen;
+    std::function<void(const core::Formatter&, bool)>         on_save_chosen;
+    std::function<void(bool redo)>                            undo_asked;
+
+private:
+    Gtk::Box& card(const std::string& title);
+    void row(Gtk::Box& card, const std::string& title, const std::string& below, Gtk::Widget& control);
+
+    Gtk::Box                      m_page{Gtk::Orientation::VERTICAL, 6};
+    Glib::RefPtr<Gtk::StringList> m_names;
+    widgets::Named<Gtk::DropDown> m_palette;
+    widgets::Button               m_font_back;
+    std::unique_ptr<Gtk::FontDialogButton> m_font;
+    widgets::Switch               m_show_all;
+    std::vector<std::unique_ptr<widgets::Switch>> m_on_save;
+
+    std::vector<core::ShelfItem>  m_shelf;
+    bool                          m_painting = false;   // the controls are being set, not used
+};
+
+}  // namespace naomi

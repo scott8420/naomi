@@ -1,4 +1,5 @@
 #include "Shell.hpp"
+#include "Look.hpp"
 #include "core/OpenTarget.hpp"
 
 #include <gdkmm/clipboard.h>
@@ -8,7 +9,10 @@
 #include <gtkmm/eventcontrollerkey.h>
 #include <gtkmm/popover.h>
 
+#include <csignal>
 #include <filesystem>
+
+#include <glib-unix.h>
 
 // Shell_bindings.cpp -- BINDINGS. What is wired to what; no behaviour here.
 // The keys themselves are in core/Shortcuts, set by App::on_startup.
@@ -26,6 +30,7 @@ void Shell::bind_actions() {  // bindings
     add_action("next-tab",  [this] { on_step_tab(1); });
     add_action("prev-tab",  [this] { on_step_tab(-1); });
     add_action("shortcuts", sigc::mem_fun(*this, &Shell::on_shortcuts));
+    add_action("settings",  sigc::mem_fun(*this, &Shell::on_settings));
     add_action("about",     sigc::mem_fun(*this, &Shell::on_about));
     add_action("quit",      [this] { close(); });
     m_act_undo = add_action("undo", [this] { if (m_tab) m_tab->pane.undo(); });
@@ -47,15 +52,22 @@ void Shell::bind_tab(const TabPtr& tab) {  // bindings
     // The buffer's own flag IS the dirty flag, so undoing back to the saved
     // text makes the file clean again.
     t->pane.on_modified = [this, t] {
-        t->doc.dirty = t->pane.modified();
+        t->doc.dirty = t->pane.modified() || t->parted;
         t->dot.set_visible(t->doc.dirty);
+        t->keep_due = true;
+        keep_soon();
         if (t != m_tab.get()) return;
         if (t->doc.dirty && m_said.starts_with("Saved")) { m_said.clear(); update_status(); }   // not any more
         update_title();
     };
     t->pane.on_caret      = [this, t] { if (t == m_tab.get()) update_status(); };
     t->pane.on_undo_state = [this, t] { if (t == m_tab.get()) update_undo(); };
-    t->pane.on_text   = [this, t] { if (t == m_tab.get()) m_preview.text_changed(); };
+    t->pane.on_text   = [this, t] {
+        t->keep_due = true;
+        keep_soon();
+        if (t == m_tab.get()) m_preview.text_changed();
+    };
+    t->watch.on_news = [this, weak = std::weak_ptr(tab)] { if (const auto alive = weak.lock()) check_disk(alive); };
     t->pane.on_scroll = [this, t] {
         // GTK goes on measuring a long file after a scroll, and moves it a little each
         // time: not a reason to take the page out of the reader's hands.
@@ -172,7 +184,7 @@ void Shell::bind_find() {  // bindings
 void Shell::bind_format() {  // bindings
     add_action("format", sigc::mem_fun(*this, &Shell::on_format));
     for (const auto& f : core::formatters())
-        m_act_format.emplace_back(&f, add_action_bool("format-on-save-" + f.id, [this, &f] { on_format_on_save(f); }, false));
+        m_act_format.emplace_back(&f, add_action_bool("format-on-save-" + f.id, [this, &f] { on_format_on_save(f, !core::on_save_switch(f, m_settings.get(core::on_save_key(f)))); }, false));
 }
 
 void Shell::bind_preview() {  // bindings
@@ -213,7 +225,9 @@ void Shell::bind_choices() {  // bindings
             m_act_show_all->change_state(show_all());
             m_tree.show_all(show_all());
         }
+        if (id == core::choices::kFont) look::font(m_settings.get(core::choices::kFont).value_or(""));
         paint_format();
+        paint_settings();
         std::string why;
         if (!m_settings.save(settings_file(), why)) say("Your choice could not be saved: " + why);
         paint_palettes();
@@ -252,6 +266,26 @@ void Shell::bind_choices() {  // bindings
         });
 }
 
+void Shell::bind_disk() {  // bindings
+    // Some disks don't say when they are written to (a network's), so look again too.
+    property_is_active().signal_changed().connect([this] { if (property_is_active()) check_disks(); });
+    m_kept_news.connect([this] {   // from the thread
+        std::string why;
+        {
+            const std::lock_guard hold(m_kept_lock);
+            why = m_kept_why;
+        }
+        not_kept(why);
+    });
+    for (const int sig : {SIGTERM, SIGINT, SIGHUP})
+        g_unix_signal_add(sig, [](gpointer self) -> gboolean {
+            auto* shell = static_cast<Shell*>(self);
+            shell->on_told_to_stop();
+            if (auto app = shell->get_application()) app->quit();
+            return G_SOURCE_REMOVE;
+        }, this);
+}
+
 void Shell::bind_palettes() {  // bindings
     m_act_palette = Gio::SimpleAction::create_radio_string("palette", "");
     m_act_palette->signal_activate().connect([this](const Glib::VariantBase& v) {
@@ -274,7 +308,7 @@ void Shell::bind_palettes() {  // bindings
         if (!what.empty()) m_said.clear();   // "Saved" is old news
         update_status();
     };
-    m_palettes.on_shelf = [this] { paint_palettes(); };
+    m_palettes.on_shelf = [this] { paint_palettes(); paint_settings(); };
 }
 
 }  // namespace naomi

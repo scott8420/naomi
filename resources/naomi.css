@@ -118,6 +118,25 @@ window.look .preview { background-color: @code_ground; }
 window.look .preview-bar { padding: 5px 8px 5px 14px; background-color: @menu; color: @ground_text; font-size: 0.9em; }
 window.look .preview-bar button.small { padding: 0 12px; min-height: 22px; }
 
+/* What a tab has to say about its file: it changed on disk, it is gone. */
+window.look .notice { padding: 7px 8px 7px 14px; background-color: @menu; color: @ground_text; box-shadow: inset 3px 0 @code_keyword; }
+window.look .notice button.small { padding: 0 12px; min-height: 24px; }
+
+/* The settings. */
+window.look .settings { padding: 6px 24px 20px 24px; }
+window.look .settings .card { background-color: alpha(@ground_text, 0.07); border-radius: 14px; padding: 4px 16px; border: none; box-shadow: none; }
+window.look .settings .setting { min-height: 46px; }
+window.look .settings button.text-button, window.look .settings dropdown > button, window.look .settings fontbutton button {
+  color: @ground_text; background-image: none; background-color: alpha(@ground_text, 0.10); box-shadow: none; border: none; border-radius: 9px;
+}
+window.look .settings button:hover, window.look .settings dropdown > button:hover, window.look .settings fontbutton button:hover { background-color: alpha(@ground_text, 0.18); }
+window.look .settings button:focus-visible, window.look .settings switch:focus-visible { outline: 2px solid alpha(@ground_text, 0.65); outline-offset: 1px; }
+window.look .settings popover row { color: @ground_text; background: transparent; }
+window.look .settings popover row:hover, window.look .settings popover row:selected { background-color: alpha(@ground_text, 0.12); }
+window.look switch { background-image: none; background-color: alpha(@ground_text, 0.18); border: none; box-shadow: none; }
+window.look switch:checked { background-color: @accent; }
+window.look switch > slider { background-image: none; background-color: @ground_text; border: none; box-shadow: none; }
+
 /* The status line. */
 window.look .status-line {
   padding: 5px 14px; font-size: 0.88em; color: alpha(@ground_text, 0.75);

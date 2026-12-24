@@ -16,11 +16,15 @@ std::string numbered(const std::string& what) {
 }  // namespace
 
 Tab::Tab()
-    : pane((numbered(""), numbered(".editor"))),
+    : page((numbered(""), numbered(".page")), Gtk::Orientation::VERTICAL),
+      notice(numbered(".notice")),
+      pane(numbered(".editor")),
       head(numbered(".head"), Gtk::Orientation::HORIZONTAL, 6),
       dot(numbered(".dot"), "●"),
       name(numbered(".name")),
       shut(numbered(".shut")) {
+    page.append(notice);
+    page.append(pane);
     dot.add_css_class("dot");
     dot.set_visible(false);
     name.set_ellipsize(Pango::EllipsizeMode::MIDDLE);

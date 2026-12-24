@@ -141,6 +141,7 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     menu->append_section(look);
 
     auto app = Gio::Menu::create();
+    app->append("Settings", "win.settings");
     app->append("Keyboard Shortcuts", "win.shortcuts");
     app->append("About Naomi", "win.about");
     app->append("Quit", "win.quit");

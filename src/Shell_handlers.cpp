@@ -1,6 +1,7 @@
 #include "Shell.hpp"
 #include "AboutWindow.hpp"
 #include "Log.hpp"
+#include "SettingsWindow.hpp"
 #include "ShortcutsDialog.hpp"
 #include "core/Recents.hpp"
 
@@ -89,6 +90,7 @@ bool Shell::on_close_request() {  // handler: true = not yet
         return true;
     }
     save_session();
+    end_keeping();
     return false;
 }
 
@@ -148,6 +150,20 @@ void Shell::on_undo_choice(bool redo) {  // handler
 void Shell::on_shortcuts() {  // handler
     if (!m_shortcuts) m_shortcuts = std::make_unique<ShortcutsDialog>();
     m_shortcuts->show(*this);
+}
+
+void Shell::on_settings() {  // handler
+    if (!m_settings_window) {
+        auto w = std::make_unique<SettingsWindow>(*this, with_tilde(settings_file()));
+        w->palette_chosen  = [this](const std::string& id) { on_palette(id); };
+        w->font_chosen     = [this](const std::optional<std::string>& name) { core::choices::font(m_choices, m_desk, name); };
+        w->show_all_chosen = [this](bool on) { core::choices::show_all(m_choices, m_desk, on); };
+        w->on_save_chosen  = [this](const core::Formatter& f, bool on) { on_format_on_save(f, on); };
+        w->undo_asked      = [this](bool redo) { on_undo_choice(redo); };
+        m_settings_window = std::move(w);
+    }
+    paint_settings();
+    m_settings_window->present();
 }
 
 void Shell::on_about() {  // handler

@@ -10,8 +10,8 @@ one CSS file.
   the app repaints.
 
 **Status:** it opens files and a folder, colours them, saves them safely, finds
-and replaces, formats, wears a palette, and shows Markdown, HTML and SVG beside
-the text.
+and replaces, formats, wears a palette, shows Markdown, HTML and SVG beside the text,
+and keeps what you haven't saved through a crash.
 
 ## The folder
 
@@ -63,6 +63,18 @@ Scripts and the web are off. If a page asks for them, a bar says so and turns
 them on for that file, until you close it. Markdown gets pictures from the web
 that way, never scripts.
 
+## When things go wrong
+
+If Naomi or the computer stops, what you hadn't saved is offered back next time.
+If something else changes an open file (a `git pull`), the tab reloads and
+`Ctrl+Z` has the old text; if you had unsaved text there, a bar asks which to
+keep.
+
+## Settings
+
+`Ctrl+,` has the palette, the font, and what is formatted on save. They are kept
+in `~/.config/naomi/settings.json`.
+
 ## Palettes
 
 Menu > Palette has Dusk, Harbor and Morning. `Ctrl+Alt+P` edits the one you are
@@ -75,6 +87,7 @@ has a mistake the last good look stays and the status line names the line.
     ./build.sh            # says what to install if something is missing
     ./build/naomi FILE    # or FILE:LINE, or a folder
     ./install.sh --release
+    ./install.sh --release --default    # and open text and code with Naomi
 
 `./build/naomi_selftest` checks the core without a display. `NAOMI_LOG=info
 naomi FILE` says what it is doing.
