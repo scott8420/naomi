@@ -24,7 +24,8 @@ WelcomePage::Texts welcome_texts() {
 }  // namespace
 
 Shell::Shell()
-    : m_tree_button("shell.tree_button"),
+    : m_about_button("shell.about_button"),
+      m_tree_button("shell.tree_button"),
       m_open_button("shell.open"),
       m_save_button("shell.save"),
       m_preview_button("shell.preview_button"),

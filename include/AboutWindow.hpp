@@ -1,36 +1,45 @@
 #pragma once
+#include "core/About.hpp"
+#include "widgets/Widgets.hpp"
+
 #include <gtkmm/window.h>
 
+#include <string>
+
 // ─────────────────────────────────────────────────────────────────────────────
-// AboutWindow -- the DIALOG-LIFETIME exemplar (a stone the README backlog named:
-// "hide-on-close vs transient dialog lifetime"). It carries two paradigms at
-// once so a single running window exercises both:
+// AboutWindow -- three pages: About (which Naomi this is, where its code lives,
+// what it runs on, ready to copy into a report), Built With, and License. The
+// words are core/About's; the licence is the repository's own LICENSE, packed in.
 //
-//   1. Custom window, NOT Gtk::AboutDialog. That stock dialog is DEPRECATED in
-//      GTK4 -- a custom Gtk::Window is the forward path, and it's what you'd
-//      reach for anyway the moment the About box wants app-specific styling.
-//
-//   2. Hide-on-close SINGLETON lifetime (CANON: "Lifetime shape is design").
-//      Shell holds one, built once and re-presented; the X hides it, it never
-//      destructs mid-session, so its named children never re-register -- no
-//      self-rebuild registry collision, no leak. This is the born-modern shape;
-//      the older heap-allocated self-deleting dialog is the legacy-rescue shape,
-//      not the default.
-//
-// The hero logo is a symbolic icon resolved from the compiled-in gresource
-// bundle (the RESOURCE-PIPELINE paradigm -- App::on_activate registers it), so
-// the window also exercises resource resolution + theme recolour.
-//
-// It is deliberately minimal: this is a paradigm seed, not a product About box,
-// so there's no branded chrome (credits, licence, links) -- just enough to prove
-// the lifetime and the resource icon. See docs/resources-and-dialog-lifetime.md.
+// Not Gtk::AboutDialog: it wears the desktop's look, not the palette. Built once
+// and hidden on close (CANON: "Lifetime shape is design").
+// See docs/resources-and-dialog-lifetime.md.
 // ─────────────────────────────────────────────────────────────────────────────
 namespace naomi {
 
 class AboutWindow : public Gtk::Window {
 public:
-    explicit AboutWindow(Gtk::Window& parent);
+    AboutWindow(Gtk::Window& parent, const core::Versions& versions);
     ~AboutWindow() override;
+
+    void open();                                    // from the first page, as if new
+
+private:
+    void build_about();
+    void build_libraries();
+    void build_licence();
+    Gtk::Box& page(const std::string& id, const std::string& title);   // one that scrolls
+    Gtk::Box& card(Gtk::Box& page, const std::string& title);          // "" = no heading
+    void link(Gtk::Box& card, const std::string& title, const std::string& below,
+              const std::string& right, const std::string& site);
+    void go_to(const std::string& site);
+    void copy();
+
+    core::Versions  m_versions;
+    core::Computer  m_computer;
+    widgets::Stack  m_pages;
+    widgets::Button m_copy;
+    widgets::Label  m_trouble;                      // a link that didn't open
 };
 
 }  // namespace naomi

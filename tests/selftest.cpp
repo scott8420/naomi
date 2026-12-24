@@ -28,6 +28,8 @@ int main(int argc, char** argv) {
     test_unsaved();
     std::cout << "\n-- app --\n";
     test_app();
+    std::cout << "\n-- about --\n";
+    test_about();
     std::cout << "\n-- palette --\n";
     test_palette();
     std::cout << "\n-- settings --\n";

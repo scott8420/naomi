@@ -26,6 +26,7 @@ class TerminalPane : public widgets::Box {
 public:
     explicit TerminalPane(std::string_view name);
     ~TerminalPane() override;
+    static std::string library_version();            // for the About window
 
     void open(const std::string& folder);          // shown: starts a shell there, if there is none, and takes the keyboard
     void set_home(const std::string& folder);      // the project's folder, for the button; "" = none

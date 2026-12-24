@@ -1,5 +1,6 @@
 #include "PreviewPane.hpp"
 #include "Log.hpp"
+#include "core/About.hpp"
 #include "core/Markdown.hpp"
 
 #include <giomm/resource.h>
@@ -438,6 +439,10 @@ void PreviewPane::paint_bar() {
     m_note.set_tooltip_text(m_note.get_text());
     m_allow.set_label(m_web ? "Turn Off" : "Turn On");
     m_allow.set_visible(m_wants || m_web);
+}
+
+std::string PreviewPane::library_version() {
+    return core::version_text(webkit_get_major_version(), webkit_get_minor_version(), webkit_get_micro_version());
 }
 
 }  // namespace naomi

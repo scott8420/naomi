@@ -9,6 +9,7 @@
     <file>palettes/morning.css</file>
     <file>preview/page.css</file>
     <file>preview/page.js</file>
+    <file alias="LICENSE">../LICENSE</file>
     <file alias="icons/scalable/apps/io.github.scott8420.Naomi.svg">../data/io.github.scott8420.Naomi.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/apps/naomi-logo-symbolic.svg</file>
   </gresource>

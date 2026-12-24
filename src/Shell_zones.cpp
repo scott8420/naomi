@@ -9,6 +9,12 @@ namespace naomi {
 void Shell::build_header() {  // zone
     auto header = Gtk::make_managed<Gtk::HeaderBar>();
 
+    m_about_button.set_icon_name("naomi-logo-symbolic");
+    m_about_button.set_action_name("win.about");
+    m_about_button.set_tooltip_text("About Naomi (F1)");
+    m_about_button.set_focus_on_click(false);
+    header->pack_start(m_about_button);
+
     m_tree_button.set_icon_name("sidebar-show-symbolic");
     m_tree_button.set_action_name("win.show-tree");
     m_tree_button.set_tooltip_text("Show or hide the folder (F9)");
