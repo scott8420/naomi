@@ -126,6 +126,7 @@ add_executable(naomi
     src/NoticeBar.cpp          # what a tab has to say about its file
     src/DiskWatch.cpp          # something wrote to it
     src/FolderPane.cpp         # the tree; follows the disk
+    src/FolderPane_menu.cpp    # its menu, and the box that asks for a name
     src/QuickOpenBox.cpp       # Ctrl+P
     src/FormatRun.cpp          # core/Formatters on a thread
     src/FindBar.cpp            # Ctrl+F, Ctrl+H

@@ -111,7 +111,7 @@ void test_folder() {
     const std::string file = r + "/deep/session.json";
     check("session: none yet is a fresh one", core::load_session(file) == core::Session{});
     core::Session s;
-    s.tabs = {{"/a/b.cpp", 12, 3}, {"/a/\"odd\" é.txt", 1, 1}};
+    s.tabs = {{"/a/b.cpp", 12, 3, true}, {"/a/\"odd\" é.txt", 1, 1}};
     s.active = 1;
     s.folder = "/a";
     s.preview_shown = true;

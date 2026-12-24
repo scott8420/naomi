@@ -2,17 +2,14 @@
 
 #include "Log.hpp"
 #include "Names.hpp"
-#include "core/Files.hpp"
 
 #include <giomm/contenttype.h>
 #include <giomm/file.h>
-#include <giomm/menu.h>
-#include <giomm/simpleactiongroup.h>
 #include <glibmm/main.h>
+#include <glibmm/markup.h>
 #include <gtkmm/eventcontrollerkey.h>
 #include <gtkmm/gestureclick.h>
 #include <gtkmm/listitem.h>
-#include <gtkmm/root.h>
 #include <gtkmm/signallistitemfactory.h>
 
 #include <algorithm>
@@ -46,23 +43,17 @@ FolderPane::FolderPane(std::string_view name)
     : widgets::Box(name, Gtk::Orientation::VERTICAL),
       m_head("shell.tree.head", Gtk::Orientation::HORIZONTAL, 2),
       m_title("shell.tree.title"),
-      m_kind("shell.tree.kind"),
       m_new_file("shell.tree.new_file"),
       m_new_folder("shell.tree.new_folder"),
       m_papers("shell.tree.papers", Gtk::Orientation::HORIZONTAL, 4),
       m_scroller("shell.tree.scroller") {
     add_css_class("tree");
     m_title.set_xalign(0.0f);
+    m_title.set_hexpand(true);
     m_title.set_ellipsize(Pango::EllipsizeMode::END);
     m_title.add_css_class("section");
     m_head.add_css_class("tree-head");
     m_head.append(m_title);
-    m_kind.set_text("project");
-    m_kind.add_css_class("tag");
-    m_kind.set_xalign(0.0f);
-    m_kind.set_hexpand(true);
-    m_kind.set_margin_start(6);
-    m_head.append(m_kind);
     const auto button = [this](widgets::Button& b, const char* icon, const char* tip, const char* action) {
         b.set_icon_name(icon);
         b.set_tooltip_text(tip);
@@ -196,8 +187,8 @@ void FolderPane::paint(Line& line) {
     const char *icon = nullptr, *tag = "", *tip = "";
     switch (r.part) {
         case core::Part::Code:    icon = "applications-engineering-symbolic"; tag = "code"; tip = "The project's code"; break;
-        case core::Part::Docs:    icon = "accessories-dictionary-symbolic"; tip = "The project's documents"; break;
-        case core::Part::Scripts: icon = "utilities-terminal-symbolic"; tip = "Scripts for the project as a whole"; break;
+        case core::Part::Docs:    icon = "folder-documents-symbolic"; tip = "The project's documents"; break;
+        case core::Part::Scripts: icon = "application-x-executable-symbolic"; tip = "Scripts for the project as a whole"; break;
         case core::Part::Backups: icon = "drive-harddisk-symbolic"; tip = "The zips of earlier sessions"; break;
         case core::Part::None: break;
     }
@@ -216,10 +207,9 @@ void FolderPane::paint(Line& line) {
 void FolderPane::paint_head() {
     const auto& project = m_tree.layout();
     const auto name = fs::path(root()).filename().string();
-    m_title.set_text(shown(project ? project.name : name.empty() ? root() : name));
+    if (project) m_title.set_markup(Glib::Markup::escape_text(shown(project.name)) + "  <span weight=\"normal\" letter_spacing=\"0\">project</span>");
+    else m_title.set_text(shown(name.empty() ? root() : name));
     m_title.set_tooltip_text(shown(root()));
-    m_title.set_hexpand(!project);
-    m_kind.set_visible(static_cast<bool>(project));
     bool any = false;
     for (std::size_t i = 0; i < m_paper.size(); ++i) {
         const auto path = core::find_paper(root(), core::papers()[i]);
@@ -368,80 +358,6 @@ bool FolderPane::key(guint k, Gdk::ModifierType state) {
     }
 }
 
-// ── The menu and the name box ──────────────────────────────────────────────
-
-void FolderPane::build_menu() {
-    auto group = Gio::SimpleActionGroup::create();
-    const auto add = [&](const char* name, bool needs_item, std::function<void()> f) {
-        auto a = group->add_action(name, [f] { f(); });
-        if (needs_item) m_on_item.push_back(a);
-        return a;
-    };
-    const auto make = [this](bool folder) {
-        const std::string in = target_folder();
-        ask_name(folder ? "New folder" : "New file", "Create", in, "",
-                 [this, in, folder](const std::string& name) { if (on_new) on_new(in, name, folder); });
-    };
-    add("new-file", false, [make] { make(false); });
-    add("new-folder", false, [make] { make(true); });
-    add("rename", true, [this] {
-        const std::string path = m_target;
-        const fs::path p(path);
-        ask_name("Rename", "Rename", p.parent_path().string(), p.filename().string(),
-                 [this, path](const std::string& name) { if (on_rename) on_rename(path, name); });
-    });
-    m_act_duplicate = add("duplicate", true, [this] { if (on_duplicate) on_duplicate(std::string(m_target)); });
-    add("trash", true, [this] {
-        const std::string path = m_target;
-        const int at = m_tree.find(path);
-        const bool here = m_list.has_focus() || (get_root() && get_root()->get_focus() && get_root()->get_focus()->is_ancestor(m_list));
-        if (on_trash) on_trash(path);
-        if (at < 0 || m_tree.find(path) >= 0) return;   // it is still there
-        const int next = std::min(at, static_cast<int>(m_tree.rows().size()) - 1);
-        if (next >= 0) go_to_row(next, here);
-        else if (here) m_list.grab_focus();
-    });
-    add("copy-path", false, [this] { if (on_copy_path) on_copy_path(m_target.empty() ? root() : m_target); });
-    insert_action_group("tree", group);
-
-    auto menu = Gio::Menu::create();
-    auto fresh = Gio::Menu::create();
-    fresh->append("New File…", "tree.new-file");
-    fresh->append("New Folder…", "tree.new-folder");
-    menu->append_section(fresh);
-    auto item = Gio::Menu::create();
-    item->append("Rename…", "tree.rename");
-    item->append("Duplicate", "tree.duplicate");
-    item->append("Move to Trash", "tree.trash");
-    menu->append_section(item);
-    auto rest = Gio::Menu::create();
-    rest->append("Copy Path", "tree.copy-path");
-    rest->append("Show Build Folders", "win.show-all");
-    menu->append_section(rest);
-    m_menu.set_menu_model(menu);
-    m_menu.set_has_arrow(false);
-    m_menu.set_halign(Gtk::Align::START);
-    m_menu.set_parent(*this);
-    m_name_box.set_parent(*this);
-    m_name_box.set_position(Gtk::PositionType::BOTTOM);
-}
-
-void FolderPane::show_menu(const std::string& path, double x, double y) {
-    if (root().empty()) return;
-    m_target = path;
-    const int at = m_tree.find(path);
-    for (const auto& a : m_on_item) a->set_enabled(at >= 0);
-    m_act_duplicate->set_enabled(at >= 0 && !m_tree.rows()[static_cast<std::size_t>(at)].folder);
-    m_menu.set_pointing_to({static_cast<int>(x), static_cast<int>(y), 1, 1});
-    m_menu.popup();
-}
-
-std::string FolderPane::target_folder() const {
-    const int at = m_tree.find(m_target);
-    if (at < 0) return root();
-    return m_tree.rows()[static_cast<std::size_t>(at)].folder ? m_target : fs::path(m_target).parent_path().string();
-}
-
 // Where a row is, or the top of the tree if it isn't on screen.
 Gdk::Rectangle FolderPane::place_of(const std::string& path) {
     for (const auto& [_, line] : m_lines) {
@@ -451,62 +367,6 @@ Gdk::Rectangle FolderPane::place_of(const std::string& path) {
         if (y >= 0 && y < get_height()) return {static_cast<int>(x), static_cast<int>(y), line->box.get_width(), line->box.get_height()};
     }
     return {0, 0, get_width(), m_head.get_height()};
-}
-
-void FolderPane::ask_name(const std::string& heading, const std::string& button, const std::string& folder,
-                          const std::string& now, std::function<void(const std::string&)> then) {
-    auto box = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL, 8);
-    box->set_margin(6);
-    const bool at_root = folder == root();
-    auto title = Gtk::make_managed<Gtk::Label>(
-        now.empty() && !at_root ? heading + " in " + shown(fs::path(folder).filename().string()) : heading);
-    title->set_xalign(0.0f);
-    title->add_css_class("heading");
-    auto entry = Gtk::make_managed<widgets::Entry>(widgets::unregistered, "shell.tree.name");
-    entry->set_width_chars(28);
-    entry->set_text(shown(now));
-    auto trouble = Gtk::make_managed<Gtk::Label>();
-    trouble->set_xalign(0.0f);
-    trouble->set_wrap(true);
-    trouble->set_max_width_chars(28);
-    trouble->add_css_class("dim");
-    trouble->set_visible(false);
-    auto go = Gtk::make_managed<Gtk::Button>(button);
-    go->add_css_class("act");
-    go->set_halign(Gtk::Align::END);
-    go->set_sensitive(false);
-    for (Gtk::Widget* w : std::initializer_list<Gtk::Widget*>{title, entry, trouble, go}) box->append(*w);
-
-    entry->signal_changed().connect([=] {
-        const std::string name = entry->get_text();
-        const std::string why = core::name_trouble(folder, name, now);
-        trouble->set_text(why);
-        trouble->set_visible(!why.empty() && !name.empty());
-        go->set_sensitive(why.empty() && name != now);
-    });
-    // From the idle loop: `then` may rebuild the rows, and this box is still
-    // in the middle of its own click.
-    const auto done = [this, entry, go, then] {
-        if (!go->get_sensitive()) return;
-        const std::string name = entry->get_text();
-        go->set_sensitive(false);
-        m_name_box.popdown();
-        Glib::signal_idle().connect_once([then, name] { then(name); });
-    };
-    entry->signal_activate().connect(done);
-    go->signal_clicked().connect(done);
-
-    m_name_box.set_child(*box);
-    m_name_box.set_pointing_to(now.empty() && at_root ? place_of("") : place_of(now.empty() ? folder : m_target));
-    // From the idle loop too: the menu this came from closes after its action,
-    // and would take the box with it.
-    Glib::signal_idle().connect_once([this, entry, now] {
-        m_name_box.popup();
-        entry->grab_focus();
-        // "main" of "main.cpp": what is usually meant
-        const auto stem = Glib::ustring(shown(fs::path(now).stem().string()));
-        entry->select_region(0, now.empty() ? -1 : static_cast<int>(stem.size()));
-    });
 }
 
 // ── The disk ───────────────────────────────────────────────────────────────

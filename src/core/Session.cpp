@@ -46,7 +46,7 @@ Session load_session(const std::string& file) {
             const std::string path = words(t, "path");
             if (path.empty()) continue;
             if (at == active) s.active = static_cast<int>(s.tabs.size());
-            s.tabs.push_back({path, number(t, "line", 1, 1, kBig), number(t, "column", 1, 1, kBig)});
+            s.tabs.push_back({path, number(t, "line", 1, 1, kBig), number(t, "column", 1, 1, kBig), yes(t, "reading", false)});
         }
     }
     s.folder = words(j, "folder");
@@ -65,7 +65,7 @@ Session load_session(const std::string& file) {
 
 bool save_session(const std::string& file, const Session& s, std::string& why) {
     json tabs = json::array();
-    for (const auto& t : s.tabs) tabs.push_back({{"path", t.path}, {"line", t.line}, {"column", t.column}});
+    for (const auto& t : s.tabs) tabs.push_back({{"path", t.path}, {"line", t.line}, {"column", t.column}, {"reading", t.reading}});
     const json j = {{"tabs", tabs},           {"active", s.active},         {"folder", s.folder},
                     {"expanded", s.expanded}, {"tree_shown", s.tree_shown}, {"tree_width", s.tree_width},
                     {"preview_shown", s.preview_shown}, {"preview_share", s.preview_share},

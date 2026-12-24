@@ -85,6 +85,7 @@ void Shell::on_paper(const core::Paper& paper) {  // folder: a tab, with its pag
     if (!m_tab || m_tab->doc.path != core::tidy_path(path)) return;   // it has been said why
     m_tab->reading = true;
     follow_preview();
+    session_changed();
 }
 
 void Shell::on_quick_open() {  // folder

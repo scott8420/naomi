@@ -76,7 +76,7 @@ private:
     bool              m_gone = false;
 
     widgets::Box            m_head;
-    widgets::Label          m_title, m_kind;
+    widgets::Label          m_title;
     widgets::Button         m_new_file, m_new_folder;
     widgets::Box            m_papers;
     std::vector<std::unique_ptr<widgets::Button>> m_paper;   // as core::papers()

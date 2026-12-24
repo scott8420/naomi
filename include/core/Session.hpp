@@ -12,6 +12,7 @@ struct Session {
     struct Tab {
         std::string path;
         int line = 1, column = 1;
+        bool reading = false;                  // its page was shown, though the switch was off
         bool operator==(const Tab&) const = default;
     };
     std::vector<Tab>         tabs;

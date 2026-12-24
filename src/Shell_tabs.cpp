@@ -38,7 +38,7 @@ void Shell::drop_tab(const TabPtr& given) {  // tab: gone, no questions
     if (it == m_tabs.end()) return;
     if (!tab->doc.path.empty()) {
         std::erase_if(m_closed, [&](const auto& c) { return c.path == tab->doc.path; });
-        m_closed.push_back({tab->doc.path, tab->line(), tab->column()});
+        m_closed.push_back({tab->doc.path, tab->line(), tab->column(), tab->reading});
         if (m_closed.size() > kMaxClosed) m_closed.erase(m_closed.begin());
         m_act_reopen->set_enabled(true);
     }
@@ -73,6 +73,10 @@ void Shell::on_reopen() {  // tab: the last one closed
         if (tab_of(c.path)) continue;
         if (!fs::exists(c.path, ec)) { gone = c.path; continue; }
         open_target({c.path, c.line, c.column});
+        if (c.reading && m_tab && m_tab->doc.path == c.path) {
+            m_tab->reading = true;
+            follow_preview();
+        }
         break;
     }
     m_act_reopen->set_enabled(!m_closed.empty());
@@ -201,6 +205,7 @@ void Shell::load_session() {  // tab
         tab->asleep = true;
         tab->asleep_line = t.line;
         tab->asleep_column = t.column;
+        tab->reading = t.reading;
         add_tab(tab);
     }
     paint_tabs();
@@ -229,7 +234,7 @@ void Shell::save_session() {  // tab: now
     for (const auto& t : m_tabs) {
         if (t->doc.path.empty()) continue;
         if (t == m_tab) s.active = static_cast<int>(s.tabs.size());
-        s.tabs.push_back({t->doc.path, t->line(), t->column()});
+        s.tabs.push_back({t->doc.path, t->line(), t->column(), t->reading});
     }
     s.folder = m_tree.root();
     s.expanded = m_tree.expanded();
