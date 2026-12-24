@@ -41,6 +41,8 @@ int main() {
     test_replace();
     std::cout << "\n-- format --\n";
     test_format();
+    std::cout << "\n-- build --\n";
+    test_build();
     std::cout << "\n-- edit --\n";
     test_edit();
     std::cout << "\n-- preview --\n";

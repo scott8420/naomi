@@ -93,17 +93,17 @@ Ran run(const Command& c, const std::function<bool()>& stop) {
     posix_spawnattr_init(&attr);
     posix_spawn_file_actions_adddup2(&files, in.n, 0);
     posix_spawn_file_actions_adddup2(&files, out_write.n, 1);
-    posix_spawn_file_actions_adddup2(&files, err_write.n, 2);
+    posix_spawn_file_actions_adddup2(&files, c.on_output ? out_write.n : err_write.n, 2);
     if (!c.folder.empty()) posix_spawn_file_actions_addchdir_np(&files, c.folder.c_str());
-    // A group of its own, so that what it starts can be stopped with it.
+    // A session of its own: a group, so that what it starts can be stopped with it,
+    // and no terminal.
     sigset_t none, pipe;
     sigemptyset(&none);
     sigemptyset(&pipe);
     sigaddset(&pipe, SIGPIPE);
-    posix_spawnattr_setpgroup(&attr, 0);
     posix_spawnattr_setsigmask(&attr, &none);
     posix_spawnattr_setsigdefault(&attr, &pipe);
-    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF);
+    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSID | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF);
 
     pid_t pid = 0;
     const int e = ::posix_spawnp(&pid, args.front().c_str(), &files, &attr, pointers(args).data(), pointers(env).data());
@@ -124,34 +124,46 @@ Ran run(const Command& c, const std::function<bool()>& stop) {
         gone = w != 0;
         return gone;
     };
+    const auto drain = [&](Fd& fd, std::string& to) {   // what there is, once
+        char buf[65536];
+        const auto n = ::read(fd.n, buf, sizeof buf);
+        if (n > 0 && c.on_output) c.on_output({buf, static_cast<std::size_t>(n)});
+        else if (n > 0) to.append(buf, static_cast<std::size_t>(n));
+        else if (n == 0 || (errno != EINTR && errno != EAGAIN)) fd.shut();
+    };
+    const auto listen = [&](int wait) {   // to both; false if neither had anything
+        pollfd p[2] = {{out_read.n, POLLIN, 0}, {err_read.n, POLLIN, 0}};   // -1 is skipped
+        const bool ready = ::poll(p, 2, wait) > 0;
+        if (ready && p[0].revents) drain(out_read, r.out);
+        if (ready && p[1].revents) drain(err_read, r.err);
+        return ready;
+    };
     const auto kill_it = [&](Ran::End how, const std::string& why) {
+        if (c.grace.count() > 0) {
+            ::kill(-pid, SIGTERM);
+            for (const auto until = Clock::now() + c.grace; Clock::now() < until;) {
+                if (!gone) reap(false);
+                if (gone && ::kill(-pid, 0) != 0) break;   // the whole group has
+                if (!listen(20) || (out_read.n < 0 && err_read.n < 0)) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            }
+            for (int i = 0; i < 100 && listen(0); ++i) {}   // its last words
+        }
         ::kill(-pid, SIGKILL);
         if (!gone) reap(true);
         r.end = how;
         r.why = why;
         return r;
     };
-    const auto drain = [&](Fd& fd, std::string& to) {   // what there is, once
-        char buf[65536];
-        const auto n = ::read(fd.n, buf, sizeof buf);
-        if (n > 0) to.append(buf, static_cast<std::size_t>(n));
-        else if (n == 0 || (errno != EINTR && errno != EAGAIN)) fd.shut();
-    };
 
     // Until it has gone and there is no more to read. Something it left running
     // may hold the pipes open for ever: that is not waited for.
     for (;;) {
-        pollfd p[2] = {{out_read.n, POLLIN, 0}, {err_read.n, POLLIN, 0}};   // -1 is skipped
         const bool open = out_read.n >= 0 || err_read.n >= 0;
-        const int ready = ::poll(p, 2, gone ? 0 : open ? 50 : 2);
-        if (ready > 0) {
-            if (p[0].revents) drain(out_read, r.out);
-            if (p[1].revents) drain(err_read, r.err);
-        }
+        const bool heard = listen(gone ? 0 : open ? 50 : 2);
         if (r.out.size() + r.err.size() > c.max_output) return kill_it(Ran::End::TooMuch, name + " wrote far too much, so it was stopped.");
-        if (gone && ready <= 0) break;
+        if (gone && !heard) break;
         if (stop && stop()) return kill_it(Ran::End::Stopped, name + " was stopped.");
-        if (Clock::now() >= end_by) {
+        if (c.timeout.count() > 0 && Clock::now() >= end_by) {
             const auto s = std::chrono::duration_cast<std::chrono::seconds>(c.timeout).count();
             return kill_it(Ran::End::TimedOut, name + " took more than " + std::to_string(s) + (s == 1 ? " second" : " seconds") + ", so it was stopped.");
         }

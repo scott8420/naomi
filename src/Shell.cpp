@@ -28,6 +28,7 @@ Shell::Shell()
       m_open_button("shell.open"),
       m_save_button("shell.save"),
       m_preview_button("shell.preview_button"),
+      m_build_button("shell.build_button"),
       m_menu_button("shell.menu_button"),
       m_body("shell.body", Gtk::Orientation::VERTICAL),
       m_overlay("shell.overlay"),
@@ -44,7 +45,9 @@ Shell::Shell()
       m_find("shell.find"),
       m_go("shell.go"),
       m_language_box("shell.language"),
+      m_below("shell.below"),
       m_search("shell.search"),
+      m_build("shell.build"),
       m_status("shell.status", Gtk::Orientation::HORIZONTAL, 16),
       m_status_left("shell.status.left"),
       m_status_place("shell.status.place"),
@@ -76,6 +79,7 @@ void Shell::build_ui() {
     bind_folder();
     bind_edit();
     bind_find();
+    bind_build();
     bind_format();
     bind_preview();
     bind_disk();
@@ -86,6 +90,7 @@ void Shell::build_ui() {
     m_languages.load(languages_file());
     load_settings();   // before the tabs: they are born wearing the palette
     load_session();
+    find_project();
     Glib::signal_idle().connect_once([this] { offer_unsaved(); });   // a question needs its window up
 }
 

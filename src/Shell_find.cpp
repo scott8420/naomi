@@ -83,15 +83,12 @@ void Shell::on_replace(bool all) {  // find: this one and on to the next, or eve
 
 void Shell::on_search(bool replace) {  // find
     if (m_tree.root().empty()) { say("Open a folder to search in it (Ctrl+Shift+O)"); return; }
-    if (!m_search.get_visible()) {
-        const int height = m_split.get_height();
-        if (height > 0) m_split.set_position(height * 3 / 5);
-    }
+    show_below(&m_search);
     m_search.open(replace, m_tab ? m_tab->pane.selected_line() : "");
 }
 
 void Shell::close_search() {  // find: the results are kept for next time
-    m_search.set_visible(false);
+    show_below(nullptr);
     focus_text();
 }
 

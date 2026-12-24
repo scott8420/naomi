@@ -74,6 +74,7 @@ bool Shell::read_into(Tab& tab, const std::string& path, std::string& note, std:
     tab.seen = seen;
     if (fresh) tab.format = core::new_file_format(core::editor_rules(path));
     tab.pane.load(file.text, plain);
+    m_built.try_emplace(path, file.text);   // the build may have spoken of its lines
     dress(tab);
     tab.watch.follow(path);
     if (auto lg = log::get(log::Area::Io))

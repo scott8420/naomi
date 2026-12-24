@@ -105,6 +105,12 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
     // Fields: {section, action, accels, keys, description}
     // action non-empty => wired via set_accels_for_action. keys empty => derived.
     static const std::vector<ShortcutSpec> kReg = {
+        // ── Build ─────────────────────────────────────────────────────────────
+        {"Build", "win.build",        {"<Ctrl><Shift>b"}, "", "Save the project's files and run its build.sh"},
+        {"Build", "win.next-problem", {"F8"},             "", "Next error or warning"},
+        {"Build", "win.prev-problem", {"<Shift>F8"},      "", "Previous error or warning"},
+        {"Build", "win.show-build",   {"<Ctrl><Shift>m"}, "", "Show or hide the build panel"},
+
         // ── Edit ──────────────────────────────────────────────────────────────
         // Doc-only ON PURPOSE: the text view has these keys itself, and an
         // accelerator would take them from every other text box.

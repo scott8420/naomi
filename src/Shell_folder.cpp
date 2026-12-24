@@ -42,6 +42,7 @@ void Shell::open_folder(const std::string& given) {  // folder: the tabs stay
         m_tree.open(path);
         m_search.clear();
     }
+    find_project();
     show_tree(true);
     if (m_tab) m_tree.select(m_tab->doc.path);
     note_recent(path);
@@ -51,7 +52,8 @@ void Shell::open_folder(const std::string& given) {  // folder: the tabs stay
 void Shell::on_close_folder() {  // folder: the tabs stay
     m_tree.open("");
     m_search.clear();
-    m_search.set_visible(false);
+    find_project();
+    if (!m_build.running()) show_below(nullptr);
     show_tree(true);   // for the next one
     focus_text();
     session_changed();

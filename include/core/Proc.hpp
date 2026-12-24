@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -13,6 +14,9 @@
 // `a; rm -rf x.cpp` is just a file. Text goes in, text comes out; it can be
 // stopped, and it is stopped when its time is up, with whatever it started.
 //
+// Naomi may have been started from a terminal; what it runs has none, so sudo or
+// ssh says so instead of asking for a password where nobody is looking.
+//
 // run() waits, so call it from a thread, never the main loop.
 // ─────────────────────────────────────────────────────────────────────────────
 namespace naomi::core {
@@ -22,8 +26,15 @@ struct Command {
     std::string folder{};                                  // to run it in; "" is ours
     std::string input{};                                   // its stdin
     std::vector<std::pair<std::string, std::string>> env{};  // on top of ours
-    std::chrono::milliseconds timeout{30000};
+    std::chrono::milliseconds timeout{30000};              // 0: as long as it takes
     std::size_t max_output = 256u * 1024 * 1024;           // stdout and stderr together
+
+    // With this, both outputs come here as one, in the order they were written, as
+    // they are written; Ran has neither, and max_output doesn't count.
+    std::function<void(std::string_view)> on_output{};
+    // Told to end (SIGTERM), this long to do it, and only then killed: make takes
+    // away the file it was half-way through, which would otherwise look finished.
+    std::chrono::milliseconds grace{0};
 };
 
 struct Ran {

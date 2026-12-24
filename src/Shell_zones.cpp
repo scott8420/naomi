@@ -30,6 +30,12 @@ void Shell::build_header() {  // zone
     m_preview_button.set_tooltip_text("Show or hide the preview (Ctrl+Shift+V)");
     header->pack_end(m_preview_button);
 
+    m_build_button.set_icon_name("system-run-symbolic");
+    m_build_button.set_action_name("win.show-build");
+    m_build_button.set_tooltip_text("Show or hide the build panel (Ctrl+Shift+M)");
+    m_build_button.set_visible(false);
+    header->pack_end(m_build_button);
+
     m_save_button.set_label("Save");
     m_save_button.set_action_name("win.save");
     m_save_button.set_tooltip_text("Save (Ctrl+S)");
@@ -37,7 +43,7 @@ void Shell::build_header() {  // zone
     set_titlebar(*header);
 }
 
-void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the search panel; the status line
+void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the search or the build; the status line
     m_strip.set_scrollable(true);
     m_strip.set_show_border(false);
     m_strip.set_focusable(false);   // Ctrl+Z must stay the text's after a click on a tab
@@ -61,7 +67,12 @@ void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the 
     m_pair.set_shrink_start_child(false);
     m_pair.set_shrink_end_child(false);
     m_split.set_start_child(m_pair);
-    m_split.set_end_child(m_search);
+    m_below.append(m_search);
+    m_below.append(m_build);
+    m_below.set_visible(false);
+    m_search.set_hexpand(true);
+    m_build.set_hexpand(true);
+    m_split.set_end_child(m_below);
     m_split.set_resize_end_child(false);
     m_split.set_shrink_start_child(false);
     m_split.set_shrink_end_child(false);
@@ -136,6 +147,18 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     find->append("Find in Folder…", "win.search");
     find->append("Replace in Folder…", "win.search-replace");
     menu->append_section(find);
+
+    auto project = Gio::Menu::create();
+    auto jobs = Gio::Menu::create();
+    jobs->append("Build", "win.build");
+    jobs->append("Selftest", "win.selftest");
+    jobs->append("Install", "win.install");
+    jobs->append("Stop", "win.build-stop");
+    jobs->append("Next Error", "win.next-problem");
+    jobs->append("Previous Error", "win.prev-problem");
+    jobs->append("Show or Hide the Panel", "win.show-build");
+    project->append_submenu("Build", jobs);
+    menu->append_section(project);
 
     auto format = Gio::Menu::create();
     format->append("Format", "win.format");

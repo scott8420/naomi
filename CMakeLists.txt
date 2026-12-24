@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.8.0 LANGUAGES C CXX)
+project(naomi VERSION 0.10.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -35,6 +35,8 @@ add_library(naomi_core STATIC
     src/core/Search.cpp        # what matches, in a text and across the folder; what a replace changes
     src/core/Diff.cpp          # one text to another in small edits
     src/core/Proc.cpp          # the one door for running a program
+    src/core/Project.cpp       # what the open folder can be asked to do: build, selftest, install
+    src/core/BuildLog.cpp      # what a build says, and the errors in it
     src/core/Formatters.cpp    # which one for which language, and whether to believe it
     src/core/Contents.cpp      # replacing inside files; never one that changed since
     src/core/Choices.cpp       # all three of those behind one undo journal
@@ -66,6 +68,7 @@ add_executable(naomi_selftest
     tests/test_search.cpp
     tests/test_replace.cpp
     tests/test_format.cpp
+    tests/test_build.cpp
     tests/test_edit.cpp
     tests/test_preview.cpp
     tests/test_undo.cpp
@@ -114,6 +117,7 @@ add_executable(naomi
     src/Shell_folder.cpp
     src/Shell_edit.cpp
     src/Shell_find.cpp
+    src/Shell_build.cpp
     src/Shell_format.cpp
     src/Shell_disk.cpp
     src/Shell_preview.cpp
@@ -126,6 +130,7 @@ add_executable(naomi
     src/FormatRun.cpp          # core/Formatters on a thread
     src/FindBar.cpp            # Ctrl+F, Ctrl+H
     src/SearchPane.cpp         # Ctrl+Shift+F: the folder, on a thread
+    src/BuildPane.cpp          # Ctrl+Shift+B: the project's scripts, and their errors
     src/Trash.cpp              # the desktop's Trash, for core/Files
     src/EditorPane.cpp         # the only file that includes gtksourceview/
     src/EditorPane_text.cpp    # its other half: scrolling, selecting, changing

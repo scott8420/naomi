@@ -1,4 +1,5 @@
 #pragma once
+#include "BuildPane.hpp"
 #include "FindBar.hpp"
 #include "FolderPane.hpp"
 #include "GoBar.hpp"
@@ -23,6 +24,7 @@
 
 #include <chrono>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -42,6 +44,7 @@
 //   folder    src/Shell_folder.cpp    the tree's verbs, quick open
 //   edit      src/Shell_edit.cpp      comment, duplicate, go to line, the language, .editorconfig, zoom
 //   find      src/Shell_find.cpp      the find bar, the search panel, replacing
+//   build     src/Shell_build.cpp     the project's scripts, their errors, the space below the text
 //   format    src/Shell_format.cpp    one key, on save, what to install
 //   disk      src/Shell_disk.cpp      files changed underneath us; unsaved text kept safe
 //   preview   src/Shell_preview.cpp   the page beside the text, and its links
@@ -59,6 +62,8 @@
 //   "Why is this file indented like that?"  core/EditorConfig, by way of dress
 //   "What is a match?"                     core/Search, for the file and the folder
 //   "Which tool formats this?"           core/Formatters; run by core/Proc
+//   "What does Build run?"                 core/Project; run by BuildPane
+//   "What is an error in its output?"      core/BuildLog
 //   "What may a previewed page do?"        PreviewPane; its links: on_preview_link
 //   "Another program wrote to an open file?"  check_disk; the rule is core/DiskNews
 //   "What survives a crash?"               keep_now, offer_unsaved; the files are core/Unsaved
@@ -85,7 +90,7 @@ private:
 
     // ── zones ──────────────────────────────────────────────────────────────
     void build_header();                                         // zone
-    void build_body();                                           // zone: tree | tabs or welcome | preview, over the search panel; the status line
+    void build_body();                                           // zone: tree | tabs or welcome | preview, over the search or the build; the status line
     Glib::RefPtr<Gio::Menu> build_menu();                        // zone
 
     // ── bindings ───────────────────────────────────────────────────────────
@@ -95,6 +100,7 @@ private:
     void bind_folder();                                          // bindings: the tree and quick open
     void bind_edit();                                            // bindings: the editing keys, their bar and box
     void bind_find();                                            // bindings: the find bar and the search panel
+    void bind_build();                                           // bindings: the scripts' keys and their panel
     void bind_format();                                          // bindings: the key and the switches
     void bind_preview();                                         // bindings: the page and the text, each to the other
     void bind_disk();                                            // bindings: what looks at the disk again, and being told to stop
@@ -194,6 +200,16 @@ private:
                               const core::Finder& finder);       // find: one undo step
     std::optional<core::OpenText> open_text(const std::string& path);               // find: what a tab has for a file
 
+    // ── building ───────────────────────────────────────────────────────────
+    void find_project();                                         // build: what the open folder can be asked to do
+    void on_job(BuildPane::Kind kind);                           // build: Ctrl+Shift+B, and the buttons
+    void save_these_then(std::vector<TabPtr> tabs, Then then);   // build: `then` only if every one is saved
+    void on_problem(const core::Problem& p);                     // build: to its line, wherever that is by now
+    void on_built(const std::string& verdict);                   // build
+    void on_show_build();                                        // build: Ctrl+Shift+M
+    void close_build();                                          // build
+    void show_below(Gtk::Widget* which);                         // build: the search, the build or nothing
+
     // ── formatting ─────────────────────────────────────────────────────────
     void on_format();                                            // format: Ctrl+Shift+I
     void save_to(const TabPtr& tab, const std::string& path, Then then);        // format: first, if it is switched on; then write_to
@@ -248,6 +264,7 @@ private:
     widgets::Button     m_open_button;
     widgets::Button     m_save_button;
     widgets::Button     m_preview_button;
+    widgets::Button     m_build_button;
     widgets::MenuButton m_menu_button;
 
     widgets::Box        m_body;
@@ -256,7 +273,7 @@ private:
     FolderPane          m_tree;
     QuickOpenBox        m_quick;
     widgets::Stack      m_stack;        // "welcome" | "tabs"
-    widgets::Paned      m_split;        // what is above the search panel
+    widgets::Paned      m_split;        // what is above m_below
     widgets::Paned      m_pair;         // the stack | the preview
     PreviewPane         m_preview;
     WelcomePage         m_welcome;
@@ -265,7 +282,9 @@ private:
     FindBar             m_find;
     GoBar               m_go;           // there too, never both
     LanguageBox         m_language_box; // floats, as quick open does
+    widgets::Box        m_below;        // one of the next two
     SearchPane          m_search;
+    BuildPane           m_build;
     widgets::Box        m_status;
     widgets::Label      m_status_left;  // the path, or what say() said
     widgets::Label      m_status_place; // the caret
@@ -288,6 +307,8 @@ private:
     std::string         m_trouble;               // what is wrong with the palette, until it's mended
 
     std::shared_ptr<const core::Finder> m_finder;   // what the bar last looked for
+    core::Project       m_project;               // of the open folder
+    std::map<std::string, std::string> m_built;  // path -> the text that was built, of the files opened since
 
     std::vector<TabPtr> m_tabs;                  // as the strip shows them
     TabPtr              m_tab;                   // the one in front; null on the welcome page

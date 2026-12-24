@@ -201,6 +201,23 @@ void Shell::bind_find() {  // bindings
     m_text_side.add_controller(keys);
 }
 
+void Shell::bind_build() {  // bindings
+    using Kind = BuildPane::Kind;
+    add_action("build",        [this] { on_job(Kind::Build); });
+    add_action("selftest",     [this] { on_job(Kind::Selftest); });
+    add_action("install",      [this] { on_job(Kind::Install); });
+    add_action("build-stop",   [this] { m_build.halt(); });
+    add_action("next-problem", [this] { m_build.step(1); });
+    add_action("prev-problem", [this] { m_build.step(-1); });
+    add_action("show-build",   sigc::mem_fun(*this, &Shell::on_show_build));
+
+    m_build.on_job    = [this](Kind k) { on_job(k); };
+    m_build.on_go     = [this](const core::Problem& p) { on_problem(p); };
+    m_build.on_ended  = [this](const std::string& verdict) { on_built(verdict); };
+    m_build.on_say    = [this](const std::string& what) { say(what); };
+    m_build.on_closed = [this] { close_build(); };
+}
+
 void Shell::bind_format() {  // bindings
     add_action("format", sigc::mem_fun(*this, &Shell::on_format));
     for (const auto& f : core::formatters())
@@ -320,6 +337,7 @@ void Shell::bind_palettes() {  // bindings
         const bool painted = EditorPane::mix(p);
         for (const auto& t : m_tabs) t->pane.wear();
         m_preview.wear(p);
+        m_build.wear(p);
         const auto hard = core::palette_hard_to_read(p);
         if (!painted) say("The code's colours could not be written to ~/.cache/naomi");
         else if (hard.size() == 1) say(hard.front());

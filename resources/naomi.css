@@ -113,6 +113,20 @@ window.look .search-pane .was { background-color: @code_string; color: @code_gro
 window.look .search-pane .was.goes { background-color: transparent; color: @code_bad; text-decoration-line: line-through; }
 window.look .search-pane .now { color: @code_good; font-weight: 700; }
 
+/* Building: the scripts' buttons, what they said, and the errors in it. */
+window.look .build-pane { padding: 8px 10px; background-color: alpha(@code_ground, 0.35); color: @ground_text; }
+window.look .build-pane listview { background: @code_ground; color: @code_text; border-radius: 10px; padding: 4px; }
+window.look .build-pane listview > row { padding: 3px 8px; border-radius: 6px; background: transparent; color: @code_text; }
+window.look .build-pane listview > row:hover { background-color: @code_line; }
+window.look .build-pane listview > row:selected { background-color: @code_line; color: @code_text; }
+window.look .build-pane listview:focus-within > row:selected { outline: 1px solid @accent; outline-offset: -1px; }
+window.look .build-pane listview .dim, window.look .build-pane .where { color: @code_comment; }
+window.look .build-pane .kind { font-weight: 700; color: @code_type; }
+window.look .build-pane .kind.error { color: @code_bad; }
+window.look .build-pane .kind.warning { color: @code_string; }
+window.look .build-pane textview.output, window.look .build-pane textview.output > text { background-color: @code_ground; color: @code_text; }
+window.look .build-pane textview.output > text > selection { background-color: @code_selection; color: @code_selection_text; }
+
 /* The preview. What is on the page itself is preview/page.css. */
 window.look .preview { background-color: @code_ground; }
 window.look .preview-bar { padding: 5px 8px 5px 14px; background-color: @menu; color: @ground_text; font-size: 0.9em; }
