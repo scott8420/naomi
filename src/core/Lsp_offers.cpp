@@ -67,6 +67,10 @@ std::vector<Offer> read_offers(const json& result, const Lsp::Question& q, const
     if (!items.is_array()) return out;
     const Ruler ruler(text, units);
     std::vector<std::pair<std::string, Offer>> all;
+    // Asked for the members of something it doesn't know, clangd says whatever there is
+    // elsewhere: b.std::wifstream. A member needs no more than its name.
+    const auto before = ruler.byte_before(q.from);
+    const bool member = before == '.' || before == '>', inside = member || before == ':';
     for (const auto& i : items) {
         Offer o;
         const auto kind = number(i, "kind", 0);
@@ -85,6 +89,7 @@ std::vector<Offer> read_offers(const json& result, const Lsp::Question& q, const
             o.put = words(edit, "newText");
         }
         if (o.put.empty() || !one_line(o.put) || !read_extra(part(i, "additionalTextEdits"), ruler, q.from, o)) continue;
+        if ((inside && o.put.find("::") != o.put.npos) || (member && !o.adds.empty())) continue;
         o.name = words(i, "filterText");
         if (o.name.empty()) o.name = o.put;
         for (const std::string mark : {" ", "•"}) if (label.starts_with(mark)) label.erase(0, mark.size());   // clangd's: • adds an #include

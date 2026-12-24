@@ -125,7 +125,8 @@ void test_taking() {
 json range(int l1, int c1, int l2, int c2) { return {{"start", {{"line", l1}, {"character", c1}}}, {"end", {{"line", l2}, {"character", c2}}}}; }
 
 void test_reading() {
-    const std::string file = "/x/a.cpp", text = "#include <vector>\né😀; b.wi\n";   // characters: line 2 starts at 18; "wi" at 24
+    const std::string file = "/x/a.cpp";
+    std::string text = "#include <vector>\né😀; b.wi\n";   // characters: line 2 starts at 18; "wi" at 24
     const auto ask = [&](const json& items, U u = U::Utf8) {
         core::Lsp::Question q{Wish::Offers, file, 26, {}, {}, 24};
         return core::answer_in(json{{"id", 1}, {"result", items}}.dump(), q, u, "", [&](const std::string&) { return &text; }).offers;
@@ -147,9 +148,12 @@ void test_reading() {
     check("read: what is out of use", ask(json::array({item({{"deprecated", true}})})).at(0).old && ask(json::array({item({{"tags", {1}}})})).at(0).old);
 
     const auto extra = [&](const std::string& s, json r) { return item({{"label", "•width"}, {"additionalTextEdits", json::array({{{"newText", s}, {"range", std::move(r)}}})}}); };
+    const auto refused = [&](const char* what, const json& i) { check(std::string("read: refused, ") + what, ask(json::array({i})).empty()); };
+    refused("what isn't a member, after a dot", item({{"textEdit", {{"newText", "std::wifstream"}, {"range", range(1, 10, 1, 12)}}}}));
+    refused("a member that needs an #include", extra("#include <string>\n", range(1, 0, 1, 0)));
+    text[text.find("b.") + 1] = ' ';   // from here on it is a name of its own
     a = ask(json::array({extra("#include <string>\n", range(1, 0, 1, 0))}));
     check("read: an #include it needs", a.size() == 1 && a[0].adds == "#include <string>\n" && a[0].adds_at == 18 && a[0].shown == "width");
-    const auto refused = [&](const char* what, const json& i) { check(std::string("read: refused, ") + what, ask(json::array({i})).empty()); };
     refused("anything else it would add", extra("int x;\n", range(1, 0, 1, 0)));
     refused("two lines at once", extra("#include <a>\nint x;\n", range(1, 0, 1, 0)));
     refused("in the middle of a line", extra("#include <a>\n", range(1, 3, 1, 3)));

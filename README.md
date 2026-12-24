@@ -108,6 +108,21 @@ This is `clangd` too. To know the whole project it reads all of it once, which c
 minute or more, and keeps what it learned in `.cache/clangd/` in the project. Naomi keeps that
 out of git without touching your `.gitignore`. It can be deleted at any time.
 
+## Suggestions
+
+In C and C++ a list of what could come next opens after three letters of a name, after `.`, `->`
+and `::`, and in an `#include`. Type on and it narrows; it never gets in the way of `Enter`.
+
+| | |
+|---|---|
+| `Tab` | take the first, or the one you marked |
+| `Down`, `Up`, then `Enter` | mark one and take it |
+| `Esc` | not for this word |
+| `Ctrl+Space` | ask for it anywhere |
+
+A name whose header is missing brings its `#include` along, and the list says so first. `Ctrl+Z`
+takes back both. Settings has a switch; `Ctrl+Space` works without it.
+
 ## Building
 
 `Ctrl+Shift+B` saves the project's files and runs its `build.sh`; the panel also

@@ -47,6 +47,14 @@ public:
         m_chars = chars;
     }
     int chars() const { return m_chars; }
+    char byte_before(int at) const {   // on its line; 0 at the start of one
+        auto line = std::upper_bound(m_lines.begin(), m_lines.end(), at, [](int a, const auto& l) { return a < l.second; });
+        if (line == m_lines.begin()) return 0;
+        auto [i, chars] = *--line;
+        if (chars >= at) return 0;
+        for (; chars < at && i < m_text.size(); ++chars) do ++i; while (i < m_text.size() && !starts_char(m_text[i]));
+        return m_text[i - 1];
+    }
     struct Spot { int at = 0, line = 0; std::size_t byte = 0; };
     Spot spot(const json& position) const {
         const auto line = number(position, "line", 0), across = number(position, "character", 0);
