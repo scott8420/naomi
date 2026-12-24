@@ -116,9 +116,13 @@ void test_search() {
         check("replace: \\\\2 is not a group", f->replacement_trouble("\\\\2").empty() && f->replacement_trouble("\\1\\0").empty());
         std::vector<core::Edit> edits;
         check("replace: and then nothing is planned", !f->plan("aaa", "\\2", edits, why) && edits.empty());
-        check("edits: refused on another text", !core::apply_edits("abc", {{1, "x", "y"}}, out) && out == "as it was");
-        check("edits: refused past the end", !core::apply_edits("abc", {{9, "", "y"}}, out) && !core::apply_edits("abc", {{2, "cd", "y"}}, out));
-        check("edits: refused out of order", !core::apply_edits("abab", {{2, "a", "x"}, {0, "a", "x"}}, out));
+        // Named, not written in the call: newer GCCs warn (wrongly) about a
+        // temporary list inside && ("dangling pointer").
+        const std::vector<core::Edit> elsewhere{{1, "x", "y"}}, beyond{{9, "", "y"}}, over_the_end{{2, "cd", "y"}};
+        const std::vector<core::Edit> backwards{{2, "a", "x"}, {0, "a", "x"}};
+        check("edits: refused on another text", !core::apply_edits("abc", elsewhere, out) && out == "as it was");
+        check("edits: refused past the end", !core::apply_edits("abc", beyond, out) && !core::apply_edits("abc", over_the_end, out));
+        check("edits: refused out of order", !core::apply_edits("abab", backwards, out));
     }
 
     {   // Which files
