@@ -2,6 +2,7 @@
 
 #include "Log.hpp"
 #include "core/About.hpp"
+#include "core/Completion.hpp"
 #include "core/Languages.hpp"
 #include "core/TextFile.hpp"
 
@@ -538,10 +539,12 @@ bool EditorPane::Source::in_words(const GtkTextIter& line, const GtkTextIter& at
     GtkTextIter last = at;
     if (!gtk_text_iter_backward_char(&last)) return false;
     char* s = gtk_text_buffer_get_text(text(), &line, &at, TRUE);
-    const bool directive = *g_strchug(s) == '#';
+    const bool dollar = core::after_dollar(s);   // in a shell's string that is a name all the same
+    const std::string id = id_of(gtk_source_buffer_get_language(buffer));
+    const bool directive = *g_strchug(s) == '#' && id != "sh" && !id.starts_with("python");   // there it is a comment
     g_free(s);
     gtk_source_buffer_ensure_highlight(buffer, &line, &at);   // it is about a letter just typed
-    return !directive && (gtk_source_buffer_iter_has_context_class(buffer, &last, "comment") || gtk_source_buffer_iter_has_context_class(buffer, &last, "string"));
+    return !directive && (gtk_source_buffer_iter_has_context_class(buffer, &last, "comment") || (gtk_source_buffer_iter_has_context_class(buffer, &last, "string") && !(dollar && id == "sh")));
 }
 
 // ── Finding ────────────────────────────────────────────────────────────────

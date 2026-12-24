@@ -46,7 +46,7 @@ void LanguageHelp::follow(const std::vector<File>& files, const std::string& fol
         auto& doc = m_docs[path];
         doc.language = f->language;
         doc.report.server = core::server_for(f->language);
-        doc.report.flags = core::flags_file(path);
+        if (doc.report.server->flags) doc.report.flags = core::flags_file(path);
         doc.left_out = f->too_much;
         if (f->too_much) { doc.report.state = State::TooMuch; tell(path); continue; }
         start(*doc.report.server);
@@ -57,6 +57,9 @@ void LanguageHelp::follow(const std::vector<File>& files, const std::string& fol
         const bool needed = std::any_of(m_docs.begin(), m_docs.end(), [&](const auto& d) { return d.second.report.server->id == id; });
         if (!needed) { r.again.disconnect(); r.lsp.reset(); }
     }
+    // Another folder was opened: clangd goes by the file, the others by where they began.
+    for (const auto& s : core::servers())
+        if (const auto r = m_running.find(s.id); !s.flags && r != m_running.end() && r->second.lsp && r->second.folder != m_folder) restart(s);
 }
 
 void LanguageHelp::start(const core::Server& s) {
@@ -73,6 +76,39 @@ void LanguageHelp::start(const core::Server& s) {
     if (auto lg = log::get(log::Area::Io)) lg->info("{} starts", program);
     r.began = std::filesystem::file_time_type::clock::now();
     r.lsp = std::make_unique<core::Lsp>(std::move(c), m_folder, [this] { m_news.emit(); });
+    r.program = program;
+    r.folder = m_folder;
+    r.looked.reset();
+    look(s);
+}
+
+// Is what it needs there, and what has been written since?
+void LanguageHelp::look(const core::Server& s) {
+    auto& r = m_running[s.id];
+    if (!r.lsp || (s.needs.program.empty() && !s.told)) return;
+    r.look = r.looking.running();
+    if (r.look) return;
+    r.looking.start([s, program = r.program, folder = s.told ? m_folder : ""](const auto& stop) {
+        return Looked{core::has_needs(s, program, stop), core::files_written(folder, s.files, stop)};
+    }, [this, &s](Looked now) { has_looked(s, std::move(now)); });
+}
+
+void LanguageHelp::has_looked(const core::Server& s, Looked now) {
+    auto& r = m_running[s.id];
+    if (std::exchange(r.look, false)) { look(s); return; }   // it was about a moment ago, or another folder
+    if (!r.lsp) return;
+    const auto was = std::exchange(r.looked, std::move(now));
+    if (was && was->able != r.looked->able) { restart(s); return; }   // it looks only once itself
+    if (was && s.told)
+        if (auto news = core::changes(was->files, r.looked->files); !news.empty()) r.lsp->written(std::move(news));
+    if (r.looked->able || was) return;
+    for (auto& [path, doc] : m_docs) {
+        if (doc.report.server != &s || doc.report.state != State::Checked) continue;
+        doc.report.state = State::Unable;
+        doc.report.faults.clear();
+        tell(path, true);
+    }
+    if (m_unable.insert(s.id).second && on_unable) on_unable(s);
 }
 
 void LanguageHelp::restart(const core::Server& s) {
@@ -109,7 +145,7 @@ void LanguageHelp::give(const std::string& path, Doc& doc) {
     doc.version = ++m_version;
     r.lsp->show(path, doc.language, doc.version, std::move(text),
                 doc.report.flags.empty() ? core::guessed_command(*doc.report.server, doc.language, path) : std::vector<std::string>{});
-    if (doc.report.state != State::Checked && doc.report.state != State::Unknown) {
+    if (doc.report.state != State::Checked && doc.report.state != State::Unknown && doc.report.state != State::Unable) {
         doc.report.state = State::Checking;
         tell(path);
     }
@@ -137,12 +173,18 @@ void LanguageHelp::look_again() {
     // The server remembers what it was told, so it starts afresh.
     std::set<const core::Server*> afresh;
     for (auto& [path, doc] : m_docs) {
+        if (!doc.report.server->flags) continue;
         const auto now = core::flags_file(path);
         if (now.empty() != doc.report.flags.empty()) afresh.insert(doc.report.server);
         doc.report.flags = now;
     }
     for (const auto* s : afresh) restart(*s);
-    for (auto& [id, r] : m_running) if (r.lsp) r.lsp->look_again();
+    for (const auto& s : core::servers()) {
+        const auto r = m_running.find(s.id);
+        if (r == m_running.end() || !r->second.lsp) continue;
+        r->second.lsp->look_again();
+        look(s);
+    }
 }
 
 void LanguageHelp::try_again() {
@@ -172,10 +214,11 @@ void LanguageHelp::arrived() {
             auto& doc = it->second;
             if (std::exchange(r.fell, false) && on_say) on_say(doc.report.server->program + " stopped, so it was started again");
             const bool stale = doc.due;      // typed in since: the next ones will fit
-            const bool unknown = doc.report.flags.empty() && core::guess_failed(f.faults);
-            const State was = std::exchange(doc.report.state, unknown ? State::Unknown : State::Checked);
+            const bool unknown = doc.report.server->flags && doc.report.flags.empty() && core::guess_failed(f.faults);
+            const bool unable = r.looked && !r.looked->able;
+            const State was = std::exchange(doc.report.state, unknown ? State::Unknown : unable ? State::Unable : State::Checked);
             if (stale && was == doc.report.state) continue;
-            doc.report.faults = unknown ? std::vector<core::Fault>{} : std::move(f.faults);
+            doc.report.faults = unknown || unable ? std::vector<core::Fault>{} : std::move(f.faults);
             tell(f.path, !stale);
         }
         for (auto& a : r.lsp->answers()) answers.push_back(std::move(a));
@@ -265,9 +308,9 @@ void LanguageHelp::whole(Whole w) {
     const auto it = m_docs.find(m_whole.path);
     if (!m_whole.ready || it == m_docs.end()) { look_whole(); return; }
     m_whole_tick = Glib::signal_timeout().connect([this] { ++m_whole_ticks; look_whole(); return static_cast<bool>(m_whole.ready); }, 500);
-    const auto root = core::project_root(it->second.report.flags);
     const auto* server = it->second.report.server;
-    if (core::index_folder(it->second.report.flags).empty()) { m_whole_looked = true; look_whole(); return; }
+    const auto root = server->flags ? core::project_root(core::index_folder(it->second.report.flags).empty() ? "" : it->second.report.flags) : m_folder;
+    if (root.empty() || !server->remembers) { m_whole_looked = true; look_whole(); return; }
     std::set<std::string> known;
     for (const auto& [path, doc] : m_docs) if (doc.version > 0) known.insert(path);
     m_written.start([root, files = server->files, when = m_running[server->id].began, known](const auto& stop) {

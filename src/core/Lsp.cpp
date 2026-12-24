@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <set>
@@ -35,6 +36,8 @@ std::vector<Fault> read_faults(const json& all, const std::string& text, Units u
         f.severity = severity <= 1 ? Severity::Error : severity == 2 ? Severity::Warning : Severity::Note;
         // "This header isn't used directly" is an opinion, and no compiler's.
         if (f.code == "unused-includes" || f.code == "missing-includes") f.severity = Severity::Note;
+        // How it looks, or how long it is, neither.
+        if (const auto by = words(d, "source"); by == "pycodestyle" || by == "pydocstyle" || by == "mccabe") f.severity = Severity::Note;
         const auto from = ruler.spot(part(part(d, "range"), "start"));
         f.from = from.at;
         f.to = std::max(f.from, ruler.spot(part(part(d, "range"), "end")).at);
@@ -108,6 +111,7 @@ struct Lsp::Inside {
     std::map<std::string, Doc> docs;
     std::set<std::string>     closing;                   // the server has them, and shouldn't
     bool                      again = false;
+    std::vector<Change>       changed;                   // on the disk, and not yet said
     std::map<std::string, Found> results;
     std::map<Wish, std::pair<int, Question>> wishes;     // not yet asked
     std::vector<Answer>       answered;
@@ -117,6 +121,7 @@ struct Lsp::Inside {
     // The thread's own
     Frames                    frames;
     bool                      begun = false, ready = false;
+    bool                      names = false;             // it can say whether something can be renamed
     Units                     units = Units::Utf16;      // what LSP says if nobody asks
     long long                 next_id = 1;
     std::map<long long, Clock::time_point> owed;         // answers, and since when
@@ -179,11 +184,13 @@ std::string Lsp::Inside::more() {
     struct Going { std::string path; Doc doc; bool fresh; };
     std::vector<Going> going;
     std::set<std::string> shut, look;
+    std::vector<Change> disk;
     std::map<Wish, std::pair<int, Question>> wanted;
     {
         const std::lock_guard hold(lock);
         shut.swap(closing);
         wanted.swap(wishes);
+        disk.swap(changed);
         if (std::exchange(again, false)) for (const auto& [path, d] : docs) if (d.sent && !d.due) look.insert(path);
         for (auto& [path, d] : docs) {
             if (!d.due) continue;
@@ -204,6 +211,11 @@ std::string Lsp::Inside::more() {
         else
             say(out, "textDocument/didChange", {{"textDocument", {{"uri", uri}, {"version", g.doc.version}}},
                                                 {"contentChanges", json::array({{{"text", *g.doc.due}}})}});
+    }
+    if (!disk.empty()) {
+        json all = json::array();
+        for (const auto& c : disk) all.push_back({{"uri", file_uri(c.path)}, {"type", static_cast<int>(c.what)}});
+        say(out, "workspace/didChangeWatchedFiles", {{"changes", std::move(all)}});
     }
     // As if it had been saved: a server then sees whether what it includes has changed.
     for (const auto& path : look) say(out, "textDocument/didSave", {{"textDocument", {{"uri", file_uri(path)}}}});
@@ -228,6 +240,8 @@ void Lsp::Inside::put(std::string& out, int id, Question q) {
     }
     const auto text = a.texts.find(a.q.path);
     if (text == a.texts.end()) { answer(json(), a); return; }
+    // One that can't say takes any word: what comes of it is looked at closely anyway.
+    if (a.q.wish == Wish::Name && !names) { answer(word_at(a.q.at, *text->second, units), a); return; }
     out += frame(dumped({{"jsonrpc", "2.0"}, {"id", next_id}, {"method", method_of(a.q.wish)}, {"params", question(a.q, *text->second, units)}}));
     asked[next_id++] = std::move(a);
 }
@@ -283,6 +297,7 @@ void Lsp::Inside::read(const json& message) {
         const auto& can = part(part(message, "result"), "capabilities");
         std::string counts = words(can, "positionEncoding");
         if (counts.empty()) counts = words(part(message, "result"), "offsetEncoding");
+        names = part(part(can, "renameProvider"), "prepareProvider") == json(true);
         units = counts == "utf-8" ? Units::Utf8 : counts == "utf-32" ? Units::Utf32 : Units::Utf16;
         say(replies, "initialized", json::object());
         ready = true;
@@ -377,6 +392,14 @@ void Lsp::look_again() {
     {
         const std::lock_guard hold(m->lock);
         m->again = true;
+    }
+    m->talk->wake();
+}
+
+void Lsp::written(std::vector<Change> files) {
+    {
+        const std::lock_guard hold(m->lock);
+        m->changed.insert(m->changed.end(), std::make_move_iterator(files.begin()), std::make_move_iterator(files.end()));
     }
     m->talk->wake();
 }

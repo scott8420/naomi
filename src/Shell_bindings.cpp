@@ -266,6 +266,7 @@ void Shell::bind_help() {  // bindings
     m_help.text_of    = [this](const std::string& path) { const auto t = tab_of(path); return t ? t->pane.text() : std::string(); };
     m_help.on_news    = [this](const std::string& path, bool faults) { on_help_news(path, faults); };
     m_help.on_missing = [this](const core::Server& s) { help_missing(s); };
+    m_help.on_unable  = [this](const core::Server& s) { help_unable(s); };
     m_help.on_say     = [this](const std::string& what) { say(what); };
     // A git pull or a build in some terminal changes what a file includes.
     property_is_active().signal_changed().connect([this] { if (property_is_active()) m_help.look_again(); });

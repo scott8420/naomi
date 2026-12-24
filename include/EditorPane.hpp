@@ -89,9 +89,9 @@ public:
     void set_menu(const Glib::RefPtr<Gio::MenuModel>& extra);    // below the text's own, on a right click
 
     // ── what could be written next ─────────────────────────────────────────
-    // Is there a server that knows, and what makes it a moment to ask (Server::leads)?
+    // Is there a server that knows, and what makes it a moment to ask (Server::leads, letters)?
     // `by_itself`: while typing, or else only by complete().
-    void offer(const std::vector<std::string>& leads, bool able, bool by_itself);
+    void offer(const std::vector<std::string>& leads, const std::string& letters, bool able, bool by_itself);
     bool complete();                        // at the caret, now. false: there can't be a name here
     void set_offers(int from, const std::vector<core::Offer>& offers, bool ok);   // the answer to on_offer, however late
 
@@ -144,7 +144,7 @@ public:
     std::function<void(int at)> on_hover;   // the mouse rests on a name; set_hover answers. Only if check() is on
     std::function<bool(int at, int from)> on_offer;   // what fits the word from there to there? set_offers answers; false: it won't
     std::function<void()> on_no_offers;     // complete() found nothing
-    std::function<void(const std::string& line)> on_added;       // with one that was taken: its #include
+    std::function<void(const std::string& line)> on_added;       // with one that was taken: its #include or import
     std::function<void()> on_follow;        // Ctrl and a click on one: the caret is there now. The same
 
 private:

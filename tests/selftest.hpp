@@ -22,6 +22,7 @@ void test_terminal();      // test_terminal.cpp    whose a key is, where the she
 void test_git();           // test_git.cpp         the branch, the marks, the last commit's text; a repository that bites
 void test_compare();       // test_compare.cpp     two texts side by side; what is Plunk's
 void test_help();
+void test_languages();     // test_languages.cpp   Go, shell and Python, with their real servers
 void test_names();          // test_help.cpp        language servers: slow, wedged, crashed, and the real clangd
 void test_offers();         // test_offers.cpp      what could be written next: when, which, and what taking it writes
 int  fake_server(const std::string& mode);   // and what it talks to: this program again

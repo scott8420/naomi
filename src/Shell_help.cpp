@@ -20,11 +20,13 @@ namespace {
 constexpr std::size_t kFollowed = 3;
 
 std::string counted(int n, const std::string& what) { return std::to_string(n) + " " + what + (n == 1 ? "" : "s"); }
-std::string install(const core::Server& s) {
+std::string install(const std::string& program, const std::string& fedora, const std::string& debian, const std::string& arch) {
     std::string os;
     try { os = Glib::file_get_contents("/etc/os-release"); } catch (const Glib::Error&) {}
-    return core::install_line({s.id, s.title, {}, s.program, s.fedora, s.debian, s.arch}, os);
+    return core::install_line({program, {}, {}, program, fedora, debian, arch}, os);
 }
+std::string install(const core::Server& s) { return install(s.program, s.fedora, s.debian, s.arch); }
+std::string install(const core::Server::Needs& n) { return install(n.program, n.fedora, n.debian, n.arch); }
 }  // namespace
 
 bool Shell::checks_typing() const {  // help: the switch
@@ -51,7 +53,7 @@ void Shell::follow_help() {  // help
         const bool can = on && !t->doc.path.empty() && core::server_for(language);
         t->pane.check(can);
         const auto* server = can ? core::server_for(language) : nullptr;
-        t->pane.offer(server ? server->leads : std::vector<std::string>{}, can, offers_typing());
+        t->pane.offer(server ? server->leads : std::vector<std::string>{}, server ? server->letters : "", can, offers_typing());
         if (!can) t->pane.set_faults({});
         const auto seen = std::find_if(m_looked_at.begin(), m_looked_at.end(), [&](const auto& w) { return w.lock() == t; });
         if (can && seen - m_looked_at.begin() < static_cast<std::ptrdiff_t>(kFollowed)) files.push_back({t->doc.path, language, t->pane.plain()});
@@ -83,11 +85,12 @@ void Shell::paint_help() {  // help: in the status line
             const auto [errors, warnings] = m_tab->pane.faults();
             text = errors + warnings == 0 ? "No errors" : (errors ? counted(errors, "error") : "") + (errors && warnings ? ", " : "") + (warnings ? counted(warnings, "warning") : "");
             more = errors + warnings == 0 ? "As far as " + server + " can tell" : "Click for the next one (Ctrl+F8)";
-            more += r->flags.empty() ? ". It is guessing how this file is built: there is no compile_commands.json" : ". It knows how this is built from " + with_tilde(r->flags);
+            if (r->server->flags) more += r->flags.empty() ? ". It is guessing how this file is built: there is no compile_commands.json" : ". It knows how this is built from " + with_tilde(r->flags);
             break;
         }
         case State::Unknown: more = server + " doesn't know how this file is built. Click to read more"; break;
         case State::Missing: more = server + " is not installed. Click to read more"; break;
+        case State::Unable: more = server + " finds errors with " + r->server->needs.program + ", which is not installed. Click to read more"; break;
         case State::Stopped: more = server + " kept stopping. Click to try again\n" + r->why; break;
         case State::TooMuch: more = "This file is too big, or its lines are too long"; break;
     }
@@ -109,6 +112,9 @@ void Shell::on_help_asked() {  // help: a click on it in the status line
     }
     if (r->state == State::Missing)
         offer_line(s.program + " is not installed", "Naomi marks errors in " + s.title + " with it while you type, and never installs anything itself.", install(s));
+    if (r->state == State::Unable)
+        offer_line(s.needs.program + " is not installed", s.program + " finds the errors in " + s.title + " with it, and without it says that there are none. "
+                   "Naomi never installs anything itself.", install(s.needs));
     if (r->state == State::Unknown)
         offer_line(s.program + " doesn't know how “" + core::doc_display_name(m_tab->doc) + "” is built",
                    "It can't find a header that this file includes, so most of what it would mark isn't wrong. The compiler's flags are in a file called "
@@ -133,6 +139,11 @@ void Shell::on_step_fault(int by) {  // help: Ctrl+F8
 void Shell::help_missing(const core::Server& s) {  // help: once
     const auto line = install(s);
     say(s.program + " is not installed, so errors aren't marked" + (line.empty() ? "" : ". This installs it: " + line));
+}
+
+void Shell::help_unable(const core::Server& s) {  // help: once, too
+    const auto line = install(s.needs);
+    say(s.needs.program + " is not installed, so errors in " + s.title + " aren't marked" + (line.empty() ? "" : ". This installs it: " + line));
 }
 
 }  // namespace naomi

@@ -289,6 +289,7 @@ private:
     void on_help_asked();                                        // help: a click on that
     void on_step_fault(int by);                                  // help: Ctrl+F8
     void help_missing(const core::Server& s);                    // help
+    void help_unable(const core::Server& s);                     // help: nor what it needs
 
     // ── names in the code ─────────────────────────────────────────────────────
     bool knows_names();                                          // names: is there a server for the tab in front? Says so if not

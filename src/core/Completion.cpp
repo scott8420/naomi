@@ -42,7 +42,7 @@ std::optional<std::string_view> path_in_include(std::string_view line) {
 bool starts_part(std::string_view name, std::size_t i) {
     if (i == 0) return true;
     const char a = name[i - 1], b = name[i];
-    return a == '_' || a == ':' || (upper(b) && !upper(a)) || (upper(b) && i + 1 < name.size() && lower(name[i + 1])) || (digit(b) && !digit(a));
+    return a == '_' || a == ':' || a == '-' || (upper(b) && !upper(a)) || (upper(b) && i + 1 < name.size() && lower(name[i + 1])) || (digit(b) && !digit(a));
 }
 
 // Each letter goes on from the last or starts another part, from the first one on; or
@@ -66,13 +66,14 @@ bool by_parts(std::string_view name, std::string_view typed) {
 }
 }  // namespace
 
-std::optional<Wanted> wanted_at(std::string_view before, const std::vector<std::string>& leads) {
+std::optional<Wanted> wanted_at(std::string_view before, const std::vector<std::string>& leads, std::string_view more) {
     if (const auto path = path_in_include(before)) return Wanted{letters(path->substr(path->rfind('/') + 1)), true};
 
     std::size_t from = before.size();
-    while (from > 0 && in_name(before[from - 1])) --from;
+    while (from > 0 && (in_name(before[from - 1]) || more.find(before[from - 1]) != more.npos)) --from;
     const auto word = before.substr(from), rest = before.substr(0, from);
-    if (!word.empty() && digit(word[0])) return std::nullopt;
+    // Nor an option, "--all": to know those, a shell's server runs the command it is for.
+    if (!word.empty() && (digit(word[0]) || !in_name(word[0]))) return std::nullopt;
     Wanted w{letters(word), letters(word) >= kFew};
     for (const auto& lead : leads) {
         if (lead.empty() || !rest.ends_with(lead)) continue;
@@ -82,9 +83,26 @@ std::optional<Wanted> wanted_at(std::string_view before, const std::vector<std::
             const auto what = before.substr(number, from - 1 - number);
             if (!what.empty() && (digit(what.front()) || what.back() == '.')) return std::nullopt;
         }
+        if (lead[0] == '$' && !after_dollar(before)) continue;
         w.now = true;
     }
     return w;
+}
+
+bool after_dollar(std::string_view before) {
+    while (!before.empty() && in_name(before.back())) before.remove_suffix(1);
+    if (before.ends_with('{')) before.remove_suffix(1);
+    if (!before.ends_with('$')) return false;
+    before.remove_suffix(1);
+    char in = 0;                             // the quotes it is in: '$x' is only itself, and so is \$x
+    bool as_is = false;
+    for (const char c : before) {
+        if (as_is) { as_is = false; continue; }
+        if (c == '\\' && in != '\'') as_is = true;
+        else if (in == 0 && (c == '"' || c == '\'')) in = c;
+        else if (c == in) in = 0;
+    }
+    return in != '\'' && !as_is;
 }
 
 int fits(std::string_view name, std::string_view typed) {
@@ -125,6 +143,7 @@ Taken taken(const Offer& o, std::string_view before, std::string_view after) {
     // A function is called, unless it is only named: &Shell::on_new, using std::sort.
     if (o.kind != OfferKind::Function || !o.more.starts_with('(') || (!after.empty() && (after[0] == '(' || in_name(after[0])))) return t;
     if (trimmed(before).starts_with("using ") || trimmed(before).starts_with("#")) return t;
+    if (trimmed(before).starts_with("from ") || trimmed(before).starts_with("import ")) return t;   // Python's
     auto lead = before;
     while (!lead.empty() && (in_name(lead.back()) || lead.back() == ':')) lead.remove_suffix(1);
     if (lead.ends_with('&') && !lead.ends_with("&&")) return t;

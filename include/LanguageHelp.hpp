@@ -10,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -34,6 +35,7 @@ public:
         Checked,        // faults are what is wrong with it
         Unknown,        // nobody knows how it is built, so what is wrong can't be told
         Missing,        // the server isn't installed
+        Unable,         // it runs, but what it finds errors with isn't installed (Server::needs)
         Stopped,        // it kept falling over
         TooMuch,
     };
@@ -77,9 +79,14 @@ public:
     // It is told in the middle of things: paint, and call nothing here but of().
     std::function<void(const std::string& path, bool faults)> on_news;
     std::function<void(const core::Server&)> on_missing;            // once for each
+    std::function<void(const core::Server&)> on_unable;             // the same, of what it needs
     std::function<void(const std::string&)> on_say;
 
 private:
+    struct Looked {                          // at the disk, on a thread
+        bool          able = true;           // Server::needs
+        core::Written files;                 // for one that is told of them
+    };
     struct Running {
         std::unique_ptr<core::Lsp> lsp;      // null: not needed, or waiting to be started again
         core::Falls                falls;
@@ -87,6 +94,10 @@ private:
         std::string                why;      // it was given up, and that is why
         bool                       fell = false;       // to be said once it runs again
         std::filesystem::file_time_type began;         // what was written after that, it may not know
+        std::string                program, folder;    // what it was started with
+        std::optional<Looked>      looked;             // since it was started
+        bool                       look = false;       // again, once this one is done
+        OnThread<Looked>           looking;
     };
     struct Doc {
         std::string language;
@@ -99,6 +110,8 @@ private:
 
     void start(const core::Server& s);
     void restart(const core::Server& s);
+    void look(const core::Server& s);
+    void has_looked(const core::Server& s, Looked now);
     void hand_over(core::Lsp::Answer a);
     void unanswered(const core::Server& s);              // it won't answer any more
     void look_whole();
@@ -113,7 +126,7 @@ private:
     std::map<std::string, Doc>     m_docs;
     std::string                    m_folder;
     int                            m_version = 0;
-    std::set<std::string>          m_missing;            // servers it has been said of
+    std::set<std::string>          m_missing, m_unable;  // servers it has been said of
     sigc::connection               m_soon;
     std::map<core::Lsp::Wish, std::pair<int, std::string>> m_asked;   // the answers to come: id and path
     Whole                          m_whole;

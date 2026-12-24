@@ -145,7 +145,7 @@ void OfferBox::paint() {
     if (n == 0) return;
     const auto& o = *m_offers[static_cast<std::size_t>(std::max(m_marked, 0))];
     std::string words = o.shown.size() + o.more.size() + o.type.size() > 58 ? o.shown + o.more : "";   // it may be cut short in its row
-    for (const auto& s : {o.words, o.adds.empty() ? "" : "Adds " + o.adds.substr(0, o.adds.size() - 1)})
+    for (const auto& s : {o.words, o.adds.empty() ? "" : "Adds " + o.adds_what})
         if (!s.empty()) words += (words.empty() ? "" : "\n") + s;
     m_words.set_text(words);
     m_words.set_visible(!words.empty());

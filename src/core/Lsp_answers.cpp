@@ -28,9 +28,31 @@ std::string reason(const json& error) {
     return s;
 }
 
+// Asked for plain words, some servers send Markdown all the same. A line of it at a
+// time: what it says stays, and the marks around it go, but not inside a fence.
+std::string unmarked(const std::string& s) {
+    std::string out;
+    bool code = false;
+    for (std::size_t at = 0; at < s.size();) {
+        const auto end = std::min(s.find('\n', at), s.size());
+        std::string line = s.substr(at, end - at);
+        at = end + 1;
+        if (line.starts_with("```")) { code = !code; continue; }
+        for (const std::string mark : {"**", "`", "*"})
+            for (auto a = line.find(mark); !code && a != line.npos; a = line.find(mark, a)) {
+                const auto b = line.find(mark, a + mark.size());
+                if (b == line.npos) break;
+                line.erase(b, mark.size()).erase(a, mark.size());
+                a = b - mark.size();
+            }
+        out += line + "\n";
+    }
+    return out;
+}
+
 std::string hover_words(const json& contents) {
     if (contents.is_string()) return contents.get<std::string>();
-    if (contents.is_object()) return words(contents, "value");
+    if (contents.is_object()) return words(contents, "kind") == "markdown" ? unmarked(words(contents, "value")) : words(contents, "value");
     std::string out;
     if (contents.is_array())
         for (const auto& c : contents)
@@ -47,14 +69,17 @@ std::string cut_short(std::string s) {
 }
 
 // Places, before anybody has looked at the files they are in.
-struct Range { const json* range = nullptr; };
+struct Range {
+    const json* range = nullptr;
+    std::string put;                         // of a rename: what goes there
+};
 using Ranges = std::map<std::string, std::vector<Range>, decltype(&name_before)>;
 
 void add_place(const json& p, Ranges& out) {
     const bool link = p.is_object() && p.contains("targetUri");
     const auto path = path_in(words(p, link ? "targetUri" : "uri"));
     const auto& range = part(p, link ? "targetSelectionRange" : "range");
-    if (!path.empty() && range.is_object()) out[path].push_back({&range});
+    if (!path.empty() && range.is_object()) out[path].push_back({&range, {}});
 }
 
 struct Texts {
@@ -67,14 +92,55 @@ struct Texts {
     }
 };
 
-// Each file's places, in order; the same one twice is one. False: two overlap.
-bool lay_out(const std::string& text, Units units, const std::vector<Range>& ranges, FileHits& out) {
+bool in_word(char c) {
+    const auto u = static_cast<unsigned char>(c);
+    return u == '_' || u >= 0x80 || (u >= '0' && u <= '9') || (u >= 'A' && u <= 'Z') || (u >= 'a' && u <= 'z');
+}
+// `word` at `at` in `text`, and no part of a longer one.
+bool whole_word(const std::string& text, std::size_t at, const std::string& word) {
+    const auto end = at + word.size();
+    return text.compare(at, word.size(), word) == 0 && (at == 0 || !in_word(text[at - 1])) && (end >= text.size() || !in_word(text[end]));
+}
+
+std::vector<Match> spans(const std::string& text, Units units, const std::vector<Range>& ranges) {
     const Ruler ruler(text, units);
     std::vector<Match> all;
     for (const auto& r : ranges) {
         const auto a = ruler.spot(part(*r.range, "start")).byte, b = ruler.spot(part(*r.range, "end")).byte;
         all.push_back({a, std::max(a, b), {}});
     }
+    return all;
+}
+
+// Some give all of a function for where it is defined: only its name is meant.
+void name_only(const std::string& text, const std::string& name, std::vector<Match>& all) {
+    for (auto& m : all) {
+        const auto end = std::min(text.find('\n', m.begin), text.size());
+        m.end = std::min(m.end, end);
+        for (auto at = name.empty() ? text.npos : text.find(name, m.begin); at < m.end; at = text.find(name, at + 1))
+            if (whole_word(text, at, name)) { m.begin = at; m.end = at + name.size(); break; }
+    }
+}
+
+// Some send all of a file anew for a rename. Where in `old` do the words stand that make
+// it `fresh`? Nothing: it isn't only `was` that has become `now`.
+std::optional<std::vector<std::size_t>> renamed_in(const std::string& old, std::string fresh, const std::string& was, const std::string& now) {
+    std::erase(fresh, '\r');                  // as Naomi has every text
+    std::vector<std::size_t> out;
+    std::size_t i = 0, k = 0;
+    while (i < old.size()) {
+        if (whole_word(old, i, was) && whole_word(fresh, k, now)) {
+            out.push_back(i);
+            i += was.size();
+            k += now.size();
+        } else if (k < fresh.size() && old[i] == fresh[k]) { ++i; ++k; }
+        else return std::nullopt;
+    }
+    return k == fresh.size() ? std::optional(out) : std::nullopt;
+}
+
+// Each file's places, in order; the same one twice is one. False: two overlap.
+bool lay_out(const std::string& text, std::vector<Match> all, FileHits& out) {
     std::sort(all.begin(), all.end(), [](const Match& a, const Match& b) { return std::pair(a.begin, a.end) < std::pair(b.begin, b.end); });
     all.erase(std::unique(all.begin(), all.end(), [](const Match& a, const Match& b) { return a.begin == b.begin && a.end == b.end; }), all.end());
     for (std::size_t i = 1; i < all.size(); ++i) if (all[i].begin < all[i - 1].end) return false;
@@ -87,7 +153,7 @@ std::string shown_as(const std::string& path, const std::string& folder) {
     return !folder.empty() && path != folder && is_inside(path, folder) ? path.substr(folder.ends_with('/') ? folder.size() : folder.size() + 1) : path;
 }
 
-void read_places(const json& result, Units units, const std::string& folder, const TextOf& text_of, Lsp::Answer& out) {
+void read_places(const json& result, Units units, const std::string& folder, const TextOf& text_of, const std::string& name, Lsp::Answer& out) {
     Ranges places(&name_before);
     if (result.is_array()) for (const auto& p : result) add_place(p, places);
     else add_place(result, places);
@@ -97,8 +163,10 @@ void read_places(const json& result, Units units, const std::string& folder, con
         f.path = path;
         f.shown = shown_as(path, folder);
         const auto* text = texts.of(path);
+        auto all = text ? spans(*text, units, ranges) : std::vector<Match>{};
+        if (text) name_only(*text, name, all);
         // Overlapping ones are no trouble to look at: the first of them will do.
-        if (!text || (!lay_out(*text, units, ranges, f) && !lay_out(*text, units, {ranges.front()}, f))) out.unread += static_cast<int>(ranges.size());
+        if (!text || (!lay_out(*text, all, f) && !lay_out(*text, {all.front()}, f))) out.unread += static_cast<int>(ranges.size());
         else out.files.push_back(std::move(f));
     }
     out.ok = true;
@@ -113,8 +181,8 @@ void read_rename(const json& result, const Lsp::Question& q, Units units, const 
         const auto path = path_in(uri);
         if (path.empty() || !edits.is_array()) return false;
         for (const auto& e : edits) {
-            if (!part(e, "range").is_object() || words(e, "newText") != q.now) return false;
-            places[path].push_back({&part(e, "range")});
+            if (!part(e, "range").is_object()) return false;
+            places[path].push_back({&part(e, "range"), words(e, "newText")});
         }
         return true;
     };
@@ -126,6 +194,7 @@ void read_rename(const json& result, const Lsp::Question& q, Units units, const 
     if (!plain) { refuse("It would change more than the name"); return; }
     if (q.was.empty() || q.now.empty() || places.empty()) { refuse("It found nothing to change"); return; }
 
+    const std::string stale = " isn't as it was when it was read: save it, and try again";
     Texts texts{text_of, {}};
     for (const auto& [path, ranges] : places) {
         const std::string name = "“" + fs::path(path).filename().string() + "”";
@@ -134,17 +203,23 @@ void read_rename(const json& result, const Lsp::Question& q, Units units, const 
         f.shown = shown_as(path, folder);
         const auto* text = texts.of(path);
         if (!text) { refuse(name + " can't be read"); return; }
-        const auto in_word = [&](std::size_t i) {
-            const auto c = static_cast<unsigned char>((*text)[i]);
-            return c == '_' || c >= 0x80 || (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
-        };
-        const bool good = lay_out(*text, units, ranges, f) && std::all_of(f.hits.begin(), f.hits.end(), [&](const Hit& h) {
-            const auto end = h.at + h.was.size();
-            return h.was == q.was && (h.at == 0 || !in_word(h.at - 1)) && (end >= text->size() || !in_word(end));
-        });
-        if (!good) { refuse(name + " isn't as it was when it was read: save it, and try again"); return; }
+        const auto all = spans(*text, units, ranges);
+        std::vector<Match> only;
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            if (ranges[i].put == q.now) { only.push_back(all[i]); continue; }
+            const auto old = text->substr(all[i].begin, all[i].end - all[i].begin);
+            const auto at = renamed_in(old, ranges[i].put, q.was, q.now);
+            // A long one is about the whole file, which is another than it read.
+            if (!at) { refuse(old.find('\n') == old.npos ? "It would change more than the name" : name + stale); return; }
+            for (const auto a : *at) only.push_back({all[i].begin + a, all[i].begin + a + q.was.size(), {}});
+        }
+        if (only.empty()) continue;
+        const bool good = lay_out(*text, std::move(only), f) &&
+                          std::all_of(f.hits.begin(), f.hits.end(), [&](const Hit& h) { return h.was == q.was && whole_word(*text, h.at, q.was); });
+        if (!good) { refuse(name + stale); return; }
         out.files.push_back(std::move(f));
     }
+    if (out.files.empty()) { refuse("It found nothing to change"); return; }
     out.ok = true;
 }
 }  // namespace
@@ -159,6 +234,17 @@ const char* method_of(Lsp::Wish w) {
         case Lsp::Wish::Offers:     return "textDocument/completion";
     }
     return "";
+}
+
+json word_at(int at, const std::string& text, Units units) {
+    const Ruler ruler(text, units);
+    const auto here = ruler.spot(ruler.position(at)).byte;
+    auto from = here, to = here;
+    while (from > 0 && in_word(text[from - 1])) --from;
+    while (to < text.size() && in_word(text[to])) ++to;
+    if (from == to || (text[from] >= '0' && text[from] <= '9')) return {{"result", nullptr}};
+    const auto letters = [&](std::size_t a, std::size_t b) { return static_cast<int>(std::count_if(text.begin() + static_cast<std::ptrdiff_t>(a), text.begin() + static_cast<std::ptrdiff_t>(b), starts_char)); };
+    return {{"result", {{"start", ruler.position(at - letters(from, here))}, {"end", ruler.position(at + letters(here, to))}}}};
 }
 
 json question(const Lsp::Question& q, const std::string& text, Units units) {
@@ -198,7 +284,17 @@ void read_answer(const json& message, const Lsp::Question& q, Units units, const
             if (const auto* text = text_of ? text_of(q.path) : nullptr) out.offers = read_offers(result, q, *text, units);
             out.ok = true;
             return;
-        case Lsp::Wish::Definition: case Lsp::Wish::Uses: read_places(result, units, folder, text_of, out); return;
+        case Lsp::Wish::Definition: case Lsp::Wish::Uses: {
+            std::string name;
+            if (const auto* text = text_of ? text_of(q.path) : nullptr)
+                if (const auto all = part(word_at(q.at, *text, units), "result"); all.is_object()) {
+                    const Ruler ruler(*text, units);
+                    const auto a = ruler.spot(part(all, "start")).byte;
+                    name = text->substr(a, ruler.spot(part(all, "end")).byte - a);
+                }
+            read_places(result, units, folder, text_of, name, out);
+            return;
+        }
     }
 }
 

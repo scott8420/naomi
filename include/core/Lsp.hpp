@@ -69,6 +69,7 @@ public:
     void show(const std::string& path, const std::string& language, int version, std::string text, std::vector<std::string> command = {});
     void hide(const std::string& path);      // it is closed: no more about it
     void look_again();                       // files on the disk may have changed: headers, say
+    void written(std::vector<Change> files);         // and these have (Server::told)
 
     // About the text last shown. A newer question takes the place of an older one like
     // it, which is then never answered. Gives its id.

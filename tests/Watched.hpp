@@ -25,8 +25,8 @@ struct Watched {
     int news = 0;
     std::unique_ptr<core::Lsp> lsp;
 
-    Watched(core::Command c, std::chrono::milliseconds patience) {
-        lsp = std::make_unique<core::Lsp>(std::move(c), "/tmp", [this] {
+    Watched(core::Command c, std::chrono::milliseconds patience, const std::string& folder = "/tmp") {
+        lsp = std::make_unique<core::Lsp>(std::move(c), folder, [this] {
             const std::lock_guard hold(lock);
             ++news;
             rung.notify_all();

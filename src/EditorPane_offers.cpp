@@ -34,9 +34,10 @@ std::string text_between(GtkTextBuffer* b, const GtkTextIter& from, const GtkTex
 EditorPane::Source::Offering::Offering() = default;
 EditorPane::Source::Offering::~Offering() = default;
 
-void EditorPane::offer(const std::vector<std::string>& leads, bool able, bool by_itself) {
+void EditorPane::offer(const std::vector<std::string>& leads, const std::string& letters, bool able, bool by_itself) {
     auto& o = m->offers;
     o.leads = leads;
+    o.letters = letters;
     o.able = able;
     o.by_itself = by_itself;
     if (!able) end_offers();
@@ -67,7 +68,7 @@ bool EditorPane::complete() {   // Ctrl+Space
     auto& o = m->offers;
     GtkTextIter caret = m->caret(), line = caret;
     gtk_text_iter_set_line_offset(&line, 0);
-    const auto wanted = core::wanted_at(text_between(m->text(), line, caret), o.leads);
+    const auto wanted = core::wanted_at(text_between(m->text(), line, caret), o.leads, o.letters);
     if (!o.able || !wanted) return false;
     gtk_text_iter_backward_chars(&caret, wanted->length);
     begin_offers(caret, true);
@@ -83,7 +84,7 @@ void EditorPane::look_at_offers() {
     GtkTextIter caret = m->caret(), line = caret, start = caret;
     gtk_text_iter_set_line_offset(&line, 0);
     const bool here = changed && o.able && gtk_widget_has_focus(GTK_WIDGET(m->view)) && !gtk_text_buffer_get_has_selection(m->text());
-    const auto wanted = here ? core::wanted_at(text_between(m->text(), line, caret), o.leads) : std::nullopt;
+    const auto wanted = here ? core::wanted_at(text_between(m->text(), line, caret), o.leads, o.letters) : std::nullopt;
     if (!wanted) { end_offers(); return; }
     gtk_text_iter_backward_chars(&start, wanted->length);
     GtkTextIter was = start;
@@ -202,11 +203,11 @@ void EditorPane::take_offer(int which) {
     if (!gtk_text_iter_ends_line(&line_end)) gtk_text_iter_forward_to_line_end(&line_end);
     const auto t = core::taken(offer, text_between(m->text(), line, start), text_between(m->text(), end, line_end));
     const int from = gtk_text_iter_get_offset(&start);
-    const bool adds = !offer.adds.empty() && offer.adds_at <= from;
+    const bool adds = !offer.adds.empty() && offer.adds_at + offer.adds_over <= from;
     const Still s = still();
 
     o.busy = true;
-    gtk_text_buffer_begin_user_action(m->text());   // one Ctrl+Z, the #include with it
+    gtk_text_buffer_begin_user_action(m->text());   // one Ctrl+Z, the #include or import with it
     gtk_text_iter_forward_chars(&end, t.over);
     gtk_text_buffer_delete(m->text(), &start, &end);
     gtk_text_buffer_insert(m->text(), &start, t.put.c_str(), static_cast<int>(t.put.size()));
@@ -218,13 +219,16 @@ void EditorPane::take_offer(int which) {
     }
     if (adds) {
         gtk_text_buffer_get_iter_at_offset(m->text(), &start, offer.adds_at);
+        GtkTextIter over = start;
+        gtk_text_iter_forward_chars(&over, offer.adds_over);
+        gtk_text_buffer_delete(m->text(), &start, &over);
         gtk_text_buffer_insert(m->text(), &start, offer.adds.c_str(), static_cast<int>(offer.adds.size()));
     }
     gtk_text_buffer_end_user_action(m->text());
     o.busy = false;
     if (adds) hold(s); else show_caret();
     focus_text();
-    if (adds && on_added) on_added(offer.adds.substr(0, offer.adds.size() - 1));
+    if (adds && on_added) on_added(offer.adds_what);
     if (offer.kind == core::OfferKind::File && t.put.ends_with('/')) {   // a folder: and what is in it?
         const GtkTextIter caret = m->caret();
         begin_offers(caret, false);

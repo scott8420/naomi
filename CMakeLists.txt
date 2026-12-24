@@ -90,6 +90,7 @@ add_executable(naomi_selftest
     tests/test_help.cpp
     tests/test_names.cpp
     tests/test_offers.cpp
+    tests/test_languages.cpp
     tests/test_info.cpp
     tests/test_edit.cpp
     tests/test_preview.cpp

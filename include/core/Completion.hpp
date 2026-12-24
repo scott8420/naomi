@@ -24,8 +24,10 @@ struct Offer {
     std::string type;                        // what it is, or gives back
     std::string words;                       // its comment
     std::string put;                         // what is written in the word's place
-    std::string adds;                        // a line that is needed too: "#include <string>\n"; "" for none
+    std::string adds;                        // lines that are needed too: "#include <string>\n"; "" for none
     int         adds_at = 0;                 // and where: characters from the start of the text, before the word
+    int         adds_over = 0;               // characters there that go: lines that are in `adds` again
+    std::string adds_what;                   // in a word or two, for people: "#include <string>"
     int         others = 0;                  // of the same name, with other arguments
     bool        old = false;                 // its author says not to use it any more
     bool operator==(const Offer&) const = default;
@@ -36,9 +38,12 @@ struct Wanted {
     int  length = 0;                         // of what is written of it already: characters before the caret
     bool now = false;                        // is this a moment to offer something, without being asked?
 };
-// `before`: the line, up to the caret. `leads`: what a name is awaited after (Server::leads).
+// `before`: the line, up to the caret. `leads`: what a name is awaited after (Server::leads);
+// `letters`: what else it may have in it (Server::letters).
 // Nothing: no name can come here, as inside a number.
-std::optional<Wanted> wanted_at(std::string_view before, const std::vector<std::string>& leads);
+std::optional<Wanted> wanted_at(std::string_view before, const std::vector<std::string>& leads, std::string_view letters = {});
+// Is that a shell's "$NAME", which means something inside a string, too?
+bool after_dollar(std::string_view before);
 
 // ── Which ──────────────────────────────────────────────────────────────────
 // Does `typed` fit: 0 it starts like that, 1 but for capitals, 2 the letters start its

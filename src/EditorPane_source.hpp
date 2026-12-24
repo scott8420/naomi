@@ -61,6 +61,7 @@ struct EditorPane::Source {
         Offering();
         ~Offering();
         std::vector<std::string> leads;
+        std::string letters;
         bool able = false, by_itself = true;    // there is a server; without being asked, too
         bool open = false;              // there is a word, from `start` to the caret, that names are looked for to
         bool asked = false;             // by Ctrl+Space

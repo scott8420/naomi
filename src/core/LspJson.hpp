@@ -102,6 +102,8 @@ private:
 // ── Lsp_answers.cpp ────────────────────────────────────────────────────────
 json question(const Lsp::Question& q, const std::string& text, Units units);    // its "params"
 const char* method_of(Lsp::Wish w);
+// As a server would answer Wish::Name, from the text alone: the word there, or none.
+json word_at(int at, const std::string& text, Units units);
 // Lsp_offers.cpp: `result` of such an answer, about `text`.
 std::vector<Offer> read_offers(const json& result, const Lsp::Question& q, const std::string& text, Units units);
 // `message`: the whole answer. What is in a file: from `text_of`, or else from the disk.

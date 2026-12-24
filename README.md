@@ -10,7 +10,7 @@ one CSS file.
   the app repaints.
 
 **Status:** it opens files and a folder, colours them, saves them safely, finds
-and replaces, goes to definitions and renames in C and C++, formats, builds, has a terminal, marks what changed in git, wears a palette, shows Markdown, HTML and SVG beside the text,
+and replaces, goes to definitions and renames in C, C++, Go, Python and shell scripts, formats, builds, has a terminal, marks what changed in git, wears a palette, shows Markdown, HTML and SVG beside the text,
 and keeps what you haven't saved through a crash.
 
 ## The folder
@@ -77,9 +77,19 @@ or not.
 
 ## Errors while you type
 
-In C and C++ they are underlined, with a dot beside the line. Rest the mouse on one to read
-it; `Ctrl+F8` goes to the next. This needs `clangd` (Fedora: `sudo dnf install
-clang-tools-extra`), and Naomi says so if it isn't there.
+They are underlined, with a dot beside the line. Rest the mouse on one to read it; `Ctrl+F8`
+goes to the next. Each language has a program that knows it. All are optional, each works
+without the others, and Naomi says so if one isn't there:
+
+| | | Fedora |
+|---|---|---|
+| C, C++ | `clangd` | `sudo dnf install clang-tools-extra` |
+| Go | `gopls`, `go` | `sudo dnf install gopls golang` |
+| Shell | `bash-language-server`, `shellcheck` | `sudo dnf install nodejs-bash-language-server ShellCheck` |
+| Python | `pylsp`, `pyflakes` | `sudo dnf install python3-lsp-server python3-pyflakes` |
+
+If one crashes or hangs, Naomi starts it again and your typing goes on. Settings has a switch
+for them all.
 
 clangd must know how the project is built: a `compile_commands.json` beside the code or in its
 `build/`. CMake writes one if `CMakeLists.txt` has this below `project()`:
@@ -87,10 +97,9 @@ clangd must know how the project is built: a `compile_commands.json` beside the 
     set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 Without one, a file that needs only the standard headers is still checked; for any other
-the status line says "Not checked". If clangd crashes or hangs, Naomi starts it again and
-your typing goes on. Settings has a switch for it all.
+the status line says "Not checked".
 
-## Getting around C and C++
+## Getting around
 
 | | |
 |---|---|
@@ -104,14 +113,14 @@ A rename changes all the files or none, and Menu > Edit > Undo Rename takes it b
 them (`Ctrl+Z` in the text only in that one). Then the panel lists where the old word still
 stands, in comments and macros for instance.
 
-This is `clangd` too. To know the whole project it reads all of it once, which can take a
+The same programs know this. To know a whole C++ project `clangd` reads all of it once, which can take a
 minute or more, and keeps what it learned in `.cache/clangd/` in the project. Naomi keeps that
 out of git without touching your `.gitignore`. It can be deleted at any time.
 
 ## Suggestions
 
-In C and C++ a list of what could come next opens after three letters of a name, after `.`, `->`
-and `::`, and in an `#include`. Type on and it narrows; it never gets in the way of `Enter`.
+A list of what could come next opens after three letters of a name, after `.`, `->` and `::`,
+in an `#include`, and after a `$` in a shell script. Type on and it narrows; it never gets in the way of `Enter`.
 
 | | |
 |---|---|
@@ -120,7 +129,7 @@ and `::`, and in an `#include`. Type on and it narrows; it never gets in the way
 | `Esc` | not for this word |
 | `Ctrl+Space` | ask for it anywhere |
 
-A name whose header is missing brings its `#include` along, and the list says so first. `Ctrl+Z`
+A name whose header is missing brings its `#include` along, in Go its import, and the list says so first. `Ctrl+Z`
 takes back both. Settings has a switch; `Ctrl+Space` works without it.
 
 ## Building

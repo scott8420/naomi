@@ -32,7 +32,7 @@ bool Shell::knows_names() {  // names
     using State = LanguageHelp::State;
     if (!m_tab || !in_the_text()) return false;
     const auto* r = m_help.of(m_tab->doc.path);
-    if (!checks_typing()) say("This needs clangd, which is switched off: Menu > Build > Mark Errors While Typing");
+    if (!checks_typing()) say("This comes with marking errors, which is switched off: Menu > Build > Mark Errors While Typing");
     else if (!r) say("Naomi knows nothing about names in " + m_tab->pane.language() + (m_tab->doc.path.empty() ? " that isn't saved yet" : ""));
     else if (r->state == State::Missing || r->state == State::Stopped || r->state == State::TooMuch) on_help_asked();   // it says what is the matter
     else return true;
@@ -94,9 +94,9 @@ void Shell::on_explain() {  // names: Ctrl+F1
 // ── What could be written next ─────────────────────────────────────────────
 
 bool Shell::on_offers_wanted(const Tab& tab, int at, int from) {  // names
-    // Before it has read what the file includes, clangd offers any word at all.
+    // Before it has read what the file includes, a server may offer any word at all.
     const auto* r = &tab == m_tab.get() ? m_help.of(tab.doc.path) : nullptr;
-    if (!r || (r->state != LanguageHelp::State::Checked && r->state != LanguageHelp::State::Unknown)) return false;
+    if (!r || (r->state != LanguageHelp::State::Checked && r->state != LanguageHelp::State::Unknown && r->state != LanguageHelp::State::Unable)) return false;
     return m_help.ask({Wish::Offers, tab.doc.path, at, {}, {}, from});
 }
 
@@ -141,7 +141,7 @@ void Shell::on_uses() {  // names: Shift+F12
     m_uses = {path, true, false};
     m_help.whole({path, [this, path, at] {
         m_uses.waiting = false;
-        if (!m_help.ask({Wish::Uses, path, at, {}, {}})) say("clangd isn't running");
+        if (!m_help.ask({Wish::Uses, path, at, {}, {}})) say("The program that knows this isn't running");
     }, [this, path, at](int percent) {
         // What is known by now, and the rest when it has been read.
         if (!m_uses.some) m_uses.some = m_help.ask({Wish::Uses, path, at, {}, {}});
@@ -164,7 +164,7 @@ void Shell::on_used(const core::Lsp::Answer& a) {  // names
     if (a.unread > 0) note += "   ·   " + counted(static_cast<std::size_t>(a.unread), "place") + " in files that can't be read";
     const auto* r = m_help.of(a.path);
     if (!all) note += "   ·   The project is still being read, so there may be more";
-    else if (r && core::index_folder(r->flags).empty()) note += "   ·   Only in the open files and what they include: there is no compile_commands.json";
+    else if (r && r->server->flags && core::index_folder(r->flags).empty()) note += "   ·   Only in the open files and what they include: there is no compile_commands.json";
     show_below(&m_search);
     m_search.show(name, files, note);
 }
@@ -212,7 +212,7 @@ void Shell::on_rename_to(const std::string& now) {  // names
     m_renaming.now = now;
     m_rename.busy("Looking for it…");
     m_help.whole({m_renaming.path, [this] {
-        if (!m_help.ask({Wish::Rename, m_renaming.path, m_renaming.at, m_renaming.was, m_renaming.now})) m_rename.trouble("clangd isn't running");
+        if (!m_help.ask({Wish::Rename, m_renaming.path, m_renaming.at, m_renaming.was, m_renaming.now})) m_rename.trouble("The program that knows this isn't running");
     }, [this](int percent) {
         m_rename.busy("Reading the project first: " + std::to_string(percent) + "%");
     }});
@@ -233,7 +233,7 @@ void Shell::on_renamed(const core::Lsp::Answer& a) {  // names
     const auto* r = m_help.of(a.path);
     const Renamed done{a.path, was, now, r ? r->flags : "", r ? r->server->files : "", in_files(files)};
     const auto others = std::count_if(files.begin(), files.end(), [&](const auto& f) { return f.path != a.path; });
-    if (!core::index_folder(done.flags).empty() || others == 0) { write_rename(done, std::move(all)); return; }
+    if (!r || !r->server->flags || !core::index_folder(done.flags).empty() || others == 0) { write_rename(done, std::move(all)); return; }
     ask("Rename " + quoted(was) + " in " + in_files(files) + "?",
         "There may be more: without a compile_commands.json, only the open files and what they include have been read. CMake writes one if "
         "CMakeLists.txt says set(CMAKE_EXPORT_COMPILE_COMMANDS ON) below project().",
