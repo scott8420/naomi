@@ -58,7 +58,7 @@ struct Margin {
 struct MarginClass { GtkSourceGutterRendererClass parent; };
 G_DEFINE_TYPE(Margin, margin, GTK_SOURCE_TYPE_GUTTER_RENDERER)
 
-constexpr int kMargin = 6, kBar = 4;
+constexpr int kMargin = 7, kBar = 4;
 
 void margin_line(GtkSourceGutterRenderer* self, GtkSnapshot* snapshot, GtkSourceGutterLines* lines, guint at) {
     const auto* changes = reinterpret_cast<Margin*>(self)->changes;
@@ -68,17 +68,18 @@ void margin_line(GtkSourceGutterRenderer* self, GtkSnapshot* snapshot, GtkSource
     auto it = std::upper_bound(changes->begin(), changes->end(), line, [](int l, const core::LineChange& c) { return l < c.line; });
     int y = 0, height = 0;
     gtk_source_gutter_lines_get_line_yrange(lines, at, GTK_SOURCE_GUTTER_RENDERER_ALIGNMENT_MODE_CELL, &y, &height);
-    const auto draw = [&](const GdkRGBA& colour, int top, int tall) {
-        const graphene_rect_t r = GRAPHENE_RECT_INIT(1.0f, static_cast<float>(top), static_cast<float>(kBar), static_cast<float>(tall));
+    const auto draw = [&](const GdkRGBA& colour, int top, int wide, int tall) {
+        const graphene_rect_t r = GRAPHENE_RECT_INIT(0.0f, static_cast<float>(top), static_cast<float>(wide), static_cast<float>(tall));
         gtk_snapshot_append_color(snapshot, &colour, &r);
     };
+    const auto gap = [&](int top) { draw(g_gone, top, kMargin, 5); };
     if (it != changes->end() && it->lines == 0 && it->line == line + 1 &&   // taken off the end: there is no line below to say it
         line == gtk_text_buffer_get_line_count(GTK_TEXT_BUFFER(gtk_source_gutter_renderer_get_buffer(self))))
-        draw(g_gone, y + height - 4, 4);
+        gap(y + height - 5);
     if (it == changes->begin()) return;
     --it;
-    if (it->lines == 0) { if (it->line == line) draw(g_gone, y, 4); }
-    else if (line < it->line + it->lines) draw(it->gone > 0 ? g_changed : g_new, y, height);
+    if (it->lines == 0) { if (it->line == line) gap(y); }
+    else if (line < it->line + it->lines) draw(it->gone > 0 ? g_changed : g_new, y, kBar, height);
 }
 
 void margin_init(Margin*) {}

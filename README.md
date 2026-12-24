@@ -10,7 +10,7 @@ one CSS file.
   the app repaints.
 
 **Status:** it opens files and a folder, colours them, saves them safely, finds
-and replaces, formats, builds, wears a palette, shows Markdown, HTML and SVG beside the text,
+and replaces, formats, builds, marks what changed in git, wears a palette, shows Markdown, HTML and SVG beside the text,
 and keeps what you haven't saved through a crash.
 
 ## The folder
@@ -82,6 +82,14 @@ the panel.
 
 Naomi runs the scripts of the folder you opened, or of `NAME` inside a
 `NAME-project`. They have no terminal, so one that asks for a password fails.
+
+## Git
+
+What changed since the last commit is marked: in the tree with **M** (changed), **N**
+(new) or **!** (in conflict), and a dot on the folders above; beside the lines with
+green (new), blue (changed) and a red tick where some were taken out. The branch is
+in the status line. Right click a changed file, or Menu > Compare with Last Commit,
+to see both in Plunk. Naomi only looks: it never commits.
 
 ## The preview
 
