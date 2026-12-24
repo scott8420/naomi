@@ -27,6 +27,7 @@ namespace naomi {
 struct Tab {
     Tab();
 
+    const int      number;        // this run's: 1, 2, 3
     core::DocState doc{true, "", false};
     core::Format   format;        // came with the file, goes back with it on save
     core::Stamp    stamp;

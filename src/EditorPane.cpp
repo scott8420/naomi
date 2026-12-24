@@ -1,7 +1,7 @@
-#include "EditorPane.hpp"
+#include "EditorPane_source.hpp"
 
 #include "Log.hpp"
-#include "core/Diff.hpp"
+#include "core/Languages.hpp"
 #include "core/TextFile.hpp"
 
 #include <glibmm/main.h>
@@ -17,28 +17,6 @@
 #include <vector>
 
 namespace naomi {
-
-struct EditorPane::Source {
-    GtkSourceBuffer* buffer = nullptr;
-    GtkSourceView*   view = nullptr;
-    bool             plain = false;
-    std::vector<gulong> signals;
-    GtkSourceSearchContext* search = nullptr;   // made when first asked for
-    bool             seeking = false;   // a scroll is still settling (see settle)
-    GtkTextMark*     goal = nullptr;    // what it is to: the caret, or `top`
-    GtkTextMark*     top = nullptr;
-    double           down = 0.35;
-    double           driven = -1;       // where scroll_to() left the view: not news
-    sigc::connection settle_soon, undone;
-    std::function<void()> after_undo;
-
-    GtkTextBuffer* text() const { return GTK_TEXT_BUFFER(buffer); }
-    GtkTextIter caret() const {
-        GtkTextIter it;
-        gtk_text_buffer_get_iter_at_mark(text(), &it, gtk_text_buffer_get_insert(text()));
-        return it;
-    }
-};
 
 namespace {
 
@@ -95,8 +73,7 @@ EditorPane::EditorPane(std::string_view name)
     gtk_source_view_set_indent_on_tab(m->view, TRUE);
     gtk_source_view_set_smart_backspace(m->view, TRUE);
     gtk_source_view_set_smart_home_end(m->view, GTK_SOURCE_SMART_HOME_END_BEFORE);
-    gtk_source_view_set_tab_width(m->view, 4);
-    gtk_source_view_set_insert_spaces_instead_of_tabs(m->view, TRUE);
+    settle_indent();
 
     auto* tv = GTK_TEXT_VIEW(m->view);
     gtk_text_view_set_monospace(tv, TRUE);
@@ -128,7 +105,14 @@ EditorPane::EditorPane(std::string_view name)
     auto wheel = Gtk::EventControllerScroll::create();
     wheel->set_flags(Gtk::EventControllerScroll::Flags::BOTH_AXES);
     wheel->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
-    wheel->signal_scroll().connect([stop](double, double) { stop(); return false; }, false);
+    wheel->signal_scroll().connect([this, stop, w = wheel.get()](double, double dy) {
+        if ((w->get_current_event_state() & Gdk::ModifierType::CONTROL_MASK) != Gdk::ModifierType::CONTROL_MASK) { stop(); return false; }
+        m->turned += w->get_unit() == Gdk::ScrollUnit::SURFACE ? dy / 40 : dy;   // a touchpad counts in pixels
+        const int steps = static_cast<int>(m->turned);
+        m->turned -= steps;
+        if (steps != 0 && on_zoom) on_zoom(-steps);
+        return true;
+    }, false);
     add_controller(wheel);
     auto press = Gtk::GestureClick::create();
     press->set_button(0);   // any
@@ -182,7 +166,7 @@ void EditorPane::wear() {
     if (g_scheme) gtk_source_buffer_set_style_scheme(m->buffer, g_scheme);
 }
 
-void EditorPane::load(const std::string& text, const std::string& path, bool plain) {
+void EditorPane::load(const std::string& text, bool plain) {
     m->plain = plain;
     m->seeking = false;
     gtk_source_buffer_set_language(m->buffer, nullptr);   // don't colour the old text on its way out
@@ -194,7 +178,6 @@ void EditorPane::load(const std::string& text, const std::string& path, bool pla
     gtk_text_buffer_get_start_iter(m->text(), &top);
     gtk_text_buffer_place_cursor(m->text(), &top);
     gtk_text_buffer_set_modified(m->text(), FALSE);
-    set_language_for(path);
 }
 
 std::string EditorPane::text() const {
@@ -222,18 +205,51 @@ GtkSourceLanguage* language_of(const std::string& path, const std::string& all) 
     }
     return lang;
 }
+
+std::string id_of(GtkSourceLanguage* lang) { return lang ? gtk_source_language_get_id(lang) : ""; }
 }  // namespace
 
-void EditorPane::set_language_for(const std::string& path) {
+const std::vector<std::pair<std::string, std::string>>& EditorPane::languages() {
+    static const auto all = [] {
+        std::vector<std::pair<std::string, std::string>> out;
+        auto* mgr = gtk_source_language_manager_get_default();
+        for (auto* id = gtk_source_language_manager_get_language_ids(mgr); id && *id; ++id) {
+            auto* lang = gtk_source_language_manager_get_language(mgr, *id);
+            if (lang && !gtk_source_language_get_hidden(lang)) out.emplace_back(gtk_source_language_get_name(lang), *id);
+        }
+        std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return g_utf8_collate(a.first.c_str(), b.first.c_str()) < 0; });
+        return out;
+    }();
+    return all;
+}
+
+void EditorPane::set_language_for(const std::string& path, const std::string& chosen) {
     const std::string all = text();
     auto* lang = language_of(path, all);
+    m->chosen = chosen;
+    if (chosen == core::Languages::kPlain) lang = nullptr;
+    else if (!chosen.empty())   // one this GtkSourceView hasn't heard of: the name, then
+        if (auto* hand = gtk_source_language_manager_get_language(gtk_source_language_manager_get_default(), chosen.c_str())) lang = hand;
     gtk_source_buffer_set_highlight_syntax(m->buffer, !m->plain);   // first, or it starts on the long lines
     gtk_source_buffer_set_language(m->buffer, lang);
+    m->has_tabs = core::indents_with_tabs(all);
+    settle_indent();
+}
 
+void EditorPane::set_rules(const core::EditorRules& rules) {
+    if (m->rules == rules) return;
+    m->rules = rules;
+    settle_indent();
+}
+
+core::Indent EditorPane::indent() const { return m->indent; }
+
+void EditorPane::settle_indent() {
     // A Makefile with spaces is broken, so its tabs are not a matter of taste.
-    const std::string id = lang ? gtk_source_language_get_id(lang) : "";
-    const bool tabs = id == "makefile" || core::indents_with_tabs(all);
-    gtk_source_view_set_insert_spaces_instead_of_tabs(m->view, !tabs);
+    m->indent = core::indent_for(m->rules, language_id() == "makefile", m->has_tabs);
+    gtk_source_view_set_tab_width(m->view, static_cast<guint>(m->indent.tab_width));
+    gtk_source_view_set_indent_width(m->view, m->indent.width);
+    gtk_source_view_set_insert_spaces_instead_of_tabs(m->view, !m->indent.tabs);
 }
 
 std::string EditorPane::language() const {
@@ -241,14 +257,31 @@ std::string EditorPane::language() const {
     return lang ? gtk_source_language_get_name(lang) : "Plain text";
 }
 
-std::string EditorPane::language_id() const {
+std::string EditorPane::language_id() const { return id_of(gtk_source_buffer_get_language(m->buffer)); }
+std::string EditorPane::language_by_name(const std::string& path) const { return id_of(language_of(path, text())); }
+const std::string& EditorPane::chosen_language() const { return m->chosen; }
+
+core::CommentMarks EditorPane::comment_marks() const {
+    core::CommentMarks marks;
     auto* lang = gtk_source_buffer_get_language(m->buffer);
-    return lang ? gtk_source_language_get_id(lang) : "";
+    if (!lang) return marks;
+    const auto say = [lang](const char* what) {
+        const char* s = gtk_source_language_get_metadata(lang, what);
+        std::string mark = s ? s : "";
+        if (const auto at = mark.find("\\u0020"); at != std::string::npos) mark.resize(at);   // reStructuredText's, as it is in its file
+        return mark;
+    };
+    marks = {say("line-comment-start"), say("block-comment-start"), say("block-comment-end")};
+    if (marks.open.empty() || marks.close.empty()) marks.open = marks.close = "";
+    if (language_id() == "pkgconfig") marks.line = "#";   // its file forgets to say
+    return marks;
 }
 
-std::string EditorPane::language_id(const std::string& path) const {
-    auto* lang = language_of(path, text());
-    return lang ? gtk_source_language_get_id(lang) : "";
+void EditorPane::recolour() {
+    auto* lang = gtk_source_buffer_get_language(m->buffer);
+    gtk_source_buffer_set_language(m->buffer, nullptr);   // it may have given up on a long line, for good
+    gtk_source_buffer_set_language(m->buffer, lang);
+    gtk_source_buffer_set_highlight_syntax(m->buffer, TRUE);
 }
 
 bool EditorPane::modified() const { return gtk_text_buffer_get_modified(m->text()); }
@@ -268,89 +301,6 @@ void EditorPane::redo() {
     if (!can_redo()) return;
     gtk_text_buffer_redo(m->text());
 }
-
-void EditorPane::go_to(int line, int column) {
-    const int last = gtk_text_buffer_get_line_count(m->text());
-    GtkTextIter it;
-    gtk_text_buffer_get_iter_at_line(m->text(), &it, std::clamp(line, 1, last) - 1);
-    for (int i = 1; i < column && !gtk_text_iter_ends_line(&it); ++i) gtk_text_iter_forward_char(&it);
-    gtk_text_buffer_place_cursor(m->text(), &it);
-    m->seeking = true;
-    scroll_to_caret();
-}
-
-void EditorPane::scroll_to_caret(double down) {
-    m->goal = gtk_text_buffer_get_insert(m->text());
-    m->down = down;
-    scroll_to_goal();
-}
-
-void EditorPane::scroll_to_goal() {
-    // By mark, not iter: a view that has no size yet remembers this and scrolls
-    // once it does. 1.0: sideways only as far as it must.
-    gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(m->view), m->goal, 0.0, TRUE, 1.0, m->down);
-}
-
-// GTK measures a long file in the background, and until it has, "line 9000" is
-// at the wrong height: one scroll lands near the top. So each time the height
-// changes, scroll again -- until the user does anything at all.
-void EditorPane::settle() {
-    if (!m->seeking || m->settle_soon.connected()) return;
-    m->settle_soon = Glib::signal_idle().connect([this] {
-        if (m->seeking) scroll_to_goal();
-        return false;
-    });
-}
-
-core::ScrollPlace EditorPane::place() const {
-    auto* tv = GTK_TEXT_VIEW(m->view);
-    GdkRectangle seen;
-    gtk_text_view_get_visible_rect(tv, &seen);
-    GtkTextIter at;
-    int top = 0, height = 0;
-    gtk_text_view_get_line_at_y(tv, &at, seen.y, nullptr);
-    gtk_text_view_get_line_yrange(tv, &at, &top, &height);
-    core::ScrollPlace p;
-    p.line = 1 + gtk_text_iter_get_line(&at) + std::clamp(static_cast<double>(seen.y - top) / std::max(1, height), 0.0, 1.0);
-    const auto v = get_vadjustment();
-    const double page = v->get_page_size(), most = std::max(0.0, v->get_upper() - page), start = std::max(0.0, most - page);
-    if (most > start) p.tail = std::clamp((v->get_value() - start) / (most - start), 0.0, 1.0);
-    if (most > 0) p.part = std::clamp(v->get_value() / most, 0.0, 1.0);
-    return p;
-}
-
-void EditorPane::scroll_to(const core::ScrollPlace& p) {
-    const auto v = get_vadjustment();
-    const double most = std::max(0.0, v->get_upper() - v->get_page_size());
-    double to = p.part * most;
-    if (p.line > 0) {
-        auto* tv = GTK_TEXT_VIEW(m->view);
-        const double line = std::clamp(p.line, 1.0, 1.0 + gtk_text_buffer_get_line_count(m->text()));
-        GtkTextIter it;
-        GdkRectangle seen;
-        int top = 0, height = 0;
-        gtk_text_buffer_get_iter_at_line(m->text(), &it, static_cast<int>(line) - 1);
-        gtk_text_view_get_line_yrange(tv, &it, &top, &height);
-        gtk_text_view_get_visible_rect(tv, &seen);
-        to = std::min(most, v->get_value() + top + (line - std::floor(line)) * height - seen.y);
-        to += (most - to) * std::clamp(p.tail, 0.0, 1.0);
-    }
-    m->seeking = false;
-    m->driven = std::clamp(to, 0.0, most);
-    v->set_value(m->driven);
-}
-
-int EditorPane::line() const {
-    const GtkTextIter it = m->caret();
-    return gtk_text_iter_get_line(&it) + 1;
-}
-
-int EditorPane::column() const {
-    const GtkTextIter it = m->caret();
-    return gtk_text_iter_get_line_offset(&it) + 1;
-}
-
-void EditorPane::focus_text() { gtk_widget_grab_focus(GTK_WIDGET(m->view)); }
 
 // ── Finding ────────────────────────────────────────────────────────────────
 
@@ -401,129 +351,6 @@ std::pair<int, int> EditorPane::found() const {
     gtk_text_buffer_get_selection_bounds(m->text(), &a, &b);
     const int at = gtk_source_search_context_get_occurrence_position(m->search, &a, &b);
     return {std::max(at, 0), gtk_source_search_context_get_occurrences_count(m->search)};
-}
-
-std::string EditorPane::selected_line() const {
-    GtkTextIter a, b;
-    if (!gtk_text_buffer_get_selection_bounds(m->text(), &a, &b) || gtk_text_iter_get_line(&a) != gtk_text_iter_get_line(&b)) return {};
-    char* s = gtk_text_buffer_get_text(m->text(), &a, &b, TRUE);
-    std::string out(s);
-    g_free(s);
-    return out;
-}
-
-std::pair<std::size_t, std::size_t> EditorPane::selection() const {
-    GtkTextIter top, a, b;
-    gtk_text_buffer_get_start_iter(m->text(), &top);
-    gtk_text_buffer_get_selection_bounds(m->text(), &a, &b);
-    const auto bytes = [&](const GtkTextIter& to) {
-        char* s = gtk_text_buffer_get_text(m->text(), &top, &to, TRUE);
-        const std::string_view v(s);
-        const std::size_t n = v.size();
-        g_free(s);
-        return n;
-    };
-    return {bytes(a), bytes(b)};
-}
-
-void EditorPane::select(int line, int column, int length) {
-    go_to(line, column);
-    GtkTextIter a = m->caret(), b = a;
-    gtk_text_iter_forward_chars(&b, length);
-    gtk_text_buffer_select_range(m->text(), &a, &b);
-}
-
-void EditorPane::apply(const std::vector<core::Edit>& edits) {
-    if (edits.empty()) return;
-    // Bytes to characters, in one walk; then from the end back, so the places
-    // still to come stay right.
-    const std::string all = text();
-    std::vector<std::pair<int, int>> where;
-    std::size_t at = 0;
-    int chars = 0;
-    const auto count = [&](std::size_t to) {
-        for (; at < to && at < all.size(); ++at) chars += (static_cast<unsigned char>(all[at]) & 0xC0) != 0x80;
-        return chars;
-    };
-    for (const auto& e : edits) {
-        const int a = count(e.at);
-        where.emplace_back(a, count(e.at + e.was.size()));
-    }
-    gtk_text_buffer_begin_user_action(m->text());
-    for (std::size_t i = edits.size(); i-- > 0;) {
-        GtkTextIter a, b;
-        gtk_text_buffer_get_iter_at_offset(m->text(), &a, where[i].first);
-        gtk_text_buffer_get_iter_at_offset(m->text(), &b, where[i].second);
-        gtk_text_buffer_delete(m->text(), &a, &b);
-        gtk_text_buffer_insert(m->text(), &a, edits[i].now.c_str(), static_cast<int>(edits[i].now.size()));
-    }
-    gtk_text_buffer_end_user_action(m->text());
-}
-
-void EditorPane::reshape(const std::vector<core::Edit>& edits) {
-    if (edits.empty()) return;
-    auto* tv = GTK_TEXT_VIEW(m->view);
-    const std::string was = text();
-    const auto bytes = [&](const GtkTextIter& to) {
-        GtkTextIter top;
-        gtk_text_buffer_get_start_iter(m->text(), &top);
-        char* s = gtk_text_buffer_get_text(m->text(), &top, &to, TRUE);
-        const std::string_view v(s);
-        const std::size_t n = v.size();
-        g_free(s);
-        return n;
-    };
-    // What to hold still: the caret, or, if it is out of sight, the top line.
-    GtkTextIter caret = m->caret(), other, line;
-    gtk_text_buffer_get_iter_at_mark(m->text(), &other, gtk_text_buffer_get_selection_bound(m->text()));
-    GdkRectangle seen, at;
-    gtk_text_view_get_visible_rect(tv, &seen);
-    gtk_text_view_get_iter_location(tv, &caret, &at);
-    const bool in_sight = at.y >= seen.y && at.y + at.height <= seen.y + seen.height;
-    const double down = std::clamp(static_cast<double>(at.y - seen.y) / std::max(1, seen.height - at.height), 0.0, 1.0);
-    gtk_text_view_get_line_at_y(tv, &line, seen.y, nullptr);
-
-    const std::size_t to = core::place_after(was, edits, bytes(caret));
-    const std::size_t from = core::place_after(was, edits, bytes(other));
-    const std::size_t top = core::place_after(was, edits, bytes(line));
-    // GTK is slow at very many edits, and at any in a very long line.
-    if (edits.size() > 5000 || m->plain) apply(core::one_edit(was, edits));
-    else apply(edits);
-
-    const std::string now = text();
-    const auto place = [&](std::size_t byte) {
-        GtkTextIter it;
-        const auto chars = std::count_if(now.begin(), now.begin() + static_cast<std::ptrdiff_t>(std::min(byte, now.size())),
-                                         [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; });
-        gtk_text_buffer_get_iter_at_offset(m->text(), &it, static_cast<int>(chars));
-        return it;
-    };
-    const GtkTextIter a = place(to), b = place(from), t = place(top);
-    gtk_text_buffer_select_range(m->text(), &a, &b);
-    if (m->plain && core::longest_line(now) <= core::kLongLine) {   // JSON that was all on one line
-        m->plain = false;
-        auto* lang = gtk_source_buffer_get_language(m->buffer);
-        gtk_source_buffer_set_language(m->buffer, nullptr);   // it may have given up on that line, for good
-        gtk_source_buffer_set_language(m->buffer, lang);
-        gtk_source_buffer_set_highlight_syntax(m->buffer, TRUE);
-    }
-    m->seeking = true;
-    if (in_sight) { scroll_to_caret(down); return; }
-    if (!m->top) m->top = gtk_text_buffer_create_mark(m->text(), nullptr, &t, TRUE);
-    gtk_text_buffer_move_mark(m->text(), m->top, &t);
-    m->goal = m->top;
-    m->down = 0.0;
-    scroll_to_goal();
-}
-
-void EditorPane::show_caret() {
-    GdkRectangle seen, caret;
-    const GtkTextIter it = m->caret();
-    gtk_text_view_get_visible_rect(GTK_TEXT_VIEW(m->view), &seen);
-    gtk_text_view_get_iter_location(GTK_TEXT_VIEW(m->view), &it, &caret);
-    if (caret.y >= seen.y && caret.y + caret.height <= seen.y + seen.height && caret.x >= seen.x && caret.x <= seen.x + seen.width) return;
-    m->seeking = true;
-    scroll_to_caret();
 }
 
 }  // namespace naomi

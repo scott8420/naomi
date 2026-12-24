@@ -110,6 +110,10 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         // accelerator would take them from every other text box.
         {"Edit", "", {}, "Ctrl+Z", "Undo typing. In the folder tree: undo a rename, a move to Trash, a palette"},
         {"Edit", "", {}, "Ctrl+Shift+Z  /  Ctrl+Y", "Redo"},
+        {"Edit", "win.comment",        {"<Ctrl>slash", "<Ctrl>KP_Divide"}, "Ctrl+/", "Comment the lines, or uncomment them"},
+        {"Edit", "win.duplicate-down", {"<Shift><Alt>Down"}, "", "Duplicate the lines, and go to the lower ones"},
+        {"Edit", "win.duplicate-up",   {"<Shift><Alt>Up"},   "", "Duplicate the lines, and stay on the upper ones"},
+        {"Edit", "", {}, "Alt+\u2191  /  Alt+\u2193", "Move the lines"},
         {"Edit", "win.format", {"<Ctrl><Shift>i", "<Shift><Alt>f"}, "", "Format the file, with its language's own tool"},
 
         // ── File ──────────────────────────────────────────────────────────────
@@ -123,6 +127,7 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         // ── Find ──────────────────────────────────────────────────────────────
         {"Find", "win.find",      {"<Ctrl>f"},   "", "Find in this file"},
         {"Find", "win.replace",   {"<Ctrl>h"},   "", "Find and replace in this file"},
+        {"Find", "win.go-to-line", {"<Ctrl>g"},  "", "Go to a line, or line:column"},
         {"Find", "win.find-next", {"F3"},        "", "Next match"},
         {"Find", "win.find-prev", {"<Shift>F3"}, "", "Previous match"},
         {"Find", "", {}, "Ctrl+Enter", "In the \u201cReplace with\u201d box: replace every one in this file"},
@@ -141,7 +146,7 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Folder", "", {}, "Shift+F10", "In the tree: the menu (new file, duplicate, ...)"},
 
         // ── General ───────────────────────────────────────────────────────────
-        {"General", "win.shortcuts",     {"<Ctrl>question", "<Ctrl>slash"}, "",
+        {"General", "win.shortcuts",     {"<Ctrl>question"}, "",
          "Keyboard shortcuts (this window)"},
         {"General", "win.settings",      {"<Ctrl>comma"}, "", "Settings"},
         {"General", "win.edit-palette",  {"<Ctrl><Alt>p"}, "", "Edit the palette (a copy, if it is one of Naomi's)"},
@@ -155,6 +160,12 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Tabs", "win.next-tab", {"<Ctrl>Tab", "<Ctrl>Page_Down"}, "", "Next tab"},
         {"Tabs", "win.prev-tab", {"<Ctrl><Shift>Tab", "<Ctrl>Page_Up"}, "", "Previous tab"},
         {"Tabs", "win.reopen",   {"<Ctrl><Shift>t"}, "", "Reopen the last closed tab"},
+
+        // ── View ──────────────────────────────────────────────────────────────
+        {"View", "win.zoom-in",    {"<Ctrl>plus", "<Ctrl>equal", "<Ctrl>KP_Add"}, "Ctrl++  /  Ctrl+wheel up", "Bigger text"},
+        {"View", "win.zoom-out",   {"<Ctrl>minus", "<Ctrl>KP_Subtract"}, "Ctrl+\u2212  /  Ctrl+wheel down", "Smaller text"},
+        {"View", "win.zoom-reset", {"<Ctrl>0", "<Ctrl>KP_0"}, "Ctrl+0", "The font's own size again"},
+        {"View", "win.language",   {"<Ctrl><Shift>l"}, "", "Colour this file as another language"},
     };
     return kReg;
 }

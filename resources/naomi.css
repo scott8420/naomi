@@ -143,6 +143,8 @@ window.look .status-line {
   background-color: alpha(@code_ground, 0.45);
 }
 
+window.look .status-line button { color: inherit; font-weight: 400; background: transparent; padding: 0 8px; margin: 0 -8px; min-height: 0; border-radius: 6px; }
+window.look .status-line button:hover { color: @ground_text; background: alpha(@ground_text, 0.14); }
 window.look .status-line .trouble { color: @ground_text; font-weight: 700; }
 
 /* The welcome page. */

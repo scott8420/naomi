@@ -17,7 +17,8 @@ std::string window_title(const std::string& app, const DocState& d) {
 }
 
 const std::vector<std::string>& doc_actions() {
-    static const std::vector<std::string> k = {"save", "save-as", "close", "find", "replace", "find-next", "find-prev", "format", "show-preview"};
+    static const std::vector<std::string> k = {"save", "save-as", "close", "find", "replace", "find-next", "find-prev", "format", "show-preview",
+                                               "comment", "duplicate-down", "duplicate-up", "go-to-line", "language"};
     return k;
 }
 

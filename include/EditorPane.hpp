@@ -1,4 +1,7 @@
 #pragma once
+#include "core/EditorConfig.hpp"
+#include "core/Languages.hpp"
+#include "core/LineEdits.hpp"
 #include "core/Palette.hpp"
 #include "core/Preview.hpp"
 #include "core/Search.hpp"
@@ -15,6 +18,8 @@
 // strings. src/EditorPane.cpp is the ONLY file that includes gtksourceview/
 // (there is no gtkmm wrapper for GtkSourceView 5, so it uses the C API).
 //
+// src/EditorPane_text.cpp has the half that is any text view's.
+//
 // It knows nothing about files on disk. The Shell hands it text and a name to
 // colour by, and asks for the text back.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -27,14 +32,23 @@ public:
 
     // Replaces everything: undo starts afresh, the caret goes to the top, and
     // the text counts as saved. `plain` leaves colouring off (very long lines).
-    void load(const std::string& text, const std::string& path, bool plain);
+    // set_language_for comes next: it wants the text there.
+    void load(const std::string& text, bool plain);
     std::string text() const;
 
-    // Colour by file name and contents.
-    void set_language_for(const std::string& path);
+    // Colour by file name and contents, or as `chosen` by hand: an id, or
+    // Languages::kPlain. Also looks again at how the text is indented.
+    void set_language_for(const std::string& path, const std::string& chosen);
+    static const std::vector<std::pair<std::string, std::string>>& languages();   // name and id, in order
     std::string language() const;           // "C++", "sh", or "Plain text"
     std::string language_id() const;        // GtkSourceView's: "cpp", or "" if it has none
-    std::string language_id(const std::string& path) const;   // what it would be under that name
+    std::string language_by_name(const std::string& path) const;   // the id it would have, if nobody had chosen
+    const std::string& chosen_language() const;                    // "" if nobody has
+    core::CommentMarks comment_marks() const;
+
+    // What the project says about indenting (its .editorconfig), and what comes of it.
+    void set_rules(const core::EditorRules& rules);
+    core::Indent indent() const;
 
     // Mix the code's colours once, for every pane there is and every one to
     // come; then each pane wears them. False if they could not be put where
@@ -55,6 +69,7 @@ public:
     // 1-based, clamped to the text. Puts the line where it can be seen.
     void go_to(int line, int column);
     int  line() const;
+    int  lines() const;                     // how many there are
     int  column() const;                    // in characters, a tab is one
     void focus_text();
 
@@ -72,8 +87,12 @@ public:
     std::string selected_line() const;      // what is selected, if it is on one line; else ""
     std::pair<std::size_t, std::size_t> selection() const;       // in bytes of text()
     void select(int line, int column, int length);               // in characters
+    core::Caret caret() const;                                   // the same, and which end the caret is at
+    void edit(const core::LineEdit& e);                          // one undo step, and the caret where it says
     void apply(const std::vector<core::Edit>& edits);            // to text(), as one undo step
     void reshape(const std::vector<core::Edit>& edits);          // the same, and the caret stays by its text, where it is on the screen
+
+    void resize(const std::function<void()>& change);            // the letters change size; the place on the screen doesn't
 
     std::function<void()> on_modified;      // the saved / unsaved state flipped
     std::function<void()> on_caret;         // the caret moved
@@ -81,8 +100,14 @@ public:
     std::function<void()> on_scroll;        // place() changed, and not by scroll_to()
     std::function<void()> on_undo_state;    // can_undo / can_redo changed
     std::function<void()> on_found;         // found() has news
+    std::function<void(int by)> on_zoom;    // Ctrl and the wheel
 
 private:
+    struct Still { bool caret = true; double down = 0; int top = 0; };
+    Still still() const;
+    void hold(const Still& s);
+    void settle_indent();
+    void recolour();                        // from scratch
     void scroll_to_caret(double down = 0.35);   // 0: the top of the view, 1: the bottom
     void scroll_to_goal();
     void show_caret();                      // scrolls only if it is out of sight

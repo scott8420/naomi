@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.7.0 LANGUAGES C CXX)
+project(naomi VERSION 0.8.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -40,6 +40,9 @@ add_library(naomi_core STATIC
     src/core/Choices.cpp       # all three of those behind one undo journal
     src/core/Workspace.cpp     # the open folder and the tree's rows
     src/core/QuickOpen.cpp     # part of a name -> the file you meant
+    src/core/LineEdits.cpp     # comment, duplicate, "120:7"
+    src/core/EditorConfig.cpp  # what a project's .editorconfig asks of a file
+    src/core/Languages.cpp     # the ones chosen by hand
     src/core/Session.cpp       # the folder and tabs, as you left them
     src/core/Markdown.cpp      # to HTML, and which line each piece came from
     src/core/Preview.cpp       # which files have one; what a link in it means
@@ -63,6 +66,7 @@ add_executable(naomi_selftest
     tests/test_search.cpp
     tests/test_replace.cpp
     tests/test_format.cpp
+    tests/test_edit.cpp
     tests/test_preview.cpp
     tests/test_undo.cpp
     tests/Stones.cpp           # the undo journal's demo model
@@ -108,6 +112,7 @@ add_executable(naomi
     src/Shell_files.cpp
     src/Shell_tabs.cpp
     src/Shell_folder.cpp
+    src/Shell_edit.cpp
     src/Shell_find.cpp
     src/Shell_format.cpp
     src/Shell_disk.cpp
@@ -123,6 +128,9 @@ add_executable(naomi
     src/SearchPane.cpp         # Ctrl+Shift+F: the folder, on a thread
     src/Trash.cpp              # the desktop's Trash, for core/Files
     src/EditorPane.cpp         # the only file that includes gtksourceview/
+    src/EditorPane_text.cpp    # its other half: scrolling, selecting, changing
+    src/GoBar.cpp              # Ctrl+G
+    src/LanguageBox.cpp        # Ctrl+Shift+L
     src/PreviewPane.cpp        # the only file that includes webkit/
     src/WelcomePage.cpp
     src/AboutWindow.cpp

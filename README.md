@@ -20,6 +20,19 @@ rename, duplicate and Trash; `Ctrl+Z` in the tree undoes them. `Ctrl+P` goes to 
 file by part of its name (`main.cpp:120` goes to the line). `Ctrl+Shift+T`
 reopens a closed tab. Next time, the folder and the tabs are as you left them.
 
+## Editing
+
+`Ctrl+/` comments the lines or takes it off, `Shift+Alt+Down` duplicates them,
+`Alt+Up` and `Alt+Down` move them, `Ctrl+G` goes to a line (`120` or `120:7`).
+`Ctrl++`, `Ctrl+-` and `Ctrl+0`, or `Ctrl` and the wheel, zoom.
+
+If a file's name doesn't say what it is, `Ctrl+Shift+L` (or a click on the
+language in the status line) does, and Naomi remembers it for that file.
+
+A project's `.editorconfig` is obeyed: indenting while you type; on save, spaces
+at line ends and the last newline, if it asks for them; line endings and encoding
+for new files only. Without one: 4 spaces, or tabs if the file has them.
+
 ## Finding
 
 `Ctrl+F` finds in the file and `Ctrl+H` replaces; `F3` goes to the next.

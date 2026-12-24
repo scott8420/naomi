@@ -72,7 +72,9 @@ bool Shell::read_into(Tab& tab, const std::string& path, std::string& note, std:
     tab.asleep = false;
     tab.gone = tab.parted = false;
     tab.seen = seen;
-    tab.pane.load(file.text, path, plain);
+    if (fresh) tab.format = core::new_file_format(core::editor_rules(path));
+    tab.pane.load(file.text, plain);
+    dress(tab);
     tab.watch.follow(path);
     if (auto lg = log::get(log::Area::Io))
         lg->info("opened '{}': {} bytes, {}, {}, {}", path, tab.stamp.size, tab.pane.language(),
@@ -99,13 +101,15 @@ void Shell::write_to(const TabPtr& tab, const std::string& path, Then then, bool
 
     switch (r) {
         case core::Save::Ok:
+            if (!same) language_follows(*tab, path);
             tab->doc.path = path;
             tab->stamp = now;
             tab->seen = core::glance(path);
             tab->gone = false;
             tab->notice.hush();
             tab->watch.follow(path);
-            if (!same) tab->pane.set_language_for(path);
+            if (!same) dress(*tab);
+            if (fs::path(path).filename() == ".editorconfig") check_rules();
             mark_saved(tab);
             let_go(tab);
             note_recent(path);

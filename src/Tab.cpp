@@ -13,10 +13,15 @@ std::string numbered(const std::string& what) {
     if (what.empty()) ++n;
     return "shell.tab." + std::to_string(n) + what;
 }
+int next_number() {
+    static int n = 0;
+    return ++n;
+}
 }  // namespace
 
 Tab::Tab()
-    : page((numbered(""), numbered(".page")), Gtk::Orientation::VERTICAL),
+    : number(next_number()),
+      page((numbered(""), numbered(".page")), Gtk::Orientation::VERTICAL),
       notice(numbered(".notice")),
       pane(numbered(".editor")),
       head(numbered(".head"), Gtk::Orientation::HORIZONTAL, 6),

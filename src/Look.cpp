@@ -74,10 +74,15 @@ std::optional<core::Trouble> wear(const core::Palette& p, const Source& source) 
     return std::nullopt;
 }
 
-void font(const std::string& name) {
+void font(const std::string& name, int zoom) {
     auto display = Gdk::Display::get_default();
     if (!display) return;
     std::string rule;
+    const auto size = [zoom](double whole) {   // never in the user's locale: CSS wants a point
+        const int tenths = std::max(10, static_cast<int>(whole * zoom / 10 + 0.5));
+        return std::to_string(tenths / 10) + "." + std::to_string(tenths % 10);
+    };
+    if (name.empty() && zoom != 100) rule = "font-size: " + size(11) + "pt; ";   // 11: naomi.css
     if (!name.empty()) {
         const Pango::FontDescription d(name);
         std::string family;
@@ -86,7 +91,7 @@ void font(const std::string& name) {
             if (static_cast<unsigned char>(c) >= 0x20) family += c;
         }
         if (!family.empty()) rule += "font-family: \"" + family + "\", monospace; ";
-        if (d.get_size() > 0) rule += "font-size: " + std::to_string(d.get_size() / PANGO_SCALE) + (d.get_size_is_absolute() ? "px; " : "pt; ");
+        if (d.get_size() > 0) rule += "font-size: " + size(static_cast<double>(d.get_size()) / PANGO_SCALE) + (d.get_size_is_absolute() ? "px; " : "pt; ");
         if (pango_font_description_get_set_fields(d.gobj()) & PANGO_FONT_MASK_WEIGHT)
             rule += "font-weight: " + std::to_string(std::clamp(static_cast<int>(d.get_weight()), 1, 1000)) + "; ";
         if (d.get_style() != Pango::Style::NORMAL) rule += "font-style: italic; ";

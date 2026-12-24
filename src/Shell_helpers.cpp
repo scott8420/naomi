@@ -1,5 +1,4 @@
 #include "Shell.hpp"
-#include "Look.hpp"
 #include "SettingsWindow.hpp"
 #include "core/Recents.hpp"
 
@@ -52,7 +51,7 @@ void Shell::update_status() {  // helper
     // The welcome page has no status line unless there is something to say.
     const std::string& message = !m_said.empty() ? m_said : m_trouble;
     m_status.set_visible(m_tab || !message.empty());
-    m_status_right.set_visible(static_cast<bool>(m_tab));
+    for (Gtk::Widget* w : std::initializer_list<Gtk::Widget*>{&m_status_place, &m_status_language, &m_status_right}) w->set_visible(static_cast<bool>(m_tab));
     m_status_left.set_text(!message.empty() ? message : !m_tab || m_tab->doc.path.empty() ? "Not saved yet" : with_tilde(m_tab->doc.path));
     m_status_left.set_ellipsize(message.empty() ? Pango::EllipsizeMode::MIDDLE : Pango::EllipsizeMode::END);
     m_status_left.set_tooltip_text(message);
@@ -60,9 +59,11 @@ void Shell::update_status() {  // helper
     else m_status_left.add_css_class("trouble");
     if (!m_tab) return;
     const auto& f = m_tab->format;
-    m_status_right.set_text("Line " + std::to_string(m_tab->line()) + ", Col " + std::to_string(m_tab->column()) +
-                            "   ·   " + m_tab->pane.language() + "   ·   " + core::encoding_name(f.encoding) +
-                            (f.bom ? " BOM" : "") + "   ·   " + core::eol_name(f.eol));
+    m_status_place.set_text("Line " + std::to_string(m_tab->line()) + ", Col " + std::to_string(m_tab->column()));
+    m_status_language.set_label(m_tab->pane.language());
+    m_status_right.set_text(core::indent_name(m_tab->pane.indent()) + "   ·   " + core::encoding_name(f.encoding) +
+                            (f.bom ? " BOM" : "") + "   ·   " + core::eol_name(f.eol) +
+                            (m_window.zoom == 100 ? "" : "   ·   " + std::to_string(m_window.zoom) + "%"));
 }
 
 void Shell::update_undo() {  // helper
@@ -114,7 +115,7 @@ std::string Shell::chosen_palette() const {  // helper
 void Shell::load_settings() {  // helper
     std::string why;
     const bool ok = m_settings.load(settings_file(), why);
-    look::font(m_settings.get(core::choices::kFont).value_or(""));
+    wear_font();
     m_palettes.start();
     m_palettes.wear(chosen_palette());
     paint_palettes();

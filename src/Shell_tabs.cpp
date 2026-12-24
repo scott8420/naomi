@@ -98,6 +98,8 @@ void Shell::on_shown(guint page) {  // tab: the strip switched
     if (m_restoring) return;
     if (m_tab) m_tab->pane.mark("", false);
     m_tab = page < m_tabs.size() ? m_tabs[page] : nullptr;
+    m_go.set_visible(false);   // "of 529" was the other one's
+    m_language_box.stop();
     m_say_timer.disconnect();
     m_said.clear();
     if (m_tab && m_tab->asleep) wake(m_tab);
@@ -110,7 +112,7 @@ void Shell::on_shown(guint page) {  // tab: the strip switched
     session_changed();
     // A click on the strip leaves the keyboard nowhere useful.
     Glib::signal_idle().connect_once([this, tab = m_tab] {
-        if (tab && tab == m_tab && !m_quick.get_visible()) {
+        if (tab && tab == m_tab && !m_quick.get_visible() && !m_language_box.get_visible()) {
             auto* w = get_focus();
             if (!w || !w->get_mapped() || w->is_ancestor(m_strip)) tab->pane.focus_text();
         }
@@ -177,6 +179,7 @@ void Shell::load_session() {  // tab
     const auto s = core::load_session(session_file());
     m_restoring = true;
     m_window = s;
+    wear_font();
     set_default_size(s.width, s.height);
     if (s.maximized) maximize();
     m_paned.set_position(s.tree_width);

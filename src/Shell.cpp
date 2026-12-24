@@ -42,9 +42,13 @@ Shell::Shell()
       m_text_side("shell.text_side", Gtk::Orientation::VERTICAL),
       m_strip("shell.tabs"),
       m_find("shell.find"),
+      m_go("shell.go"),
+      m_language_box("shell.language"),
       m_search("shell.search"),
       m_status("shell.status", Gtk::Orientation::HORIZONTAL, 16),
       m_status_left("shell.status.left"),
+      m_status_place("shell.status.place"),
+      m_status_language("shell.status.language"),
       m_status_right("shell.status.right"),
       m_files(to_trash),
       m_rooms(Glib::build_filename(std::string(g_get_user_state_dir()), "naomi", "unsaved")),
@@ -70,6 +74,7 @@ void Shell::build_ui() {
     bind_actions();
     bind_strip();
     bind_folder();
+    bind_edit();
     bind_find();
     bind_format();
     bind_preview();
@@ -78,6 +83,7 @@ void Shell::build_ui() {
     bind_palettes();
     m_recents = core::load_recents(recents_file());
     paint_recents();
+    m_languages.load(languages_file());
     load_settings();   // before the tabs: they are born wearing the palette
     load_session();
     Glib::signal_idle().connect_once([this] { offer_unsaved(); });   // a question needs its window up

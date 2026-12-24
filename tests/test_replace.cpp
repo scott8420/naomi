@@ -40,7 +40,8 @@ struct Bench {
     core::Settings settings;
     core::Files files{[](const std::string&, std::string&, std::string& why) { why = "No Trash."; return false; }};
     core::Contents contents;
-    core::Desk desk{settings, files, contents};
+    core::Languages languages;
+    core::Desk desk{settings, files, contents, languages};
     core::Choices j{desk};
     std::map<std::string, FakeTab> tabs;
     std::shared_ptr<const core::Finder> finder;

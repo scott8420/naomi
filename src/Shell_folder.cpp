@@ -100,6 +100,8 @@ void Shell::on_file_moved(const std::string& from, const std::string& to) {  // 
     const std::string was = core::tidy_path(from), now = core::tidy_path(to);
     if (!from.empty()) {
         const auto tabs = m_tabs;   // a copy: some may go
+        m_languages.moved(was, now);
+        save_languages();
         for (const auto& t : tabs) {
             if (t->doc.path.empty() || !core::is_inside(t->doc.path, was)) continue;
             if (to.empty()) {
@@ -111,7 +113,7 @@ void Shell::on_file_moved(const std::string& from, const std::string& to) {  // 
             t->keep_due = true;
             keep_soon();
             if (!t->asleep) t->watch.follow(t->doc.path);
-            if (!t->asleep) t->pane.set_language_for(t->doc.path);
+            if (!t->asleep) dress(*t);
         }
         for (auto& c : m_closed) if (!to.empty()) c.path = core::moved_path(c.path, was, now);
         for (auto& p : m_recents) if (!to.empty()) p = core::moved_path(p, was, now);

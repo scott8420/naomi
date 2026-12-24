@@ -1,6 +1,7 @@
 #include "core/Formatters.hpp"
 
 #include "core/Diff.hpp"
+#include "core/EditorConfig.hpp"
 #include "core/TextFile.hpp"
 
 #include <algorithm>
@@ -155,7 +156,10 @@ Command format_command(const FormatJob& job, const std::string& program) {
     std::error_code ec;
     if (const auto folder = fs::path(job.path).parent_path(); fs::is_directory(folder, ec)) c.folder = folder.string();   // where it looks for settings
     const auto add = [&](std::initializer_list<std::string> more) { c.args.insert(c.args.end(), more); };
-    const auto indent = indent_of(job.text);
+    // What typing does (the project's .editorconfig), or else what the file does.
+    const auto rules = editor_rules(job.path);
+    const auto indent = rules.tabs == true ? std::optional(0)
+                      : rules.indent && (rules.tabs || indent_of(job.text) != 0) ? std::optional(std::min(*rules.indent, 8)) : indent_of(job.text);
     const std::string& id = job.with->id;
 
     if (id == "cpp") {
@@ -163,7 +167,7 @@ Command format_command(const FormatJob& job, const std::string& program) {
         add({"--assume-filename=" + name});
         if (has_style(job.path, false)) add({"--style=file"});
         else {
-            const std::string n = std::to_string(!indent ? 4 : *indent == 0 ? 4 : *indent);
+            const std::string n = std::to_string(!indent ? 4 : *indent == 0 ? rules.tab_width.value_or(4) : *indent);
             add({"--style={BasedOnStyle: LLVM, IndentWidth: " + n + ", TabWidth: " + n + ", AccessModifierOffset: -" + n +
                  ", UseTab: " + (indent == 0 ? "ForIndentation" : "Never") + "}"});
         }
@@ -233,7 +237,7 @@ Formatted format(const FormatJob& job, const std::function<bool()>& stop) {
 
 // ── The pure halves ────────────────────────────────────────────────────────
 
-std::string tidy(const std::string& text, bool markdown) {
+std::string trim_ends(const std::string& text, bool markdown) {
     std::string out;
     out.reserve(text.size() + 1);
     for (std::size_t at = 0; at < text.size();) {
@@ -248,6 +252,11 @@ std::string tidy(const std::string& text, bool markdown) {
         out.append(text, end, next - end);
         at = next;
     }
+    return out;
+}
+
+std::string tidy(const std::string& text, bool markdown) {
+    std::string out = trim_ends(text, markdown);
     if (!out.empty() && out.back() != '\n' && out.back() != '\r') out += '\n';
     return out;
 }

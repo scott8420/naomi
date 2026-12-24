@@ -1,5 +1,4 @@
 #include "Shell.hpp"
-#include "Look.hpp"
 #include "core/OpenTarget.hpp"
 
 #include <gdkmm/clipboard.h>
@@ -75,6 +74,7 @@ void Shell::bind_tab(const TabPtr& tab) {  // bindings
             std::chrono::steady_clock::now() - m_preview_led < std::chrono::milliseconds(300)) return;
         m_preview.scroll_to(t->pane.place());
     };
+    t->pane.on_zoom       = [this](int by) { on_zoom(by); };
     t->pane.on_found      = [this, t] { if (t == m_tab.get()) count_found(); };
     // From the idle loop: closing destroys the button that was clicked.
     t->on_shut = [this, weak = std::weak_ptr(tab)] {
@@ -150,6 +150,26 @@ void Shell::bind_folder() {  // bindings
     m_quick.on_closed = [this] { focus_text(); };
 }
 
+void Shell::bind_edit() {  // bindings
+    add_action("comment",        sigc::mem_fun(*this, &Shell::on_comment));
+    add_action("duplicate-down", [this] { on_duplicate(true); });
+    add_action("duplicate-up",   [this] { on_duplicate(false); });
+    add_action("go-to-line",     sigc::mem_fun(*this, &Shell::on_go_to_line));
+    add_action("language",       sigc::mem_fun(*this, &Shell::on_language));
+    add_action("zoom-in",        [this] { on_zoom(1); });
+    add_action("zoom-out",       [this] { on_zoom(-1); });
+    add_action("zoom-reset",     [this] { on_zoom(0); });
+
+    m_go.on_go = [this](int line, int column) {
+        if (m_tab && line > m_tab->pane.lines()) say("The last line is " + std::to_string(m_tab->pane.lines()));
+        if (m_tab) m_tab->pane.go_to(line, column);
+        close_go();
+    };
+    m_go.on_closed = [this] { close_go(); };
+    m_language_box.on_choose = [this](const std::optional<std::string>& id, const std::string& title) { on_language_chosen(id, title); };
+    m_language_box.on_closed = [this] { focus_text(); };
+}
+
 void Shell::bind_find() {  // bindings
     add_action("find",           [this] { on_find(false); });
     add_action("replace",        [this] { on_find(true); });
@@ -171,11 +191,11 @@ void Shell::bind_find() {  // bindings
                                  const core::Finder& finder) { on_replace_in_folder(what, with, files, finder); };
     m_search.on_closed  = [this] { close_search(); };
 
-    // Esc in the text shuts the bar, as in Kate. Only what the text didn't want.
+    // Esc in the text shuts the bar, whichever it is, as in Kate. Only what the text didn't want.
     auto keys = Gtk::EventControllerKey::create();
     keys->signal_key_pressed().connect([this](guint key, guint, Gdk::ModifierType) {
-        if (key != GDK_KEY_Escape || !m_find.get_visible()) return false;
-        close_find();
+        if (key != GDK_KEY_Escape || !(m_find.get_visible() || m_go.get_visible())) return false;
+        if (m_go.get_visible()) close_go(); else close_find();
         return true;
     }, false);
     m_text_side.add_controller(keys);
@@ -213,6 +233,8 @@ void Shell::bind_choices() {  // bindings
     m_settings.set_door(door);
     m_files.set_door(door);
     m_contents.set_door(door);
+    m_languages.set_door(door);
+    m_languages.set_on_change([this](const std::string& file) { language_changed(file); });
     m_contents.set_on_change([this] { m_search.clear(); });   // its results are for what was there before
     m_contents.set_open_texts([this](const std::string& path) { return open_text(path); });
     m_files.set_on_change([this](const std::string& from, const std::string& to) { on_file_moved(from, to); });
@@ -225,7 +247,7 @@ void Shell::bind_choices() {  // bindings
             m_act_show_all->change_state(show_all());
             m_tree.show_all(show_all());
         }
-        if (id == core::choices::kFont) look::font(m_settings.get(core::choices::kFont).value_or(""));
+        if (id == core::choices::kFont) wear_font();
         paint_format();
         paint_settings();
         std::string why;

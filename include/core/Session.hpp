@@ -6,6 +6,8 @@
 // the caret was, the tree. Kept in ~/.local/share/naomi/session.json.
 namespace naomi::core {
 
+inline constexpr int kLeastZoom = 50, kMostZoom = 300;
+
 struct Session {
     struct Tab {
         std::string path;
@@ -22,6 +24,7 @@ struct Session {
     int                      preview_share = 50;      // the text's part of the width, in hundredths
     int                      width = 1100, height = 760;
     bool                     maximized = false;
+    int                      zoom = 100;       // the code's, in hundredths of its font's size
     bool operator==(const Session&) const = default;
 };
 

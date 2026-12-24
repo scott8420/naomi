@@ -16,6 +16,7 @@ std::string counted(std::size_t n, const std::string& what) { return std::to_str
 
 void Shell::on_find(bool replace) {  // find
     if (!m_tab) return;
+    m_go.set_visible(false);
     m_find.open(replace, m_tab->pane.selected_line());
 }
 

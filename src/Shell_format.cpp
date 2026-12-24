@@ -40,7 +40,7 @@ void Shell::on_format() {  // format: Ctrl+Shift+I
 
 void Shell::start_format(const TabPtr& tab, const core::Formatter& f, const std::string& path, std::chrono::milliseconds most,
                          std::function<void(const core::Formatted&, bool)> then) {  // format
-    core::FormatJob job{&f, path, tab->pane.language_id(path), tab->pane.text(), tab->format.eol == core::Eol::Mixed, most};
+    core::FormatJob job{&f, path, language_as(*tab, path), tab->pane.text(), tab->format.eol == core::Eol::Mixed, most};
     if (!f.tool.empty()) say("Formatting with " + f.tool + "…");
     tab->format_run.start(job, [tab, f = &f, then, was = job.text](const core::Formatted& r) {
         const bool stale = r.end == core::Formatted::End::Changed && tab->pane.text() != was;
@@ -54,10 +54,12 @@ void Shell::start_format(const TabPtr& tab, const core::Formatter& f, const std:
 // Formats first if this kind of file is to be. Whatever comes of that, it saves.
 void Shell::save_to(const TabPtr& tab, const std::string& path, Then then) {  // format
     const bool same = path == tab->doc.path;
-    const auto* f = core::formatter_for(tab->pane.language_id(path), path);
+    const auto* f = core::formatter_for(language_as(*tab, path), path);
     const auto other = same ? nullptr : tab_of(path);   // write_to will refuse
+    if (tab->doc.path.empty()) tab->format = core::new_file_format(core::editor_rules(path));   // it never had one of its own
     if (!f || (other && other != tab) || !core::formats_on_save(*f, m_settings.get(core::on_save_key(*f)), path)) {
         tab->format_run.stop();
+        if (!other || other == tab) tidy_for(tab, path);
         write_to(tab, path, then, false);
         return;
     }
@@ -69,7 +71,9 @@ void Shell::save_to(const TabPtr& tab, const std::string& path, Then then) {  //
         else if (r.end == End::Failed) said += ", not formatted: " + first_line(r.why);
         else if (stale) said += ", not formatted: the text changed meanwhile";
         else if (r.end == End::Changed) said += " and formatted";
-        write_to(tab, same ? tab->doc.path : path, then, false, said);   // it may have been renamed meanwhile
+        const std::string to = same ? tab->doc.path : path;
+        tidy_for(tab, to);
+        write_to(tab, to, then, false, said);   // it may have been renamed meanwhile
     });
 }
 

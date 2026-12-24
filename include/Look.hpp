@@ -21,7 +21,7 @@ struct Source {
 std::optional<core::Trouble> wear(const core::Palette& p, const Source& css);
 
 // The code's font, "JetBrains Mono 12" as Pango writes it; over the palette
-// file. "" leaves it to naomi.css.
-void font(const std::string& name);
+// file. "" leaves it to naomi.css. `zoom` is in hundredths of its size.
+void font(const std::string& name, int zoom = 100);
 
 }  // namespace naomi::look

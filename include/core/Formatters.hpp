@@ -62,7 +62,8 @@ Formatted format(const FormatJob& job, const std::function<bool()>& stop = {}); 
 
 // ── the pure halves (tested on their own) ──────────────────────────────────
 Command format_command(const FormatJob& job, const std::string& program);
-std::string tidy(const std::string& text, bool markdown);   // Markdown: two spaces at a line's end are a line break
+std::string trim_ends(const std::string& text, bool markdown);   // spaces at line ends. Markdown: two there are a line break
+std::string tidy(const std::string& text, bool markdown);        // that, and the final newline
 std::optional<int> indent_of(const std::string& text);      // spaces, 0 for tabs, nothing if it has none
 bool same_json(const std::string& a, const std::string& b); // apart from spacing and ways of writing the same thing
 

@@ -59,6 +59,7 @@ Session load_session(const std::string& file) {
     s.width      = number(j, "width", s.width, 400, 20000);
     s.height     = number(j, "height", s.height, 300, 20000);
     s.maximized  = yes(j, "maximized", s.maximized);
+    s.zoom       = number(j, "zoom", s.zoom, kLeastZoom, kMostZoom);
     return s;
 }
 
@@ -68,7 +69,8 @@ bool save_session(const std::string& file, const Session& s, std::string& why) {
     const json j = {{"tabs", tabs},           {"active", s.active},         {"folder", s.folder},
                     {"expanded", s.expanded}, {"tree_shown", s.tree_shown}, {"tree_width", s.tree_width},
                     {"preview_shown", s.preview_shown}, {"preview_share", s.preview_share},
-                    {"width", s.width},       {"height", s.height},         {"maximized", s.maximized}};
+                    {"width", s.width},       {"height", s.height},         {"maximized", s.maximized},
+                    {"zoom", s.zoom}};
     std::error_code ec;
     fs::create_directories(fs::path(file).parent_path(), ec);   // a failure shows at the write
     Stamp now;

@@ -1,6 +1,8 @@
 #pragma once
 #include "FindBar.hpp"
 #include "FolderPane.hpp"
+#include "GoBar.hpp"
+#include "LanguageBox.hpp"
 #include "Palettes.hpp"
 #include "PreviewPane.hpp"
 #include "QuickOpenBox.hpp"
@@ -38,6 +40,7 @@
 //   file      src/Shell_files.cpp     opening, saving, asking
 //   tab       src/Shell_tabs.cpp      the tab strip, and the session
 //   folder    src/Shell_folder.cpp    the tree's verbs, quick open
+//   edit      src/Shell_edit.cpp      comment, duplicate, go to line, the language, .editorconfig, zoom
 //   find      src/Shell_find.cpp      the find bar, the search panel, replacing
 //   format    src/Shell_format.cpp    one key, on save, what to install
 //   disk      src/Shell_disk.cpp      files changed underneath us; unsaved text kept safe
@@ -53,6 +56,7 @@
 //   "Where is a file read or written?"     core/TextFile, nowhere else
 //   "Where is one renamed or trashed?"     core/Files, through core/Choices
 //   "What follows a renamed file?"         on_file_moved
+//   "Why is this file indented like that?"  core/EditorConfig, by way of dress
 //   "What is a match?"                     core/Search, for the file and the folder
 //   "Which tool formats this?"           core/Formatters; run by core/Proc
 //   "What may a previewed page do?"        PreviewPane; its links: on_preview_link
@@ -89,6 +93,7 @@ private:
     void bind_tab(const TabPtr& tab);                            // bindings: one tab's callbacks
     void bind_strip();                                           // bindings: switching and dragging tabs
     void bind_folder();                                          // bindings: the tree and quick open
+    void bind_edit();                                            // bindings: the editing keys, their bar and box
     void bind_find();                                            // bindings: the find bar and the search panel
     void bind_format();                                          // bindings: the key and the switches
     void bind_preview();                                         // bindings: the page and the text, each to the other
@@ -154,6 +159,25 @@ private:
     void on_file_moved(const std::string& from, const std::string& to);         // folder: tabs and recents follow
     void after_file_verb(bool kept);                             // folder: say what went wrong
     bool show_all() const;                                       // folder: build and .git too
+
+    // ── editing ────────────────────────────────────────────────────────────
+    bool in_the_text();                                          // edit: says so if not
+    void on_comment();                                           // edit
+    void on_duplicate(bool down);                                // edit
+    void on_go_to_line();                                        // edit
+    void close_go();                                             // edit
+    void dress(Tab& tab);                                        // edit: its language, and how its project indents
+    void check_rules();                                          // edit
+    void on_language();                                          // edit
+    void on_language_chosen(const std::optional<std::string>& id, const std::string& title);   // edit
+    void language_changed(const std::string& file);              // edit
+    std::string language_as(const Tab& tab, const std::string& path) const;     // edit: the id it has, or would under that name
+    void language_follows(const Tab& tab, const std::string& path);             // edit: Save As
+    std::string languages_file() const;                          // edit
+    void save_languages();                                       // edit
+    void tidy_for(const TabPtr& tab, const std::string& path);   // edit: what .editorconfig asks of a save
+    void on_zoom(int by);                                        // edit
+    void wear_font();                                            // edit
 
     // ── finding ────────────────────────────────────────────────────────────
     void on_find(bool replace);                                  // find: Ctrl+F, Ctrl+H
@@ -239,15 +263,20 @@ private:
     widgets::Box        m_text_side;    // the strip over the find bar
     widgets::Notebook   m_strip;
     FindBar             m_find;
+    GoBar               m_go;           // there too, never both
+    LanguageBox         m_language_box; // floats, as quick open does
     SearchPane          m_search;
     widgets::Box        m_status;
     widgets::Label      m_status_left;  // the path, or what say() said
-    widgets::Label      m_status_right; // caret, language, encoding, line endings
+    widgets::Label      m_status_place; // the caret
+    widgets::Button     m_status_language;
+    widgets::Label      m_status_right; // indenting, encoding, line endings, zoom
 
     core::Settings      m_settings;
     core::Files         m_files;
     core::Contents      m_contents;
-    core::Desk          m_desk{m_settings, m_files, m_contents};
+    core::Languages     m_languages;
+    core::Desk          m_desk{m_settings, m_files, m_contents, m_languages};
     core::Choices       m_choices{m_desk};       // everything but typing, which has the text's own undo
     core::UnsavedRooms  m_rooms;                 // the kept copies: where,
     std::mutex          m_kept_lock;             // guards the next one
@@ -266,7 +295,7 @@ private:
     bool                m_restoring = false;     // the session is being put back: nothing is news
     bool                m_share_set = false;     // the preview has had its width
     std::chrono::steady_clock::time_point m_preview_led;   // when the preview last scrolled the text
-    core::Session       m_window;                // its size and the tree's width, as last seen
+    core::Session       m_window;                // its size, the tree's width and the zoom, as last seen
 
     bool                m_quitting = false;   // already asked: really close now
     int                 m_dialogs = 0;        // open dialogs of ours

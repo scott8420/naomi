@@ -32,6 +32,11 @@ bool format_on_save(Choices& j, Desk& d, const Formatter& f, bool on) {
     });
 }
 
+bool language(Choices& j, Desk& d, const std::string& file, const std::optional<std::string>& id, const std::string& title) {
+    const auto key = Languages::id_of(file);
+    return j.run(id ? "Language “" + title + "”" : "Language by Name", {key}, [&] { d.put(key, id); });
+}
+
 bool new_file(Choices& j, Desk& d, const std::string& path) {
     return place(j, d, "New File " + quoted(path), d.files.new_file(), path);
 }
@@ -68,6 +73,7 @@ const std::vector<Verb>& verbs() {
         {"font",       [](Choices& j, Desk& d, const std::string&)   { font(j, d, "Hack 13"); }},
         {"show-all",   [](Choices& j, Desk& d, const std::string&)   { show_all(j, d, true); }},
         {"format-on-save", [](Choices& j, Desk& d, const std::string&) { format_on_save(j, d, formatters().front(), false); }},
+        {"language",   [](Choices& j, Desk& d, const std::string& f) { language(j, d, f + "/a.txt", "python", "Python"); }},
         {"new-file",   [](Choices& j, Desk& d, const std::string& f) { new_file(j, d, f + "/new.txt"); }},
         {"new-folder", [](Choices& j, Desk& d, const std::string& f) { new_folder(j, d, f + "/new"); }},
         {"rename",     [](Choices& j, Desk& d, const std::string& f) { rename(j, d, f + "/a.txt", f + "/b.txt"); }},

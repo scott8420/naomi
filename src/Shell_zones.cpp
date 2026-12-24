@@ -48,6 +48,7 @@ void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the 
     m_strip.set_vexpand(true);
     m_text_side.append(m_strip);
     m_text_side.append(m_find);
+    m_text_side.append(m_go);
     m_stack.add(m_text_side, "tabs");
     m_stack.set_hexpand(true);
 
@@ -70,6 +71,7 @@ void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the 
     m_paned.set_shrink_end_child(false);
     m_overlay.set_child(m_paned);
     m_overlay.add_overlay(m_quick);
+    m_overlay.add_overlay(m_language_box);
     m_overlay.set_vexpand(true);
     m_body.append(m_overlay);
 
@@ -77,8 +79,15 @@ void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the 
     m_status_left.set_xalign(0.0f);
     m_status_left.set_hexpand(true);
     m_status_left.set_ellipsize(Pango::EllipsizeMode::MIDDLE);
+    m_status_place.add_css_class("numeric");
     m_status_right.add_css_class("numeric");
+    m_status_language.set_has_frame(false);
+    m_status_language.set_focusable(false);   // the keyboard has Ctrl+Shift+L
+    m_status_language.set_action_name("win.language");
+    m_status_language.set_tooltip_text("Colour this file as another language (Ctrl+Shift+L)");
     m_status.append(m_status_left);
+    m_status.append(m_status_place);
+    m_status.append(m_status_language);
     m_status.append(m_status_right);
     m_body.append(m_status);
     set_child(m_body);
@@ -111,6 +120,11 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     auto edit = Gio::Menu::create();
     edit->append("Undo", "win.undo");
     edit->append("Redo", "win.redo");
+    auto lines = Gio::Menu::create();
+    lines->append("Comment or Uncomment", "win.comment");
+    lines->append("Duplicate Below", "win.duplicate-down");
+    lines->append("Duplicate Above", "win.duplicate-up");
+    edit->append_submenu("Lines", lines);
     menu->append_section(edit);
     m_choice_menu = Gio::Menu::create();   // "Undo Rename ...", when there is one
     menu->append_section(m_choice_menu);
@@ -118,6 +132,7 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     auto find = Gio::Menu::create();
     find->append("Find…", "win.find");
     find->append("Replace…", "win.replace");
+    find->append("Go to Line…", "win.go-to-line");
     find->append("Find in Folder…", "win.search");
     find->append("Replace in Folder…", "win.search-replace");
     menu->append_section(find);
@@ -138,6 +153,12 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     auto look = Gio::Menu::create();
     m_palette_menu = Gio::Menu::create();
     look->append_submenu("Palette", m_palette_menu);
+    auto zoom = Gio::Menu::create();
+    zoom->append("Bigger", "win.zoom-in");
+    zoom->append("Smaller", "win.zoom-out");
+    zoom->append("Its Own Size", "win.zoom-reset");
+    look->append_submenu("Zoom", zoom);
+    look->append("Language…", "win.language");
     menu->append_section(look);
 
     auto app = Gio::Menu::create();

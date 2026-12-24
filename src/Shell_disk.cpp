@@ -29,6 +29,7 @@ void Shell::check_disks() {  // disk: the window came to the front, or a questio
     const auto tabs = m_tabs;
     for (const auto& t : tabs)
         if (!t->asleep && !t->doc.path.empty() && core::glance(t->doc.path) != t->seen) check_disk(t);
+    check_rules();
 }
 
 void Shell::check_disk(const TabPtr& tab) {  // disk
@@ -119,7 +120,8 @@ void Shell::reload(const TabPtr& tab, const core::TextFile& now) {  // disk
     const bool plain = core::longest_line(now.text) > core::kLongLine;
     if (plain && !tab->pane.plain()) {   // too much for the colouring: from scratch
         const int line = tab->pane.line(), column = tab->pane.column();
-        tab->pane.load(now.text, tab->doc.path, true);
+        tab->pane.load(now.text, true);
+        dress(*tab);
         tab->pane.go_to(line, column);
     } else tab->pane.reshape(core::edits_between(tab->pane.text(), now.text));
     tab->format = now.format;
@@ -227,7 +229,8 @@ void Shell::bring_back(const core::Unsaved& u) {  // disk
     const bool plain = std::max(core::longest_line(disk.text), core::longest_line(u.text)) > core::kLongLine;
     tab->doc.path = path;
     tab->asleep = false;
-    tab->pane.load(disk.text, path, plain);
+    tab->pane.load(disk.text, plain);
+    dress(*tab);
     tab->format = u.format;
     tab->stamp = path.empty() ? core::Stamp{} : u.stamp;   // what yours was made from: a change since is noticed below
     tab->gone = tab->parted = false;
@@ -235,7 +238,7 @@ void Shell::bring_back(const core::Unsaved& u) {  // disk
     tab->kept = u.file;
     tab->kept_size = u.text.size();
     tab->pane.reshape(core::edits_between(disk.text, u.text));
-    if (!there) tab->pane.set_language_for(path);   // its first words may say what it is
+    if (!there) dress(*tab);   // its first words may say what it is
     tab->pane.go_to(u.line, u.column);
     if (!path.empty()) tab->watch.follow(path);
     show_tab(tab);
