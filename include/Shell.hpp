@@ -106,6 +106,12 @@ private:
     void build_header();                                         // zone
     void build_body();                                           // zone: tree | tabs or welcome | preview, over the search, the build or the terminal; the info; the status line
     Glib::RefPtr<Gio::Menu> build_menu();                        // zone
+    Glib::RefPtr<Gio::Menu> build_file_menu();                   // zone
+    Glib::RefPtr<Gio::Menu> build_edit_menu();                   // zone
+    Glib::RefPtr<Gio::Menu> build_find_menu();                   // zone
+    Glib::RefPtr<Gio::Menu> build_view_menu();                   // zone
+    Glib::RefPtr<Gio::Menu> build_project_menu();                // zone
+    Glib::RefPtr<Gio::Menu> build_jobs_menu();                   // zone
 
     // ── bindings ───────────────────────────────────────────────────────────
     void bind_actions();                                         // bindings
@@ -120,6 +126,7 @@ private:
     void bind_info();                                            // bindings: the panel, and what selects a file
     void bind_format();                                          // bindings: the key and the switches
     void bind_preview();                                         // bindings: the page and the text, each to the other
+    void once_menu_shut(std::function<void()> then);             // bindings
     void bind_disk();                                            // bindings: what looks at the disk again, and being told to stop
     void bind_choices();                                         // bindings: the journal, what follows a choice, Ctrl+Z
     void bind_palettes();                                        // bindings: the choice and the file watch

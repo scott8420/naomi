@@ -115,7 +115,7 @@ void Shell::on_replace_in_folder(const std::string& what, const std::string& wit
     const bool kept = core::choices::replace(m_choices, m_desk, what, with, std::move(all));
     const auto left = static_cast<std::size_t>(m_contents.left_unsaved());
     const auto why = m_contents.trouble();
-    std::string done = kept ? "Replaced. Menu > Undo Replace puts everything back" : "Nothing was replaced";
+    std::string done = kept ? "Replaced. Menu > Edit > Undo Replace puts everything back" : "Nothing was replaced";
     if (left > 0) done += "   ·   " + counted(left, "file") + (left == 1 ? " has" : " have") + " unsaved text: save " + (left == 1 ? "it" : "them") + " yourself";
     m_search.replaced(done);
     paint_tabs();

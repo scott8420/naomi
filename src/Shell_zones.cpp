@@ -123,81 +123,100 @@ void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the 
     set_child(m_body);
 }
 
+// The top level is one row for each kind of thing, so it never scrolls. A new
+// verb goes in one of these submenus, not beside them.
 Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     auto menu = Gio::Menu::create();
+    auto kinds = Gio::Menu::create();
+    kinds->append_submenu("File", build_file_menu());
+    kinds->append_submenu("Edit", build_edit_menu());
+    kinds->append_submenu("Find", build_find_menu());
+    kinds->append_submenu("View", build_view_menu());
+    kinds->append_submenu("Project", build_project_menu());
+    kinds->append_submenu("Build", build_jobs_menu());
+    menu->append_section(kinds);
 
+    auto app = Gio::Menu::create();
+    app->append("Settings", "win.settings");
+    app->append("Keyboard Shortcuts", "win.shortcuts");
+    app->append("About Naomi", "win.about");
+    app->append("Quit", "win.quit");
+    menu->append_section(app);
+    return menu;
+}
+
+Glib::RefPtr<Gio::Menu> Shell::build_file_menu() {  // zone
+    auto menu = Gio::Menu::create();
     auto open = Gio::Menu::create();
     open->append("New", "win.new");
     open->append("Open…", "win.open");
     m_recents_menu = Gio::Menu::create();
     open->append_submenu("Open Recent", m_recents_menu);
-    open->append("Go to File…", "win.quick-open");
     open->append("Reopen Closed Tab", "win.reopen");
     menu->append_section(open);
-
-    auto folder = Gio::Menu::create();
-    folder->append("Open Folder…", "win.open-folder");
-    folder->append("Close Folder", "win.close-folder");
-    folder->append("Show Folder", "win.show-tree");
-    folder->append("Show File Info", "win.show-info");
-    menu->append_section(folder);
-
     auto keep = Gio::Menu::create();
     keep->append("Save", "win.save");
     keep->append("Save As…", "win.save-as");
-    keep->append("Close Tab", "win.close");
     menu->append_section(keep);
+    auto close = Gio::Menu::create();
+    close->append("Close Tab", "win.close");
+    menu->append_section(close);
+    return menu;
+}
 
-    auto edit = Gio::Menu::create();
-    edit->append("Undo", "win.undo");
-    edit->append("Redo", "win.redo");
+Glib::RefPtr<Gio::Menu> Shell::build_edit_menu() {  // zone
+    auto menu = Gio::Menu::create();
+    auto undo = Gio::Menu::create();
+    undo->append("Undo", "win.undo");
+    undo->append("Redo", "win.redo");
+    menu->append_section(undo);
+    m_choice_menu = Gio::Menu::create();   // "Undo Rename ...", when there is one
+    menu->append_section(m_choice_menu);
     auto lines = Gio::Menu::create();
     lines->append("Comment or Uncomment", "win.comment");
     lines->append("Duplicate Below", "win.duplicate-down");
     lines->append("Duplicate Above", "win.duplicate-up");
-    edit->append_submenu("Lines", lines);
-    menu->append_section(edit);
-    m_choice_menu = Gio::Menu::create();   // "Undo Rename ...", when there is one
-    menu->append_section(m_choice_menu);
-
-    auto find = Gio::Menu::create();
-    find->append("Find…", "win.find");
-    find->append("Replace…", "win.replace");
-    find->append("Go to Line…", "win.go-to-line");
-    find->append("Find in Folder…", "win.search");
-    find->append("Replace in Folder…", "win.search-replace");
-    menu->append_section(find);
-
-    auto project = Gio::Menu::create();
-    auto jobs = Gio::Menu::create();
-    jobs->append("Build", "win.build");
-    jobs->append("Selftest", "win.selftest");
-    jobs->append("Install", "win.install");
-    jobs->append("Stop", "win.build-stop");
-    jobs->append("Next Error", "win.next-problem");
-    jobs->append("Previous Error", "win.prev-problem");
-    jobs->append("Show or Hide the Panel", "win.show-build");
-    project->append_submenu("Build", jobs);
-    project->append("Terminal", "win.terminal");
-    auto docs = Gio::Menu::create();
-    for (const auto& p : core::papers()) docs->append(p.title, "win.paper-" + p.id);
-    project->append_submenu("Project Docs", docs);
-    project->append("Compare with Last Commit", "win.compare");
-    menu->append_section(project);
-
+    menu->append_section(lines);
     auto format = Gio::Menu::create();
     format->append("Format", "win.format");
     auto on_save = Gio::Menu::create();
     for (const auto& f : core::formatters())
         on_save->append(f.title + (f.id == "cpp" ? " (With a .clang-format)" : ""), "win.format-on-save-" + f.id);
     format->append_submenu("Format on Save", on_save);
+    format->append("Language…", "win.language");
     menu->append_section(format);
+    return menu;
+}
 
+Glib::RefPtr<Gio::Menu> Shell::build_find_menu() {  // zone
+    auto menu = Gio::Menu::create();
+    auto here = Gio::Menu::create();
+    here->append("Find…", "win.find");
+    here->append("Replace…", "win.replace");
+    menu->append_section(here);
+    auto folder = Gio::Menu::create();
+    folder->append("Find in Folder…", "win.search");
+    folder->append("Replace in Folder…", "win.search-replace");
+    menu->append_section(folder);
+    auto go = Gio::Menu::create();
+    go->append("Go to File…", "win.quick-open");
+    go->append("Go to Line…", "win.go-to-line");
+    menu->append_section(go);
+    return menu;
+}
+
+Glib::RefPtr<Gio::Menu> Shell::build_view_menu() {  // zone
+    auto menu = Gio::Menu::create();
+    auto panels = Gio::Menu::create();
+    panels->append("Folder", "win.show-tree");
+    panels->append("File Info", "win.show-info");
+    panels->append("Preview", "win.show-preview");
+    panels->append("Build Panel", "win.show-build");
+    panels->append("Terminal", "win.terminal");
+    menu->append_section(panels);
     auto preview = Gio::Menu::create();
-    preview->append("Show Preview", "win.show-preview");
     preview->append("Scripts and Web in Preview", "win.preview-web");
     menu->append_section(preview);
-
     auto look = Gio::Menu::create();
     m_palette_menu = Gio::Menu::create();
     look->append_submenu("Palette", m_palette_menu);
@@ -206,15 +225,37 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     zoom->append("Smaller", "win.zoom-out");
     zoom->append("Its Own Size", "win.zoom-reset");
     look->append_submenu("Zoom", zoom);
-    look->append("Language…", "win.language");
     menu->append_section(look);
+    return menu;
+}
 
-    auto app = Gio::Menu::create();
-    app->append("Settings", "win.settings");
-    app->append("Keyboard Shortcuts", "win.shortcuts");
-    app->append("About Naomi", "win.about");
-    app->append("Quit", "win.quit");
-    menu->append_section(app);
+Glib::RefPtr<Gio::Menu> Shell::build_project_menu() {  // zone
+    auto menu = Gio::Menu::create();
+    auto folder = Gio::Menu::create();
+    folder->append("Open Folder…", "win.open-folder");
+    folder->append("Close Folder", "win.close-folder");
+    menu->append_section(folder);
+    auto docs = Gio::Menu::create();
+    for (const auto& p : core::papers()) docs->append(p.title, "win.paper-" + p.id);
+    menu->append_section("Docs", docs);
+    auto git = Gio::Menu::create();
+    git->append("Compare with Last Commit", "win.compare");
+    menu->append_section(git);
+    return menu;
+}
+
+Glib::RefPtr<Gio::Menu> Shell::build_jobs_menu() {  // zone
+    auto menu = Gio::Menu::create();
+    auto jobs = Gio::Menu::create();
+    jobs->append("Build", "win.build");
+    jobs->append("Selftest", "win.selftest");
+    jobs->append("Install", "win.install");
+    jobs->append("Stop", "win.build-stop");
+    menu->append_section(jobs);
+    auto errors = Gio::Menu::create();
+    errors->append("Next Error", "win.next-problem");
+    errors->append("Previous Error", "win.prev-problem");
+    menu->append_section(errors);
     return menu;
 }
 

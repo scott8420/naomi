@@ -104,7 +104,7 @@ void Shell::bind_folder() {  // bindings
     add_action("open-folder",  sigc::mem_fun(*this, &Shell::on_open_folder));
     add_action("close-folder", sigc::mem_fun(*this, &Shell::on_close_folder));
     add_action("focus-tree",   sigc::mem_fun(*this, &Shell::on_focus_tree));
-    add_action("quick-open",   sigc::mem_fun(*this, &Shell::on_quick_open));
+    add_action("quick-open",   [this] { once_menu_shut([this] { on_quick_open(); }); });
     for (const auto& p : core::papers()) add_action("paper-" + p.id, [this, &p] { on_paper(p); });
     m_act_tree = add_action_bool("show-tree", [this] {
         bool on = false;
@@ -158,7 +158,7 @@ void Shell::bind_edit() {  // bindings
     add_action("duplicate-down", [this] { on_duplicate(true); });
     add_action("duplicate-up",   [this] { on_duplicate(false); });
     add_action("go-to-line",     sigc::mem_fun(*this, &Shell::on_go_to_line));
-    add_action("language",       sigc::mem_fun(*this, &Shell::on_language));
+    add_action("language",       [this] { once_menu_shut([this] { on_language(); }); });
     add_action("zoom-in",        [this] { on_zoom(1); });
     add_action("zoom-out",       [this] { on_zoom(-1); });
     add_action("zoom-reset",     [this] { on_zoom(0); });
@@ -338,15 +338,24 @@ void Shell::bind_choices() {  // bindings
     add_controller(keys);
 
     // A menu that closes from inside a submenu leaves the keyboard on a row
-    // that is gone, and then no key works at all (seen with GTK 4.14).
+    // that is gone, and then no key works at all (seen with GTK 4.14). From the
+    // top level it can leave it on the button, where typing goes nowhere too.
     if (auto* menu = m_menu_button.get_popover())
         menu->signal_closed().connect([this] {
             Glib::signal_idle().connect_once([this] {
                 auto* w = get_focus();
-                if (w && w->get_mapped()) return;
+                if (w && w->get_mapped() && w != &m_menu_button && !w->is_ancestor(m_menu_button)) return;
                 focus_text();
             });
         });
+}
+
+// The menu shuts after its action and takes the keyboard along, and a box that
+// shuts when the keyboard leaves it would be gone before it was seen.
+void Shell::once_menu_shut(std::function<void()> then) {  // bindings
+    auto* w = get_focus();   // the menu is hidden by now, with the keyboard still on its row
+    if (w && !w->get_mapped()) Glib::signal_idle().connect_once(std::move(then));
+    else then();
 }
 
 void Shell::bind_disk() {  // bindings

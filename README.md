@@ -22,7 +22,7 @@ reopens a closed tab. Next time, the folder and the tabs are as you left them.
 
 A `NAME-project` folder with `NAME` in it is shown as a project: the code first,
 then `docs`, `scripts` and `backups`. If it has a `HANDOFF.md`, `RULES.md` or
-`ARC.md`, each is a button above the tree (and in Menu > Project Docs) that opens it
+`ARC.md`, each is a button above the tree (and in Menu > Project) that opens it
 with its page beside the text. They are there too when only the repository inside
 is open.
 
@@ -47,8 +47,8 @@ for new files only. Without one: 4 spaces, or tabs if the file has them.
 
 `Ctrl+F` finds in the file and `Ctrl+H` replaces; `F3` goes to the next.
 `Ctrl+Shift+F` searches the folder and `Ctrl+Shift+H` replaces in it: each line
-shows what it would become, a tick says whether it will, and Menu > Undo puts it
-all back. The three switches are capitals matter, whole words, and regular
+shows what it would become, a tick says whether it will, and Menu > Edit > Undo
+puts it all back. The three switches are capitals matter, whole words, and regular
 expression (`\1` is the first group). A file that changed since the search is
 left alone.
 
@@ -71,7 +71,7 @@ Without the tool, Naomi says what to install. The project's own settings win
 (`.clang-format`, `pyproject.toml`, `.editorconfig`); without any, it keeps the
 file's indentation. If the tool fails, the text is untouched and you see why.
 
-Menu > Format on Save has a switch for each. All are off but C and C++, which
+Menu > Edit > Format on Save has a switch for each. All are off but C and C++, which
 only happens in a project with a `.clang-format`. A save always saves, formatted
 or not.
 
@@ -102,8 +102,8 @@ something runs in it asks first.
 What changed since the last commit is marked: in the tree with **M** (changed), **N**
 (new) or **!** (in conflict), and a dot on the folders above; beside the lines with
 green (new), blue (changed) and a red tick where some were taken out. The branch is
-in the status line. Right click a changed file, or Menu > Compare with Last Commit,
-to see both side by side in the tab: the last commit on the left, your text on the
+in the status line. Right click a changed file, or Menu > Project >
+Compare with Last Commit, to see both side by side in the tab: the last commit on the left, your text on the
 right, saved or not. `Alt+Down` and `Alt+Up` go from change to change, `Enter` goes to
 that line in the text, `Esc` goes back. JSON goes to Plunk instead, which compares it as
 a tree, if Plunk is installed and both are sound JSON. Naomi only looks: it never commits.
@@ -133,7 +133,7 @@ in `~/.config/naomi/settings.json`.
 
 ## Palettes
 
-Menu > Palette has Dusk, Harbor and Morning. `Ctrl+Alt+P` edits the one you are
+Menu > View > Palette has Dusk, Harbor and Morning. `Ctrl+Alt+P` edits the one you are
 wearing (a copy, if it is one of those three). Yours are the `.css` files in
 `~/.config/naomi/palettes`. Save one, from any editor, and Naomi repaints; if it
 has a mistake the last good look stays and the status line names the line.
