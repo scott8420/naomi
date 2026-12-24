@@ -295,11 +295,14 @@ private:
     void on_defined(const core::Lsp::Answer& a);                 // names
     void on_uses();                                              // names: Shift+F12
     void on_used(const core::Lsp::Answer& a);                    // names
+    void stop_uses();                                            // names: no more waiting for the rest of them
     void on_explain();                                           // names: Ctrl+F1
     void on_hover_wanted(const Tab& tab, int at);                // names: the mouse rests on one
     void on_rename_name();                                       // names: F2
     void on_rename_to(const std::string& now);                   // names: once the whole project has been read
-    void on_renamed(const core::Lsp::Answer& a);                 // names: one undo step
+    void on_renamed(const core::Lsp::Answer& a);                 // names: asks first, if places may be missing
+    struct Renamed { std::string path, was, now, flags, suffixes, where; };
+    void write_rename(const Renamed& done, std::vector<core::choices::FileEdits> all);   // names: one undo step
     void look_for_rest(const std::string& was, const std::string& root, const std::string& files, const std::string& said);   // names: where the old name still is
     void close_rename();                                         // names
     void names_changed();                                        // names: the text did
@@ -434,7 +437,8 @@ private:
     std::vector<std::weak_ptr<Tab>> m_looked_at;   // the last one first
     struct Renaming { std::string path, was, now; int at = 0; };
     Renaming            m_renaming;              // from F2 until it is done; no path: nothing is
-    std::string         m_uses_of;               // the name whose uses are asked for
+    struct Uses { std::string path; bool waiting = false, some = false; };   // waiting: for the project to be read; some: were asked for meanwhile
+    Uses                m_uses;                  // what was last looked for
     bool                m_explaining = false;    // the hover asked for goes to the caret
     core::Trail         m_trail;
     OnThread<std::vector<core::FileHits>> m_rest_work;

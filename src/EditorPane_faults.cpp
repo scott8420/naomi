@@ -120,6 +120,10 @@ void EditorPane::show_faults() {
     gtk_widget_set_has_tooltip(GTK_WIDGET(m->view), TRUE);
     const auto ask = +[](GtkWidget*, int x, int y, gboolean keyboard, GtkTooltip* tip, gpointer pane) -> gboolean {
         auto& me = *static_cast<EditorPane*>(pane);
+        // GTK asks again when the text moves under a mouse that doesn't. Nothing is to
+        // pop up over what is being typed.
+        if (const std::pair now(x, y); !keyboard && now != me.m->mouse) { me.m->mouse = now; me.m->typing = false; }
+        if (!keyboard && me.m->typing) return FALSE;
         std::string what = me.faults_at(x, y, keyboard);
         if (const auto name = keyboard ? "" : me.hover_at(x, y); !name.empty()) what += (what.empty() ? "" : "\n\n") + name;
         if (what.empty()) return FALSE;

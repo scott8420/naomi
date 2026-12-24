@@ -338,7 +338,11 @@ void Shell::bind_choices() {  // bindings
     m_contents.set_door(door);
     m_languages.set_door(door);
     m_languages.set_on_change([this](const std::string& file) { language_changed(file); });
-    m_contents.set_on_change([this] { m_search.clear(); });   // its results are for what was there before
+    m_contents.set_on_change([this] {   // its results are for what was there before
+        const bool names = m_search.get_visible() && m_search.showing();
+        m_search.clear();
+        if (names) m_search.say("The files have changed since: Shift+F12 on a name looks again");
+    });
     m_contents.set_open_texts([this](const std::string& path) { return open_text(path); });
     m_files.set_on_change([this](const std::string& from, const std::string& to) { on_file_moved(from, to); });
     m_choices.set_on_change([this] { paint_choices(); });

@@ -122,6 +122,7 @@ void EditorPane::watch_names() {
         m->rest.disconnect();
         m->hover.reset();
         m->asked = -1;
+        m->typing = true;
     };
     m->signals.push_back(g_signal_connect_swapped(m->buffer, "changed", G_CALLBACK(+[](std::function<void()>* f) { (*f)(); }), &m->forget));
 

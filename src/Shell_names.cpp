@@ -41,6 +41,7 @@ bool Shell::knows_names() {  // names
 
 void Shell::on_answer(const core::Lsp::Answer& a) {  // names
     const auto tab = tab_of(a.path);
+    if (a.wish == Wish::Uses) { on_used(a); return; }   // they are in the panel, whatever tab is in front
     if (!tab || tab != m_tab) return;   // nobody is waiting there any more
     switch (a.wish) {
         case Wish::Hover:
@@ -49,7 +50,7 @@ void Shell::on_answer(const core::Lsp::Answer& a) {  // names
             } else if (!tab->pane.explain(a.ok ? a.words : "")) say(a.ok ? "Nothing is known about this" : a.words);
             return;
         case Wish::Definition: on_defined(a); return;
-        case Wish::Uses:       on_used(a); return;
+        case Wish::Uses:       return;
         case Wish::Name:
             if (m_renaming.path != a.path) return;
             if (!a.ok) { m_renaming = {}; say("This can't be renamed: " + a.words); return; }
@@ -120,23 +121,20 @@ void Shell::on_uses() {  // names: Shift+F12
     if (!knows_names()) return;
     const std::string path = m_tab->doc.path;
     const int at = m_tab->pane.at();
-    m_uses_of.clear();
+    m_uses = {path, true, false};
     m_help.whole({path, [this, path, at] {
-        m_uses_of = "all";
+        m_uses.waiting = false;
         if (!m_help.ask({Wish::Uses, path, at, {}, {}})) say("clangd isn't running");
     }, [this, path, at](int percent) {
         // What is known by now, and the rest when it has been read.
-        if (m_uses_of.empty()) {
-            m_uses_of = "some";
-            m_help.ask({Wish::Uses, path, at, {}, {}});
-        }
+        if (!m_uses.some) m_uses.some = m_help.ask({Wish::Uses, path, at, {}, {}});
         const std::string so_far = "The project is still being read (" + std::to_string(percent) + "%), so there may be more";
         if (m_search.get_visible() && m_search.showing()) m_search.say(so_far); else say(so_far);
     }});
 }
 
 void Shell::on_used(const core::Lsp::Answer& a) {  // names
-    const bool all = m_uses_of == "all";
+    const bool all = !m_uses.waiting;
     if (!a.ok) { if (all) say(a.words); return; }
     auto files = a.files;
     own_names(files);
@@ -149,9 +147,16 @@ void Shell::on_used(const core::Lsp::Answer& a) {  // names
     if (a.unread > 0) note += "   ·   " + counted(static_cast<std::size_t>(a.unread), "place") + " in files that can't be read";
     const auto* r = m_help.of(a.path);
     if (!all) note += "   ·   The project is still being read, so there may be more";
-    else if (r && r->flags.empty()) note += "   ·   Only in the open files and what they include: there is no compile_commands.json";
+    else if (r && core::index_folder(r->flags).empty()) note += "   ·   Only in the open files and what they include: there is no compile_commands.json";
     show_below(&m_search);
     m_search.show(name, files, note);
+}
+
+void Shell::stop_uses() {  // names
+    if (!m_uses.waiting) return;
+    m_uses.waiting = false;
+    m_help.whole({});
+    if (m_search.showing()) m_search.say("Not all of the project had been read, so there may be more: Shift+F12 looks again");
 }
 
 // ── Another name for it ────────────────────────────────────────────────────
@@ -164,14 +169,15 @@ void Shell::on_rename_name() {  // names: F2
 
 void Shell::close_rename() {  // names
     m_rename.set_visible(false);
+    if (!m_renaming.now.empty()) m_help.whole({});   // no waiting for it
     m_renaming = {};
-    m_help.whole({});   // and no waiting for it
     focus_text();
 }
 
 void Shell::names_changed() {  // names: what was asked is about another text now
     if (m_rename.get_visible()) { close_rename(); say("The text has changed: F2 starts again"); }
     m_renaming = {};
+    if (m_tab && m_uses.path == m_tab->doc.path) stop_uses();   // the place it was about has moved
 }
 
 void Shell::on_rename_to(const std::string& now) {  // names
@@ -185,12 +191,13 @@ void Shell::on_rename_to(const std::string& now) {  // names
         m_rename.trouble("Save " + quoted(core::doc_display_name(t->doc)) + " first: the name may be in it");
         return;
     }
+    stop_uses();
     m_renaming.now = now;
     m_rename.busy("Looking for it…");
     m_help.whole({m_renaming.path, [this] {
         if (!m_help.ask({Wish::Rename, m_renaming.path, m_renaming.at, m_renaming.was, m_renaming.now})) m_rename.trouble("clangd isn't running");
     }, [this](int percent) {
-        m_rename.busy("The project is being read first: " + std::to_string(percent) + "%. Esc stops this");
+        m_rename.busy("Reading the project first: " + std::to_string(percent) + "%");
     }});
 }
 
@@ -205,25 +212,36 @@ void Shell::on_renamed(const core::Lsp::Answer& a) {  // names
         all.push_back({f.path, f.text, {}});
         for (const auto& h : f.hits) all.back().edits.push_back({h.at, h.was, now});
     }
-    const auto* r = m_help.of(a.path);
-    const auto flags = r ? r->flags : "";
-    const auto suffixes = r ? r->server->files : "";
     close_rename();   // before the text changes under it
-    if (auto lg = log::get(log::Area::Io)) lg->info("rename '{}' to '{}': {}", was, now, in_files(files));
+    const auto* r = m_help.of(a.path);
+    const Renamed done{a.path, was, now, r ? r->flags : "", r ? r->server->files : "", in_files(files)};
+    const auto others = std::count_if(files.begin(), files.end(), [&](const auto& f) { return f.path != a.path; });
+    if (!core::index_folder(done.flags).empty() || others == 0) { write_rename(done, std::move(all)); return; }
+    ask("Rename " + quoted(was) + " in " + in_files(files) + "?",
+        "There may be more: without a compile_commands.json, only the open files and what they include have been read. CMake writes one if "
+        "CMakeLists.txt says set(CMAKE_EXPORT_COMPILE_COMMANDS ON) below project().",
+        {"Cancel", "Rename These"}, [this, done, all](int button) { if (button == 1) write_rename(done, all); });
+}
+
+void Shell::write_rename(const Renamed& done, std::vector<core::choices::FileEdits> all) {  // names: a file that has changed since stops it
+    const auto& [path, was, now, flags, suffixes, where] = done;
+    if (m_search.get_visible() && m_search.showing()) close_search();   // those places are not what they were
+    if (auto lg = log::get(log::Area::Io)) lg->info("rename '{}' to '{}': {}", was, now, where);
     const bool kept = core::choices::rename_symbol(m_choices, m_desk, was, now, std::move(all));
     const auto left = static_cast<std::size_t>(m_contents.left_unsaved());
     const auto why = m_contents.trouble();
     paint_tabs();
+    m_help.look_again();
     if (!kept) {
         show_error("Nothing was renamed", why.empty() ? "The files are as they were." : why);
         return;
     }
-    std::string said = "Renamed " + quoted(was) + " to " + quoted(now) + " in " + in_files(files);
+    std::string said = "Renamed " + quoted(was) + " to " + quoted(now) + " in " + where;
     if (left > 0) said += ". " + counted(left, "file") + (left == 1 ? " isn't" : " aren't") + " saved yet";
-    said += flags.empty() ? ". Only in the open files and what they include: there is no compile_commands.json" : ". Menu > Edit > Undo Rename puts it back";
+    said += ". Menu > Edit > Undo Rename puts it back";
     say(said);
     const std::string code = core::project_root(flags);
-    if (const auto root = !code.empty() ? code : core::is_inside(a.path, m_tree.root()) ? m_tree.root() : ""; !root.empty())
+    if (const auto root = !code.empty() ? code : core::is_inside(path, m_tree.root()) ? m_tree.root() : ""; !root.empty())
         look_for_rest(was, root, suffixes, said);
 }
 

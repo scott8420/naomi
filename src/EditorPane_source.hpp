@@ -45,6 +45,8 @@ struct EditorPane::Source {
     int              asked = -1;        // where a name starts that has been asked about, or is about to be
     sigc::connection rest;              // the mouse is on it, and may move on
     std::function<void()> forget;       // all of that
+    std::pair<int, int> mouse{-1, -1};  // where it was last seen
+    bool             typing = false;    // since then the text has changed: it is only lying there
     GtkWidget*       bubble = nullptr;  // explain()'s popover, made when first needed; its words
     GtkWidget*       said = nullptr;
     // The name round a place, in characters; nothing if there is none.
