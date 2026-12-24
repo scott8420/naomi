@@ -1,0 +1,81 @@
+cmake_minimum_required(VERSION 3.20)
+project(naomi VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
+endif()
+add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Wall> $<$<COMPILE_LANGUAGE:CXX>:-Wextra>)
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GTKMM REQUIRED IMPORTED_TARGET gtkmm-4.0)
+pkg_check_modules(GTKSOURCE REQUIRED IMPORTED_TARGET gtksourceview-5)
+find_package(spdlog REQUIRED)
+
+# ── naomi_core -- everything with a rule in it, and no GTK ─────────────────────
+# No gtkmm on this library's link line, BY DESIGN: a stray UI include under
+# core/ fails to compile, so the core stays testable without a display.
+add_library(naomi_core STATIC
+    src/core/TextCodec.cpp     # bytes <-> text: encoding, BOM, line endings
+    src/core/TextFile.cpp      # reading a file; saving it without losing it
+    src/core/OpenTarget.cpp    # FILE:LINE
+    src/core/Document.cpp      # open / untitled / dirty, the title
+    src/core/Recents.cpp
+    src/core/Shortcuts.cpp     # one list: the keys, and the window that shows them
+)
+target_include_directories(naomi_core PUBLIC include)
+target_include_directories(naomi_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+
+# ── Headless selftest ──────────────────────────────────────────────────────────
+add_executable(naomi_selftest
+    tests/selftest.cpp
+    tests/test_textcodec.cpp
+    tests/test_textfile.cpp
+    tests/test_app.cpp
+    tests/test_undo.cpp
+    tests/Stones.cpp           # the undo journal's demo model
+)
+target_include_directories(naomi_selftest PRIVATE tests)
+target_link_libraries(naomi_selftest PRIVATE naomi_core)
+target_compile_definitions(naomi_selftest PRIVATE NAOMI_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+
+# ── Resources: the skin, the code colours, the icon ────────────────────────────
+# Packed into the binary by glib-compile-resources. The generated file is C, so
+# naomi_resources_get_resource() has C linkage, matching App.cpp's prototype.
+find_program(GLIB_COMPILE_RESOURCES glib-compile-resources REQUIRED)
+set(NAOMI_RESOURCES_C "${CMAKE_CURRENT_BINARY_DIR}/naomi-resources.c")
+add_custom_command(
+    OUTPUT  "${NAOMI_RESOURCES_C}"
+    COMMAND "${GLIB_COMPILE_RESOURCES}" --target "${NAOMI_RESOURCES_C}"
+            --generate-source --c-name naomi_resources naomi.gresource.xml
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/resources"
+    DEPENDS resources/naomi.gresource.xml
+            resources/naomi.css
+            resources/styles/naomi.xml
+            resources/icons/scalable/apps/naomi-logo-symbolic.svg
+    COMMENT "Packing the resources"
+    VERBATIM)
+
+# ── naomi -- the GTK app ───────────────────────────────────────────────────────
+add_executable(naomi
+    ${NAOMI_RESOURCES_C}
+    src/main.cpp
+    src/App.cpp
+    src/Look.cpp
+    # Shell is one class in several files, by category: the index is Shell.hpp.
+    src/Shell.cpp
+    src/Shell_zones.cpp
+    src/Shell_bindings.cpp
+    src/Shell_handlers.cpp
+    src/Shell_helpers.cpp
+    src/EditorPane.cpp         # the only file that includes gtksourceview/
+    src/WelcomePage.cpp
+    src/AboutWindow.cpp
+    src/ShortcutsDialog.cpp
+    src/Registry.cpp
+    src/Log.cpp
+)
+target_link_libraries(naomi PRIVATE naomi_core PkgConfig::GTKMM PkgConfig::GTKSOURCE spdlog::spdlog)
+target_compile_definitions(naomi PRIVATE NAOMI_VERSION="${PROJECT_VERSION}")

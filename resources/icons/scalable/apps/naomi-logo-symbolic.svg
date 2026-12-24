@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- Placeholder: an N and a text caret. currentColor, so GTK recolours it. -->
+  <path fill="currentColor" d="M2 13V3h2.2l4 6.2V3H10v10H8L3.8 6.7V13z"/>
+  <rect fill="currentColor" x="12" y="2" width="1.8" height="12" rx="0.9"/>
+</svg>

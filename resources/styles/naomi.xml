@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The code's colours. The window's are in naomi.css; from s002 both come from
+     one palette file. The ground is solid on purpose: a gradient under text is
+     tiring to read. -->
+<style-scheme id="naomi" name="Naomi" version="1.0">
+  <description>Naomi's built-in look</description>
+  <metadata><property name="variant">dark</property></metadata>
+
+  <color name="ground"  value="#1b1530"/>
+  <color name="line"    value="#251c42"/>
+  <color name="text"    value="#ece7fa"/>
+  <color name="dim"     value="#7d73a6"/>
+  <color name="keyword" value="#ff6fb5"/>
+  <color name="type"    value="#7dd3fc"/>
+  <color name="string"  value="#fcd34d"/>
+  <color name="number"  value="#fdba74"/>
+  <color name="name"    value="#c4b5fd"/>
+  <color name="comment" value="#9d92c6"/>
+  <color name="good"    value="#4ade80"/>
+  <color name="bad"     value="#f87171"/>
+
+  <style name="text"                 foreground="text" background="ground"/>
+  <style name="cursor"               foreground="keyword"/>
+  <style name="selection"            foreground="#ffffff" background="#5b3a9e"/>
+  <style name="current-line"         background="line"/>
+  <style name="line-numbers"         foreground="dim" background="ground"/>
+  <style name="current-line-number"  foreground="text" background="line"/>
+  <style name="bracket-match"        foreground="#ffffff" background="#5b3a9e" bold="true"/>
+  <style name="bracket-mismatch"     foreground="#ffffff" background="bad"/>
+  <style name="search-match"         foreground="ground" background="string"/>
+
+  <style name="def:comment"          foreground="comment" italic="true"/>
+  <style name="def:shebang"          foreground="comment" bold="true"/>
+  <style name="def:doc-comment-element" foreground="name"/>
+  <style name="def:keyword"          foreground="keyword" bold="true"/>
+  <style name="def:statement"        foreground="keyword" bold="true"/>
+  <style name="def:preprocessor"     foreground="keyword"/>
+  <style name="def:type"             foreground="type"/>
+  <style name="def:function"         foreground="name"/>
+  <style name="def:identifier"       foreground="name"/>
+  <style name="def:constant"         foreground="number"/>
+  <style name="def:boolean"          foreground="number"/>
+  <style name="def:number"           foreground="number"/>
+  <style name="def:string"           foreground="string"/>
+  <style name="def:special-char"     foreground="number"/>
+  <style name="def:heading"          foreground="keyword" bold="true"/>
+  <style name="def:emphasis"         italic="true"/>
+  <style name="def:strong-emphasis"  bold="true"/>
+  <style name="def:inline-code"      foreground="string"/>
+  <style name="def:preformatted-section" foreground="string"/>
+  <style name="def:list-marker"      foreground="type" bold="true"/>
+  <style name="def:link-text"        foreground="type"/>
+  <style name="def:link-destination" foreground="comment" underline="low"/>
+  <style name="def:net-address"      foreground="type" underline="low"/>
+  <style name="def:underlined"       underline="low"/>
+  <style name="def:insertion"        foreground="good"/>
+  <style name="def:deletion"         foreground="bad"/>
+  <style name="def:warning"          foreground="string"/>
+  <style name="def:error"            foreground="bad" underline="error"/>
+  <style name="def:note"             foreground="ground" background="string" bold="true"/>
+</style-scheme>

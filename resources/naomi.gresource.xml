@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Packed into the binary. GTK's icon lookup insists on the .../scalable/apps/
+     tail, so App.cpp adds only /io/github/scott8420/Naomi/icons. -->
+<gresources>
+  <gresource prefix="/io/github/scott8420/Naomi">
+    <file>naomi.css</file>
+    <file preprocess="xml-stripblanks">styles/naomi.xml</file>
+    <file preprocess="xml-stripblanks">icons/scalable/apps/naomi-logo-symbolic.svg</file>
+  </gresource>
+</gresources>

@@ -1,0 +1,63 @@
+/* Naomi's skin, from Rouster's by way of the look stone: dark, a deep gradient
+   behind everything but the code, frosted buttons. The code's own colours are
+   in styles/naomi.xml; its ground is solid.
+   Every rule hangs off window.look. Plain GTK 4 CSS: no libadwaita, no var()
+   (GTK 4.14 lacks it), no double hyphen in a comment (the selftest checks). */
+
+window.look {
+  color: #f4f1fb; background-color: #1b1530;
+  background-image: radial-gradient(circle at 75% 15%, rgba(232,76,166,0.50), transparent 55%),
+                    linear-gradient(160deg, #3a1d6e 0%, #5b1f6b 55%, #2a1446 100%);
+}
+
+/* The header: the gradient runs under it. */
+window.look headerbar {
+  background: transparent; box-shadow: none; border: none; min-height: 44px; color: #f4f1fb;
+}
+window.look headerbar .title { font-weight: 600; color: rgba(244,241,251,0.85); }
+window.look headerbar button {
+  color: rgba(244,241,251,0.90); background: transparent; box-shadow: none; border: none;
+}
+window.look headerbar button.text-button {
+  border-radius: 9999px; padding: 4px 16px; background-color: rgba(255,255,255,0.08);
+}
+window.look headerbar button:hover, window.look headerbar button:checked { background-color: rgba(255,255,255,0.16); }
+window.look headerbar button:disabled { opacity: 0.4; }
+window.look headerbar:backdrop { opacity: 0.8; }
+
+/* The code. */
+window.look textview.code { font-size: 11pt; }
+window.look scrolledwindow, window.look viewport { background: transparent; }
+
+/* The status line. */
+window.look .status-line {
+  padding: 5px 14px; font-size: 0.88em; color: rgba(244,241,251,0.75);
+  background-color: rgba(0,0,0,0.22);
+}
+
+/* The welcome page. */
+window.look .hero-title { font-size: 2.1em; font-weight: 800; color: #ffffff; }
+window.look .hero-sub { font-size: 1.05em; color: rgba(244,241,251,0.72); }
+window.look .section { font-size: 0.82em; font-weight: 700; letter-spacing: 1px; color: rgba(244,241,251,0.60); }
+window.look .dim { color: rgba(244,241,251,0.65); }
+window.look button.ghost, window.look button.act {
+  border-radius: 9999px; padding: 6px 22px; color: #ffffff; box-shadow: none;
+}
+window.look button.ghost { border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.06); }
+window.look button.ghost:hover { background: rgba(255,255,255,0.14); }
+window.look button.act {
+  border: none; font-weight: 700; background-image: linear-gradient(160deg, #db2777 0%, #a21caf 100%);
+}
+window.look button.act:hover { background-image: linear-gradient(160deg, #e5418b 0%, #b52cc4 100%); }
+window.look button.recent {
+  border-radius: 12px; padding: 7px 14px; color: #f4f1fb; box-shadow: none;
+  border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.08);
+}
+window.look button.recent:hover { background: rgba(255,255,255,0.16); }
+window.look button.ghost:focus-visible, window.look button.act:focus-visible, window.look button.recent:focus-visible {
+  outline: 2px solid rgba(255,255,255,0.65); outline-offset: 1px;
+}
+
+/* Menus. */
+window.look popover > contents { background-color: #2c1a52; color: #f4f1fb; border: 1px solid rgba(255,255,255,0.12); }
+window.look popover > arrow { background-color: #2c1a52; }

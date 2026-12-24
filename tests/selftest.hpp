@@ -1,0 +1,11 @@
+#pragma once
+#include <string>
+
+// The headless harness. One file per subject; selftest.cpp calls them in turn.
+void check(const std::string& name, bool ok, const std::string& detail = "");
+void skip(const std::string& name, const std::string& because);
+
+void test_text_codec();   // test_textcodec.cpp   bytes <-> text
+void test_text_file();    // test_textfile.cpp    reading and saving real files
+void test_app();          // test_app.cpp         FILE:LINE, titles, recents, shortcuts, the skin
+void test_undo();         // test_undo.cpp        the journal, on the seed's demo model

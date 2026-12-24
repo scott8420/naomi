@@ -1,0 +1,201 @@
+#include "EditorPane.hpp"
+
+#include "Log.hpp"
+#include "core/TextFile.hpp"
+
+#include <gtksourceview/gtksource.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <vector>
+
+namespace naomi {
+
+struct EditorPane::Source {
+    GtkSourceBuffer* buffer = nullptr;
+    GtkSourceView*   view = nullptr;
+    bool             plain = false;
+    std::vector<gulong> signals;
+
+    GtkTextBuffer* text() const { return GTK_TEXT_BUFFER(buffer); }
+    GtkTextIter caret() const {
+        GtkTextIter it;
+        gtk_text_buffer_get_iter_at_mark(text(), &it, gtk_text_buffer_get_insert(text()));
+        return it;
+    }
+};
+
+namespace {
+
+// GtkSourceView reads colour schemes from real files only (5.12 lists a
+// resource:// folder and then fails to open what it found), so the packed one
+// is written out to ~/.cache/naomi/styles at every start.
+void unpack_scheme(GtkSourceStyleSchemeManager* mgr) {
+    GBytes* bytes = g_resources_lookup_data("/io/github/scott8420/Naomi/styles/naomi.xml",
+                                            G_RESOURCE_LOOKUP_FLAGS_NONE, nullptr);
+    if (!bytes) return;
+    const std::string dir = std::string(g_get_user_cache_dir()) + "/naomi/styles";
+    g_mkdir_with_parents(dir.c_str(), 0700);
+    gsize size = 0;
+    const auto* data = static_cast<const char*>(g_bytes_get_data(bytes, &size));
+    if (g_file_set_contents((dir + "/naomi.xml").c_str(), data, static_cast<gssize>(size), nullptr))
+        gtk_source_style_scheme_manager_append_search_path(mgr, dir.c_str());
+    g_bytes_unref(bytes);
+}
+
+GtkSourceStyleScheme* naomi_scheme() {
+    auto* mgr = gtk_source_style_scheme_manager_get_default();
+    unpack_scheme(mgr);
+    if (auto* s = gtk_source_style_scheme_manager_get_scheme(mgr, "naomi")) return s;
+    if (auto lg = log::get(log::Area::Shell)) lg->error("the built-in colours did not load");
+    return gtk_source_style_scheme_manager_get_scheme(mgr, "Adwaita-dark");
+}
+
+void call(gpointer slot) {
+    const auto& f = *static_cast<std::function<void()>*>(slot);
+    if (f) f();
+}
+
+}  // namespace
+
+EditorPane::EditorPane(std::string_view name)
+    : widgets::ScrolledWindow(name), m(std::make_unique<Source>()) {
+    gtk_source_init();
+    m->buffer = gtk_source_buffer_new(nullptr);
+    m->view = GTK_SOURCE_VIEW(gtk_source_view_new_with_buffer(m->buffer));   // holds its own ref; ours goes in ~
+
+    gtk_source_buffer_set_style_scheme(m->buffer, naomi_scheme());
+    gtk_source_buffer_set_highlight_matching_brackets(m->buffer, TRUE);
+    // What is typed is what is saved: no newline the user can't see.
+    gtk_source_buffer_set_implicit_trailing_newline(m->buffer, FALSE);
+    gtk_text_buffer_set_max_undo_levels(m->text(), 0);   // 0 = no limit
+
+    gtk_source_view_set_show_line_numbers(m->view, TRUE);
+    gtk_source_view_set_highlight_current_line(m->view, TRUE);
+    gtk_source_view_set_auto_indent(m->view, TRUE);
+    gtk_source_view_set_indent_on_tab(m->view, TRUE);
+    gtk_source_view_set_smart_backspace(m->view, TRUE);
+    gtk_source_view_set_smart_home_end(m->view, GTK_SOURCE_SMART_HOME_END_BEFORE);
+    gtk_source_view_set_tab_width(m->view, 4);
+    gtk_source_view_set_insert_spaces_instead_of_tabs(m->view, TRUE);
+
+    auto* tv = GTK_TEXT_VIEW(m->view);
+    gtk_text_view_set_monospace(tv, TRUE);
+    gtk_text_view_set_left_margin(tv, 8);
+    gtk_text_view_set_right_margin(tv, 12);
+    gtk_text_view_set_top_margin(tv, 6);
+    gtk_text_view_set_bottom_margin(tv, 80);   // the last line can leave the window's edge
+    gtk_widget_set_name(GTK_WIDGET(m->view), "shell.editor.view");
+    gtk_widget_add_css_class(GTK_WIDGET(m->view), "code");
+
+    set_hexpand(true);
+    set_vexpand(true);
+    gtk_scrolled_window_set_child(gobj(), GTK_WIDGET(m->view));
+
+    const auto watch = [this](const char* signal, std::function<void()>& slot) {
+        m->signals.push_back(g_signal_connect_swapped(m->buffer, signal, G_CALLBACK(call), &slot));
+    };
+    watch("modified-changed", on_modified);
+    watch("notify::cursor-position", on_caret);
+    watch("notify::can-undo", on_undo_state);
+    watch("notify::can-redo", on_undo_state);
+}
+
+EditorPane::~EditorPane() {
+    for (const auto id : m->signals) g_signal_handler_disconnect(m->buffer, id);
+    g_object_unref(m->buffer);
+}
+
+void EditorPane::load(const std::string& text, const std::string& path, bool plain) {
+    m->plain = plain;
+    gtk_source_buffer_set_language(m->buffer, nullptr);   // don't colour the old text on its way out
+    gtk_text_buffer_begin_irreversible_action(m->text());
+    gtk_text_buffer_set_text(m->text(), text.c_str(), static_cast<int>(text.size()));
+    gtk_text_buffer_end_irreversible_action(m->text());
+
+    GtkTextIter top;
+    gtk_text_buffer_get_start_iter(m->text(), &top);
+    gtk_text_buffer_place_cursor(m->text(), &top);
+    gtk_text_buffer_set_modified(m->text(), FALSE);
+    set_language_for(path);
+}
+
+std::string EditorPane::text() const {
+    GtkTextIter a, b;
+    gtk_text_buffer_get_bounds(m->text(), &a, &b);
+    char* s = gtk_text_buffer_get_text(m->text(), &a, &b, TRUE);
+    std::string out(s);
+    g_free(s);
+    return out;
+}
+
+void EditorPane::set_language_for(const std::string& path) {
+    const std::string all = text();
+    GtkSourceLanguage* lang = nullptr;
+    if (!path.empty()) {
+        const std::string name = std::filesystem::path(path).filename().string();
+        // The name alone finds nothing for Makefile or x.service: the content
+        // type (from the name and the first bytes) does.
+        gboolean unsure = FALSE;
+        char* type = g_content_type_guess(name.c_str(), reinterpret_cast<const guchar*>(all.data()),
+                                          std::min<gsize>(all.size(), 4096), &unsure);
+        lang = gtk_source_language_manager_guess_language(gtk_source_language_manager_get_default(),
+                                                          name.c_str(), unsure ? nullptr : type);
+        g_free(type);
+    }
+    gtk_source_buffer_set_language(m->buffer, lang);
+    gtk_source_buffer_set_highlight_syntax(m->buffer, !m->plain);
+
+    // A Makefile with spaces is broken, so its tabs are not a matter of taste.
+    const std::string id = lang ? gtk_source_language_get_id(lang) : "";
+    const bool tabs = id == "makefile" || core::indents_with_tabs(all);
+    gtk_source_view_set_insert_spaces_instead_of_tabs(m->view, !tabs);
+}
+
+std::string EditorPane::language() const {
+    auto* lang = gtk_source_buffer_get_language(m->buffer);
+    return lang ? gtk_source_language_get_name(lang) : "Plain text";
+}
+
+bool EditorPane::modified() const { return gtk_text_buffer_get_modified(m->text()); }
+void EditorPane::set_saved()      { gtk_text_buffer_set_modified(m->text(), FALSE); }
+
+bool EditorPane::can_undo() const { return gtk_text_buffer_get_can_undo(m->text()); }
+bool EditorPane::can_redo() const { return gtk_text_buffer_get_can_redo(m->text()); }
+
+void EditorPane::undo() {
+    if (!can_undo()) return;
+    gtk_text_buffer_undo(m->text());
+    gtk_text_view_scroll_mark_onscreen(GTK_TEXT_VIEW(m->view), gtk_text_buffer_get_insert(m->text()));
+}
+
+void EditorPane::redo() {
+    if (!can_redo()) return;
+    gtk_text_buffer_redo(m->text());
+    gtk_text_view_scroll_mark_onscreen(GTK_TEXT_VIEW(m->view), gtk_text_buffer_get_insert(m->text()));
+}
+
+void EditorPane::go_to(int line, int column) {
+    const int last = gtk_text_buffer_get_line_count(m->text());
+    GtkTextIter it;
+    gtk_text_buffer_get_iter_at_line(m->text(), &it, std::clamp(line, 1, last) - 1);
+    for (int i = 1; i < column && !gtk_text_iter_ends_line(&it); ++i) gtk_text_iter_forward_char(&it);
+    gtk_text_buffer_place_cursor(m->text(), &it);
+    // By mark, not iter: a view that has no size yet remembers this and scrolls
+    // once it does.
+    gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(m->view), gtk_text_buffer_get_insert(m->text()), 0.0, TRUE, 0.0, 0.35);
+}
+
+int EditorPane::line() const {
+    const GtkTextIter it = m->caret();
+    return gtk_text_iter_get_line(&it) + 1;
+}
+
+int EditorPane::column() const {
+    const GtkTextIter it = m->caret();
+    return gtk_text_iter_get_line_offset(&it) + 1;
+}
+
+void EditorPane::focus_text() { gtk_widget_grab_focus(GTK_WIDGET(m->view)); }
+
+}  // namespace naomi

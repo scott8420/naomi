@@ -1,0 +1,35 @@
+// naomi_selftest -- the headless core harness. No display, no GTK.
+//   ./build.sh && ./build/naomi_selftest
+#include "selftest.hpp"
+
+#include <iostream>
+
+namespace { int g_pass = 0, g_fail = 0, g_skip = 0; }
+
+void check(const std::string& name, bool ok, const std::string& detail) {
+    ++(ok ? g_pass : g_fail);
+    std::cout << (ok ? "  PASS  " : "  FAIL  ") << name;
+    if (!detail.empty()) std::cout << "  (" << detail << ")";
+    std::cout << "\n";
+}
+
+void skip(const std::string& name, const std::string& because) {
+    ++g_skip;
+    std::cout << "  SKIP  " << name << "  (" << because << ")\n";
+}
+
+int main() {
+    std::cout << "naomi_selftest\n\n-- text codec --\n";
+    test_text_codec();
+    std::cout << "\n-- text file --\n";
+    test_text_file();
+    std::cout << "\n-- app --\n";
+    test_app();
+    std::cout << "\n-- undo --\n";
+    test_undo();
+    std::cout << "-----------------------------------------------\n"
+              << g_pass << " pass / " << g_fail << " fail";
+    if (g_skip) std::cout << " / " << g_skip << " skipped";
+    std::cout << "\n";
+    return g_fail == 0 ? 0 : 1;
+}
