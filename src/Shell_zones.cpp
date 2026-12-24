@@ -36,6 +36,11 @@ void Shell::build_header() {  // zone
     m_build_button.set_visible(false);
     header->pack_end(m_build_button);
 
+    m_terminal_button.set_icon_name("utilities-terminal-symbolic");
+    m_terminal_button.set_tooltip_text("Show or hide the terminal (Ctrl+`)");
+    m_terminal_button.set_focus_on_click(false);
+    header->pack_end(m_terminal_button);
+
     m_save_button.set_label("Save");
     m_save_button.set_action_name("win.save");
     m_save_button.set_tooltip_text("Save (Ctrl+S)");
@@ -43,7 +48,7 @@ void Shell::build_header() {  // zone
     set_titlebar(*header);
 }
 
-void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the search or the build; the status line
+void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the search, the build or the terminal; the status line
     m_strip.set_scrollable(true);
     m_strip.set_show_border(false);
     m_strip.set_focusable(false);   // Ctrl+Z must stay the text's after a click on a tab
@@ -70,9 +75,11 @@ void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the 
     m_split.set_start_child(m_pair);
     m_below.append(m_search);
     m_below.append(m_build);
+    m_below.append(m_terminal);
     m_below.set_visible(false);
     m_search.set_hexpand(true);
     m_build.set_hexpand(true);
+    m_terminal.set_hexpand(true);
     m_split.set_end_child(m_below);
     m_split.set_resize_end_child(false);
     m_split.set_shrink_start_child(false);
@@ -162,6 +169,7 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     jobs->append("Previous Error", "win.prev-problem");
     jobs->append("Show or Hide the Panel", "win.show-build");
     project->append_submenu("Build", jobs);
+    project->append("Terminal", "win.terminal");
     auto docs = Gio::Menu::create();
     for (const auto& p : core::papers()) docs->append(p.title, "win.paper-" + p.id);
     project->append_submenu("Project Docs", docs);

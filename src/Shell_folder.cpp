@@ -53,7 +53,7 @@ void Shell::on_close_folder() {  // folder: the tabs stay
     m_tree.open("");
     m_search.clear();
     find_project();
-    if (!m_build.running()) show_below(nullptr);
+    if (!m_build.running() && !m_terminal.get_visible()) show_below(nullptr);
     show_tree(true);   // for the next one
     focus_text();
     session_changed();

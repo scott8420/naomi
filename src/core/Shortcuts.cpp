@@ -167,6 +167,10 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Tabs", "win.prev-tab", {"<Ctrl><Shift>Tab", "<Ctrl>Page_Up"}, "", "Previous tab"},
         {"Tabs", "win.reopen",   {"<Ctrl><Shift>t"}, "", "Reopen the last closed tab"},
 
+        // ── Terminal ──────────────────────────────────────────────────────────
+        {"Terminal", "win.terminal", {"<Ctrl>grave", "<Ctrl>dead_grave"}, "Ctrl+`", "Go to the terminal; from it, hide it"},
+        {"Terminal", "", {}, "Ctrl+Shift+C  /  Ctrl+Shift+V", "In the terminal: copy, paste"},
+
         // ── View ──────────────────────────────────────────────────────────────
         {"View", "win.zoom-in",    {"<Ctrl>plus", "<Ctrl>equal", "<Ctrl>KP_Add"}, "Ctrl++  /  Ctrl+wheel up", "Bigger text"},
         {"View", "win.zoom-out",   {"<Ctrl>minus", "<Ctrl>KP_Subtract"}, "Ctrl+\u2212  /  Ctrl+wheel down", "Smaller text"},

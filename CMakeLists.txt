@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.12.0 LANGUAGES C CXX)
+project(naomi VERSION 0.13.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,6 +15,7 @@ pkg_check_modules(GTKSOURCE REQUIRED IMPORTED_TARGET gtksourceview-5)
 pkg_check_modules(PCRE2 REQUIRED IMPORTED_TARGET libpcre2-8)   # GLib brings it: no new package
 pkg_check_modules(MD4C REQUIRED IMPORTED_TARGET md4c)
 pkg_check_modules(WEBKIT REQUIRED IMPORTED_TARGET webkitgtk-6.0>=2.40)
+pkg_check_modules(VTE REQUIRED IMPORTED_TARGET vte-2.91-gtk4>=0.76)
 find_package(spdlog REQUIRED)
 
 # ── naomi_core -- everything with a rule in it, and no GTK ─────────────────────
@@ -38,6 +39,7 @@ add_library(naomi_core STATIC
     src/core/Git.cpp           # the branch, what changed since the last commit, and what it was
     src/core/Project.cpp       # what the open folder is, its papers, and its build, selftest and install
     src/core/BuildLog.cpp      # what a build says, and the errors in it
+    src/core/Terminal.cpp      # which shell, where, whose a key is, what runs in it
     src/core/Formatters.cpp    # which one for which language, and whether to believe it
     src/core/Contents.cpp      # replacing inside files; never one that changed since
     src/core/Choices.cpp       # all three of those behind one undo journal
@@ -70,6 +72,7 @@ add_executable(naomi_selftest
     tests/test_replace.cpp
     tests/test_format.cpp
     tests/test_build.cpp
+    tests/test_terminal.cpp
     tests/test_git.cpp
     tests/test_edit.cpp
     tests/test_preview.cpp
@@ -120,6 +123,7 @@ add_executable(naomi
     src/Shell_edit.cpp
     src/Shell_find.cpp
     src/Shell_build.cpp
+    src/Shell_terminal.cpp
     src/Shell_format.cpp
     src/Shell_git.cpp
     src/Shell_disk.cpp
@@ -136,6 +140,7 @@ add_executable(naomi
     src/FindBar.cpp            # Ctrl+F, Ctrl+H
     src/SearchPane.cpp         # Ctrl+Shift+F: the folder, on a thread
     src/BuildPane.cpp          # Ctrl+Shift+B: the project's scripts, and their errors
+    src/TerminalPane.cpp       # Ctrl+`: the only file that includes vte/
     src/Trash.cpp              # the desktop's Trash, for core/Files
     src/EditorPane.cpp         # the only file that includes gtksourceview/
     src/EditorPane_text.cpp    # its other half: scrolling, selecting, changing
@@ -149,5 +154,5 @@ add_executable(naomi
     src/Registry.cpp
     src/Log.cpp
 )
-target_link_libraries(naomi PRIVATE naomi_core PkgConfig::GTKMM PkgConfig::GTKSOURCE PkgConfig::WEBKIT spdlog::spdlog)
+target_link_libraries(naomi PRIVATE naomi_core PkgConfig::GTKMM PkgConfig::GTKSOURCE PkgConfig::WEBKIT PkgConfig::VTE spdlog::spdlog)
 target_compile_definitions(naomi PRIVATE NAOMI_VERSION="${PROJECT_VERSION}")

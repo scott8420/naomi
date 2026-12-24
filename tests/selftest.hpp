@@ -17,6 +17,7 @@ void test_search();        // test_search.cpp      what matches; the folder; wha
 void test_replace();       // test_replace.cpp     replacing inside files, tabs included, and its undo
 void test_format();        // test_format.cpp      running a program, small edits, each tool's answer
 void test_build();         // test_build.cpp       a project's scripts, live output, errors to places, edited since
+void test_terminal();      // test_terminal.cpp    whose a key is, where the shell starts, what runs in it
 void test_git();           // test_git.cpp         the branch, the marks, the last commit's text; a repository that bites
 void test_edit();          // test_edit.cpp        comment, duplicate, .editorconfig, languages by hand
 void test_preview();       // test_preview.cpp     Markdown to HTML and its lines, links, what a page asks for

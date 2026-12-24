@@ -10,6 +10,7 @@
 #include "QuickOpenBox.hpp"
 #include "SearchPane.hpp"
 #include "Tab.hpp"
+#include "TerminalPane.hpp"
 #include "WelcomePage.hpp"
 #include "core/Choices.hpp"
 #include "core/OpenTarget.hpp"
@@ -21,6 +22,7 @@
 #include <giomm/simpleaction.h>
 #include <glibmm/dispatcher.h>
 #include <gtkmm/applicationwindow.h>
+#include <gtkmm/eventcontrollerkey.h>
 #include <gtkmm/filedialog.h>
 
 #include <chrono>
@@ -46,6 +48,7 @@
 //   edit      src/Shell_edit.cpp      comment, duplicate, go to line, the language, .editorconfig, zoom
 //   find      src/Shell_find.cpp      the find bar, the search panel, replacing
 //   build     src/Shell_build.cpp     the project's scripts, their errors, the space below the text
+//   terminal  src/Shell_terminal.cpp  your shell below the text, and whose the keys are
 //   format    src/Shell_format.cpp    one key, on save, what to install
 //   git       src/Shell_git.cpp       what changed since the last commit, the branch, Plunk
 //   disk      src/Shell_disk.cpp      files changed underneath us; unsaved text kept safe
@@ -67,6 +70,7 @@
 //   "What makes a folder a project?"       core/Project; the tree shows it: FolderPane
 //   "What does Build run?"                 core/Project; run by BuildPane
 //   "What is an error in its output?"      core/BuildLog
+//   "Whose is a key in the terminal?"      core/Terminal: terminal_first
 //   "What does git say?"                   core/Git; asked by GitWatch; shown by git_look, mark_lines
 //   "How is Plunk started?"                core/Git: compare_command, from on_compare
 //   "What may a previewed page do?"        PreviewPane; its links: on_preview_link
@@ -95,7 +99,7 @@ private:
 
     // ── zones ──────────────────────────────────────────────────────────────
     void build_header();                                         // zone
-    void build_body();                                           // zone: tree | tabs or welcome | preview, over the search or the build; the status line
+    void build_body();                                           // zone: tree | tabs or welcome | preview, over the search, the build or the terminal; the status line
     Glib::RefPtr<Gio::Menu> build_menu();                        // zone
 
     // ── bindings ───────────────────────────────────────────────────────────
@@ -106,6 +110,7 @@ private:
     void bind_edit();                                            // bindings: the editing keys, their bar and box
     void bind_find();                                            // bindings: the find bar and the search panel
     void bind_build();                                           // bindings: the scripts' keys and their panel
+    void bind_terminal();                                        // bindings: its key, its button, and the keys it needs
     void bind_git();                                             // bindings: what makes the marks look again, and comparing
     void bind_format();                                          // bindings: the key and the switches
     void bind_preview();                                         // bindings: the page and the text, each to the other
@@ -215,7 +220,13 @@ private:
     void on_built(const std::string& verdict);                   // build
     void on_show_build();                                        // build: Ctrl+Shift+M
     void close_build();                                          // build
-    void show_below(Gtk::Widget* which);                         // build: the search, the build or nothing
+    void show_below(Gtk::Widget* which);                         // build: the search, the build, the terminal or nothing
+
+    // ── the terminal ───────────────────────────────────────────────────────
+    void on_terminal();                                          // terminal: Ctrl+`
+    void close_terminal();                                       // terminal
+    bool key_for_terminal(Gtk::EventControllerKey& keys, guint key, Gdk::ModifierType state);   // terminal: true = it has had it
+    bool ask_about_terminal();                                   // terminal: at quitting, if something runs in it
 
     // ── formatting ─────────────────────────────────────────────────────────
     void on_format();                                            // format: Ctrl+Shift+I
@@ -280,6 +291,7 @@ private:
     widgets::Button     m_save_button;
     widgets::Button     m_preview_button;
     widgets::Button     m_build_button;
+    widgets::Button     m_terminal_button;
     widgets::MenuButton m_menu_button;
 
     widgets::Box        m_body;
@@ -297,9 +309,10 @@ private:
     FindBar             m_find;
     GoBar               m_go;           // there too, never both
     LanguageBox         m_language_box; // floats, as quick open does
-    widgets::Box        m_below;        // one of the next two
+    widgets::Box        m_below;        // one of the next three
     SearchPane          m_search;
     BuildPane           m_build;
+    TerminalPane        m_terminal;
     widgets::Box        m_status;
     widgets::Label      m_status_left;  // the path, or what say() said
     widgets::Label      m_status_branch;
@@ -344,6 +357,7 @@ private:
     core::Session       m_window;                // its size, the tree's width and the zoom, as last seen
 
     bool                m_quitting = false;   // already asked: really close now
+    bool                m_end_terminal = false;   // asked too: what runs in it may be stopped
     int                 m_dialogs = 0;        // open dialogs of ours
     std::vector<core::OpenTarget> m_waiting;  // files that arrived while one was open
     sigc::connection    m_say_timer, m_session_timer, m_keep_timer, m_lines_soon;
