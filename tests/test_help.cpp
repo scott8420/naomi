@@ -85,6 +85,10 @@ int fake_server(const std::string& mode) {
                 if (mode == "slow") std::this_thread::sleep_for(100ms);
                 const auto& at = m["params"]["position"];
                 put({{"jsonrpc", "2.0"}, {"id", m["id"]}, {"result", {{"contents", "asked " + at["line"].dump() + ":" + at["character"].dump()}}}});
+            } else if (method == "textDocument/completion") {
+                if (mode == "slow") std::this_thread::sleep_for(100ms);
+                const auto& at = m["params"]["position"];
+                put({{"jsonrpc", "2.0"}, {"id", m["id"]}, {"result", json::array({{{"label", "at" + at["line"].dump() + "_" + at["character"].dump()}}})}});
             } else if (method == "$/cancelRequest") {
             } else if (method.empty()) {   // what we asked
                 if (m.value("id", "") != "q1" || m["result"] != json::array({nullptr, nullptr})) ++wrong;

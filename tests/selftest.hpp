@@ -23,6 +23,7 @@ void test_git();           // test_git.cpp         the branch, the marks, the la
 void test_compare();       // test_compare.cpp     two texts side by side; what is Plunk's
 void test_help();
 void test_names();          // test_help.cpp        language servers: slow, wedged, crashed, and the real clangd
+void test_offers();         // test_offers.cpp      what could be written next: when, which, and what taking it writes
 int  fake_server(const std::string& mode);   // and what it talks to: this program again
 void test_info();          // test_info.cpp        what the info panel says of a file
 void test_edit();          // test_edit.cpp        comment, duplicate, .editorconfig, languages by hand

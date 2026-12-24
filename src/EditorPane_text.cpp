@@ -149,6 +149,7 @@ void EditorPane::select(int line, int column, int length) {
 
 void EditorPane::apply(const std::vector<core::Edit>& edits) {
     if (edits.empty()) return;
+    end_offers();
     // Bytes to characters, in one walk; then from the end back, so the places
     // still to come stay right.
     const std::string all = text();

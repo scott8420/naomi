@@ -31,6 +31,10 @@ bool Shell::checks_typing() const {  // help: the switch
     return m_settings.get(core::choices::kCheckTyping) != "no";
 }
 
+bool Shell::offers_typing() const {  // help: and the other
+    return m_settings.get(core::choices::kOfferTyping) != "no";
+}
+
 // Which files the servers know of. Asked again whenever a tab, a name, a language or
 // the switch may have changed; nothing happens if none has.
 void Shell::follow_help() {  // help
@@ -46,6 +50,8 @@ void Shell::follow_help() {  // help
         const auto language = t->pane.language_id();
         const bool can = on && !t->doc.path.empty() && core::server_for(language);
         t->pane.check(can);
+        const auto* server = can ? core::server_for(language) : nullptr;
+        t->pane.offer(server ? server->leads : std::vector<std::string>{}, can, offers_typing());
         if (!can) t->pane.set_faults({});
         const auto seen = std::find_if(m_looked_at.begin(), m_looked_at.end(), [&](const auto& w) { return w.lock() == t; });
         if (can && seen - m_looked_at.begin() < static_cast<std::ptrdiff_t>(kFollowed)) files.push_back({t->doc.path, language, t->pane.plain()});

@@ -1,5 +1,6 @@
 #pragma once
 #include "core/Compare.hpp"
+#include "core/Completion.hpp"
 #include "core/Diff.hpp"
 #include "core/EditorConfig.hpp"
 #include "core/Languages.hpp"
@@ -10,7 +11,9 @@
 #include "core/Servers.hpp"
 #include "widgets/Widgets.hpp"
 
+#include <gdkmm/rectangle.h>
 #include <giomm/menumodel.h>
+#include <gtk/gtk.h>
 
 #include <functional>
 #include <memory>
@@ -26,7 +29,8 @@
 //
 // src/EditorPane_text.cpp has the half that is any text view's, and
 // src/EditorPane_faults.cpp the errors underlined in it, and src/EditorPane_names.cpp
-// what there is to know of a name in it.
+// what there is to know of a name in it, and src/EditorPane_offers.cpp what could be
+// written next.
 //
 // It knows nothing about files on disk. The Shell hands it text and a name to
 // colour by, and asks for the text back.
@@ -84,6 +88,13 @@ public:
     bool explain(const std::string& words);                      // at the caret, until a key or a click; with the errors there. false: nothing to say
     void set_menu(const Glib::RefPtr<Gio::MenuModel>& extra);    // below the text's own, on a right click
 
+    // ── what could be written next ─────────────────────────────────────────
+    // Is there a server that knows, and what makes it a moment to ask (Server::leads)?
+    // `by_itself`: while typing, or else only by complete().
+    void offer(const std::vector<std::string>& leads, bool able, bool by_itself);
+    bool complete();                        // at the caret, now. false: there can't be a name here
+    void set_offers(int from, const std::vector<core::Offer>& offers, bool ok);   // the answer to on_offer, however late
+
     // Turns the pane into one side of a comparison, for good: read-only, each line
     // with its own file's number, the gaps shaded. set_language_for comes next.
     void show_side(const core::CompareSide& side, bool newer, bool plain);
@@ -131,6 +142,9 @@ public:
     std::function<void()> on_found;         // found() has news
     std::function<void(int by)> on_zoom;    // Ctrl and the wheel
     std::function<void(int at)> on_hover;   // the mouse rests on a name; set_hover answers. Only if check() is on
+    std::function<bool(int at, int from)> on_offer;   // what fits the word from there to there? set_offers answers; false: it won't
+    std::function<void()> on_no_offers;     // complete() found nothing
+    std::function<void(const std::string& line)> on_added;       // with one that was taken: its #include
     std::function<void()> on_follow;        // Ctrl and a click on one: the caret is there now. The same
 
 private:
@@ -144,6 +158,16 @@ private:
     void show_faults();                     // sets up the dots, and the words where the mouse rests
     void watch_names();                     // sets up the hovering, Ctrl and a click, the right click
     std::string hover_at(int x, int y);
+    void watch_offers();                    // sets up what is below
+    void unwatch_offers();
+    void look_at_offers();                  // something was typed, or the caret moved
+    void begin_offers(const GtkTextIter& start, bool asked);
+    void ask_offers();
+    void show_offers(const core::Offer* marked = nullptr);       // those that fit; `marked` stays so
+    void take_offer(int which);             // writes it
+    void end_offers();
+    bool offer_key(guint key, bool plain, bool shift);           // true: it was for the list
+    std::optional<Gdk::Rectangle> word_on_screen() const;
     std::string faults_at(int x, int y, bool keyboard) const;
     void colour_faults();
     void recolour();                        // from scratch

@@ -43,6 +43,11 @@ bool check_typing(Choices& j, Desk& d, bool on) {
                  [&] { d.put(kCheckTyping, on ? std::nullopt : std::optional<std::string>("no")); });
 }
 
+bool offer_typing(Choices& j, Desk& d, bool on) {
+    return j.run(on ? "Suggest Names While Typing" : "Don't Suggest Names While Typing", {kOfferTyping},
+                 [&] { d.put(kOfferTyping, on ? std::nullopt : std::optional<std::string>("no")); });
+}
+
 bool format_on_save(Choices& j, Desk& d, const Formatter& f, bool on) {
     return j.run(std::string(on ? "Format" : "Don't Format") + " on Save: " + f.title, {on_save_key(f)}, [&] {
         d.put(on_save_key(f), on == f.on_save ? std::nullopt : std::optional<std::string>(on ? "yes" : "no"));
@@ -97,6 +102,7 @@ const std::vector<Verb>& verbs() {
         {"font",       [](Choices& j, Desk& d, const std::string&)   { font(j, d, "Hack 13"); }},
         {"show-all",   [](Choices& j, Desk& d, const std::string&)   { show_all(j, d, true); }},
         {"check-typing", [](Choices& j, Desk& d, const std::string&) { check_typing(j, d, false); }},
+        {"offer-typing", [](Choices& j, Desk& d, const std::string&) { offer_typing(j, d, false); }},
         {"format-on-save", [](Choices& j, Desk& d, const std::string&) { format_on_save(j, d, formatters().front(), false); }},
         {"language",   [](Choices& j, Desk& d, const std::string& f) { language(j, d, f + "/a.txt", "python", "Python"); }},
         {"new-file",   [](Choices& j, Desk& d, const std::string& f) { new_file(j, d, f + "/new.txt"); }},

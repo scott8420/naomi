@@ -42,6 +42,7 @@ bool Shell::knows_names() {  // names
 void Shell::on_answer(const core::Lsp::Answer& a) {  // names
     const auto tab = tab_of(a.path);
     if (a.wish == Wish::Uses) { on_used(a); return; }   // they are in the panel, whatever tab is in front
+    if (a.wish == Wish::Offers) { if (tab) tab->pane.set_offers(a.from, a.offers, a.ok); return; }
     if (!tab || tab != m_tab) return;   // nobody is waiting there any more
     switch (a.wish) {
         case Wish::Hover:
@@ -50,7 +51,7 @@ void Shell::on_answer(const core::Lsp::Answer& a) {  // names
             } else if (!tab->pane.explain(a.ok ? a.words : "")) say(a.ok ? "Nothing is known about this" : a.words);
             return;
         case Wish::Definition: on_defined(a); return;
-        case Wish::Uses:       return;
+        case Wish::Uses: case Wish::Offers: return;
         case Wish::Name:
             if (m_renaming.path != a.path) return;
             if (!a.ok) { m_renaming = {}; say("This can't be renamed: " + a.words); return; }
@@ -88,6 +89,22 @@ void Shell::on_hover_wanted(const Tab& tab, int at) {  // names
 void Shell::on_explain() {  // names: Ctrl+F1
     if (!knows_names()) return;
     m_explaining = m_help.ask({Wish::Hover, m_tab->doc.path, m_tab->pane.at(), {}, {}});
+}
+
+// ── What could be written next ─────────────────────────────────────────────
+
+bool Shell::on_offers_wanted(const Tab& tab, int at, int from) {  // names
+    // Before it has read what the file includes, clangd offers any word at all.
+    const auto* r = &tab == m_tab.get() ? m_help.of(tab.doc.path) : nullptr;
+    if (!r || (r->state != LanguageHelp::State::Checked && r->state != LanguageHelp::State::Unknown)) return false;
+    return m_help.ask({Wish::Offers, tab.doc.path, at, {}, {}, from});
+}
+
+void Shell::on_complete() {  // names: Ctrl+Space
+    if (!knows_names()) return;
+    const auto* r = m_help.of(m_tab->doc.path);
+    if (r && r->state == LanguageHelp::State::Checking) say(r->server->program + " is still reading this file");
+    else if (!m_tab->pane.complete()) say("Nothing to suggest here");
 }
 
 void Shell::on_definition() {  // names: F12

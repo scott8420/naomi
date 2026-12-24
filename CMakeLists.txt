@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.19.0 LANGUAGES C CXX)
+project(naomi VERSION 0.20.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -43,6 +43,8 @@ add_library(naomi_core STATIC
     src/core/Servers.cpp       # which language server for what, and how a file is built
     src/core/Lsp.cpp           # the conversation with one
     src/core/Lsp_answers.cpp   # what it is asked, and what its answers say
+    src/core/Lsp_offers.cpp    # what it says could be written next
+    src/core/Completion.cpp    # when to offer that, what fits, and what taking it writes
     src/core/Git.cpp           # the branch, what changed since the last commit, and what it was
     src/core/FileInfo.cpp      # what there is to know about one file
     src/core/Project.cpp       # what the open folder is, its papers, and its build, selftest and install
@@ -87,6 +89,7 @@ add_executable(naomi_selftest
     tests/test_compare.cpp
     tests/test_help.cpp
     tests/test_names.cpp
+    tests/test_offers.cpp
     tests/test_info.cpp
     tests/test_edit.cpp
     tests/test_preview.cpp
@@ -167,6 +170,8 @@ add_executable(naomi
     src/EditorPane_text.cpp    # its other half: scrolling, selecting, changing
     src/EditorPane_faults.cpp  # the errors in it, underlined
     src/EditorPane_names.cpp   # what there is to know of a name in it
+    src/EditorPane_offers.cpp  # what could be written next: when, and taking it
+    src/OfferBox.cpp           # the list of that
     src/LanguageHelp.cpp       # the servers the open files need
     src/GoBar.cpp              # Ctrl+G
     src/RenameBar.cpp          # F2

@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-// What Lsp.cpp and Lsp_answers.cpp share, and nobody else: reading JSON that may be
+// What Lsp.cpp, Lsp_answers.cpp and Lsp_offers.cpp share, and nobody else: reading JSON that may be
 // anything at all, and places in a text.
 namespace naomi::core {
 
@@ -94,6 +94,8 @@ private:
 // ── Lsp_answers.cpp ────────────────────────────────────────────────────────
 json question(const Lsp::Question& q, const std::string& text, Units units);    // its "params"
 const char* method_of(Lsp::Wish w);
+// Lsp_offers.cpp: `result` of such an answer, about `text`.
+std::vector<Offer> read_offers(const json& result, const Lsp::Question& q, const std::string& text, Units units);
 // `message`: the whole answer. What is in a file: from `text_of`, or else from the disk.
 void read_answer(const json& message, const Lsp::Question& q, Units units, const std::string& folder, const TextOf& text_of, Lsp::Answer& out);
 

@@ -95,6 +95,7 @@ void test_files() {
             all["(font)"] = b.settings.get(choices::kFont).value_or("");
             all["(all)"] = b.settings.get(choices::kShowAll).value_or("");
             all["(typing)"] = b.settings.get(choices::kCheckTyping).value_or("");
+            all["(offers)"] = b.settings.get(choices::kOfferTyping).value_or("");
             all["(language)"] = b.languages.of(b.at("a.txt")).value_or("");
             return all;
         };

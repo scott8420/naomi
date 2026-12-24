@@ -167,6 +167,7 @@ void Shell::paint_settings() {  // helper
     s.font = m_settings.get(core::choices::kFont);
     s.show_all = show_all();
     s.check_typing = checks_typing();
+    s.offer_typing = offers_typing();
     for (const auto& f : core::formatters()) s.on_save.push_back(core::on_save_switch(f, m_settings.get(core::on_save_key(f))));
     m_settings_window->paint(s);
 }

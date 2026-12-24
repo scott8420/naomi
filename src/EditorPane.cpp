@@ -254,6 +254,7 @@ EditorPane::EditorPane(std::string_view name)
     gtk_source_gutter_insert(gtk_source_view_get_gutter(m->view, GTK_TEXT_WINDOW_LEFT), GTK_SOURCE_GUTTER_RENDERER(m->strip), -50);
     show_faults();
     watch_names();
+    watch_offers();
     settle_indent();
 
     auto* tv = GTK_TEXT_VIEW(m->view);
@@ -327,6 +328,7 @@ EditorPane::~EditorPane() {
     m->settle_soon.disconnect();
     m->undone.disconnect();
     m->rest.disconnect();
+    unwatch_offers();
     if (m->bubble) {
         g_signal_handlers_disconnect_by_data(m->bubble, this);
         gtk_widget_unparent(m->bubble);
@@ -397,6 +399,7 @@ void EditorPane::set_changes(const std::vector<core::LineChange>& changes) {
 void EditorPane::load(const std::string& text, bool plain) {
     m->plain = plain;
     m->seeking = false;
+    end_offers();
     set_faults({});
     gtk_source_buffer_set_language(m->buffer, nullptr);   // don't colour the old text on its way out
     gtk_text_buffer_begin_irreversible_action(m->text());
@@ -529,6 +532,16 @@ void EditorPane::undo() {
 void EditorPane::redo() {
     if (!can_redo()) return;
     gtk_text_buffer_redo(m->text());
+}
+
+bool EditorPane::Source::in_words(const GtkTextIter& line, const GtkTextIter& at) const {
+    GtkTextIter last = at;
+    if (!gtk_text_iter_backward_char(&last)) return false;
+    char* s = gtk_text_buffer_get_text(text(), &line, &at, TRUE);
+    const bool directive = *g_strchug(s) == '#';
+    g_free(s);
+    gtk_source_buffer_ensure_highlight(buffer, &line, &at);   // it is about a letter just typed
+    return !directive && (gtk_source_buffer_iter_has_context_class(buffer, &last, "comment") || gtk_source_buffer_iter_has_context_class(buffer, &last, "string"));
 }
 
 // ── Finding ────────────────────────────────────────────────────────────────

@@ -19,7 +19,8 @@ SettingsWindow::SettingsWindow(Gtk::Window& parent, const std::string& file)
       m_palette("shell.settings.palette"),
       m_font_back("shell.settings.font_back", "Standard"),
       m_show_all("shell.settings.show_all"),
-      m_check_typing("shell.settings.check_typing") {
+      m_check_typing("shell.settings.check_typing"),
+      m_offer_typing("shell.settings.offer_typing") {
     set_name("shell.settings");
     add_css_class("look");
     registry::add("shell.settings", this);
@@ -74,6 +75,10 @@ SettingsWindow::SettingsWindow(Gtk::Window& parent, const std::string& file)
     row(typing, "Mark errors", "In C and C++, with clangd, which also finds definitions and uses", m_check_typing);
     m_check_typing.property_active().signal_changed().connect([this] {
         if (!m_painting && check_typing_chosen) check_typing_chosen(m_check_typing.get_active());
+    });
+    row(typing, "Suggest names", "A list under the caret that you can type past. Ctrl+Space asks for it, also when this is off", m_offer_typing);
+    m_offer_typing.property_active().signal_changed().connect([this] {
+        if (!m_painting && offer_typing_chosen) offer_typing_chosen(m_offer_typing.get_active());
     });
 
     auto& format = card("FORMAT ON SAVE");
@@ -166,6 +171,8 @@ void SettingsWindow::paint(const State& s) {
     m_font_back.set_visible(s.font.has_value());
     m_show_all.set_active(s.show_all);
     m_check_typing.set_active(s.check_typing);
+    m_offer_typing.set_active(s.offer_typing);
+    m_offer_typing.set_sensitive(s.check_typing);   // the one clangd does both
     for (std::size_t i = 0; i < m_on_save.size() && i < s.on_save.size(); ++i) m_on_save[i]->set_active(s.on_save[i]);
     m_painting = false;
 }

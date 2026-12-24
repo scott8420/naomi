@@ -79,6 +79,7 @@
 //   "What does Build run?"                 core/Project; run by BuildPane
 //   "What is an error in its output?"      core/BuildLog
 //   "What marks an error while I type?"    core/Lsp, kept by LanguageHelp; on_help_news; which program: core/Servers
+//   "What offers names while I type?"      EditorPane_offers.cpp; when and which: core/Completion; read by core/Lsp_offers
 //   "What does F12 ask, and of whom?"      core/Lsp: Question, Answer; what comes of it: on_answer
 //   "What does renaming in the code write?"  on_renamed; core/Lsp_answers trusts no edit; core/Contents writes
 //   "Whose is a key in the terminal?"      core/Terminal: terminal_first
@@ -281,6 +282,7 @@ private:
 
     // ── language help ──────────────────────────────────────────────────────
     bool checks_typing() const;                                  // help
+    bool offers_typing() const;                                  // help
     void follow_help();                                          // help: which files the servers know of
     void on_help_news(const std::string& path, bool faults);     // help
     void paint_help();                                           // help: the status line's part
@@ -298,6 +300,8 @@ private:
     void stop_uses();                                            // names: no more waiting for the rest of them
     void on_explain();                                           // names: Ctrl+F1
     void on_hover_wanted(const Tab& tab, int at);                // names: the mouse rests on one
+    void on_complete();                                          // names: Ctrl+Space
+    bool on_offers_wanted(const Tab& tab, int at, int from);     // names: something was typed
     void on_rename_name();                                       // names: F2
     void on_rename_to(const std::string& now);                   // names: once the whole project has been read
     void on_renamed(const core::Lsp::Answer& a);                 // names: asks first, if places may be missing

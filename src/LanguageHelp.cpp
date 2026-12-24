@@ -235,7 +235,8 @@ void LanguageHelp::hand_over(core::Lsp::Answer a) {
     if (it == m_asked.end() || it->second.first != a.id) return;
     m_asked.erase(it);
     const auto doc = m_docs.find(a.path);
-    if (doc == m_docs.end() || doc->second.due || doc->second.version != a.version) {
+    // Names are offered while the text goes on changing: the pane knows if they still fit.
+    if (doc == m_docs.end() || (a.wish != core::Lsp::Wish::Offers && (doc->second.due || doc->second.version != a.version))) {
         a.ok = false;
         a.files.clear();
         a.words = "The text has changed since";

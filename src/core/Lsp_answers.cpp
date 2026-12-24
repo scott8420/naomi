@@ -156,6 +156,7 @@ const char* method_of(Lsp::Wish w) {
         case Lsp::Wish::Uses:       return "textDocument/references";
         case Lsp::Wish::Name:       return "textDocument/prepareRename";
         case Lsp::Wish::Rename:     return "textDocument/rename";
+        case Lsp::Wish::Offers:     return "textDocument/completion";
     }
     return "";
 }
@@ -191,6 +192,12 @@ void read_answer(const json& message, const Lsp::Question& q, Units units, const
             if (!out.ok) out.words = "There is no name here";
             return;
         case Lsp::Wish::Rename: read_rename(result, q, units, folder, text_of, out); return;
+        case Lsp::Wish::Offers:
+            out.from = q.from;
+            out.to = q.at;
+            if (const auto* text = text_of ? text_of(q.path) : nullptr) out.offers = read_offers(result, q, *text, units);
+            out.ok = true;
+            return;
         case Lsp::Wish::Definition: case Lsp::Wish::Uses: read_places(result, units, folder, text_of, out); return;
     }
 }

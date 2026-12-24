@@ -81,6 +81,9 @@ void Shell::bind_tab(const TabPtr& tab) {  // bindings
     t->pane.on_hover      = [this, t](int at) { on_hover_wanted(*t, at); };
     // From the idle loop: it may open a tab, in the middle of a click in this one.
     t->pane.on_follow     = [this] { Glib::signal_idle().connect_once([this] { on_definition(); }); };
+    t->pane.on_offer      = [this, t](int at, int from) { return on_offers_wanted(*t, at, from); };
+    t->pane.on_no_offers  = [this] { say("Nothing to suggest here"); };
+    t->pane.on_added      = [this](const std::string& line) { say("Added " + line); };
     t->pane.on_zoom       = [this](int by) { on_zoom(by); };
     t->pane.on_found      = [this, t] { if (t == m_tab.get()) count_found(); };
     // From the idle loop: closing destroys the button that was clicked.
@@ -272,6 +275,7 @@ void Shell::bind_names() {  // bindings
     add_action("definition",  sigc::mem_fun(*this, &Shell::on_definition));
     add_action("uses",        sigc::mem_fun(*this, &Shell::on_uses));
     add_action("explain",     [this] { once_menu_shut([this] { on_explain(); }); });
+    add_action("complete",    [this] { once_menu_shut([this] { on_complete(); }); });
     add_action("rename-name", [this] { once_menu_shut([this] { on_rename_name(); }); });
     add_action("go-back",     [this] { on_trail(false); });
     add_action("go-forward",  [this] { on_trail(true); });
@@ -359,6 +363,7 @@ void Shell::bind_choices() {  // bindings
             m_act_check->change_state(checks_typing());
             follow_help();
         }
+        if (id == core::choices::kOfferTyping) follow_help();
         paint_format();
         paint_settings();
         std::string why;

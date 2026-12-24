@@ -204,6 +204,7 @@ Glib::RefPtr<Gio::Menu> Shell::build_edit_menu() {  // zone
     m_choice_menu = Gio::Menu::create();   // "Undo Rename ...", when there is one
     menu->append_section(m_choice_menu);
     auto lines = Gio::Menu::create();
+    lines->append("Suggest a Name", "win.complete");
     lines->append("Comment or Uncomment", "win.comment");
     lines->append("Duplicate Below", "win.duplicate-down");
     lines->append("Duplicate Above", "win.duplicate-up");

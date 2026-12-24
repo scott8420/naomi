@@ -19,7 +19,8 @@ const std::vector<Server>& servers() {
         {"clangd", "C and C++", {"c", "cpp", "chdr", "cpphdr", "objc"}, "clangd",
          {"--background-index", "--limit-references=0", "--rename-file-limit=0", "--pch-storage=memory", "--log=error"},
          "sudo dnf install clang-tools-extra", "sudo apt install clangd", "sudo pacman -S clang",
-         "*.c, *.cc, *.cpp, *.cxx, *.c++, *.h, *.hh, *.hpp, *.hxx, *.h++, *.inl, *.ipp, *.tpp, *.ixx, *.cppm, *.m, *.mm"},
+         "*.c, *.cc, *.cpp, *.cxx, *.c++, *.h, *.hh, *.hpp, *.hxx, *.h++, *.inl, *.ipp, *.tpp, *.ixx, *.cppm, *.m, *.mm",
+         {".", "->", "::"}},
     };
     return k;
 }

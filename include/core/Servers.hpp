@@ -23,6 +23,7 @@ struct Server {
     std::vector<std::string> args;
     std::string fedora, debian, arch;        // the line that installs it
     std::string files;                       // what its files are called, for core/Search's in_filter
+    std::vector<std::string> leads;          // a name is awaited after these: "->"
 };
 const std::vector<Server>& servers();
 const Server* server_for(const std::string& language);      // null: Naomi knows none

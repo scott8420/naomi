@@ -1,4 +1,5 @@
 #pragma once
+#include "core/Completion.hpp"
 #include "core/Search.hpp"     // FileHits
 #include "core/Servers.hpp"
 #include "core/Talk.hpp"
@@ -13,7 +14,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // core/Lsp -- one language server, running: it is told which files are open and what
 // is in them, and says what is wrong with them. And it is asked: what is this, where
-// is it defined, where is it used, what would change if it had another name.
+// is it defined, where is it used, what would change if it had another name, and what
+// could be written next.
 //
 // Nothing here waits. A text is put down, and goes over when the server has taken
 // what was before it; a newer one put down meanwhile takes its place, so however
@@ -29,12 +31,13 @@ public:
         int                version = 0;      // of the text it is about
         std::vector<Fault> faults;           // in the text's order
     };
-    enum class Wish { Hover, Definition, Uses, Name, Rename };   // Name: can it be renamed, and what is it called?
+    enum class Wish { Hover, Definition, Uses, Name, Rename, Offers };   // Name: can it be renamed, and what is it called?
     struct Question {
         Wish        wish = Wish::Hover;
         std::string path;                    // one that is shown, and
         int         at = 0;                  // where in it: characters from its start
         std::string was, now;                // of Rename
+        int         from = 0;                // of Offers: where the word starts that `at` is in
     };
     struct Answer {
         int         id = 0;                  // ask()'s
@@ -46,6 +49,7 @@ public:
         int         from = 0, to = 0;        // Hover, Name: what it is about
         std::vector<FileHits> files;         // the places, by file, in the order of their names
         int         unread = 0;              // places in files that can't be read
+        std::vector<Offer> offers;           // the best first
     };
     // How far it has read the whole project. Until it has, uses are missing.
     struct Index { bool begun = false, done = false; int percent = 0; };

@@ -169,6 +169,7 @@ std::string Lsp::Inside::more() {
                     {"hover", {{"contentFormat", {"plaintext"}}}},
                     {"definition", {{"linkSupport", true}}},
                     {"rename", {{"prepareSupport", true}}},
+                    {"completion", {{"completionItem", {{"snippetSupport", false}, {"documentationFormat", {"plaintext"}}, {"deprecatedSupport", true}}}}},
                 }},
             }},
         });

@@ -241,6 +241,22 @@ window.look popover > contents { background-color: @menu; color: @ground_text; b
 window.look popover > arrow { background-color: @menu; }
 window.look popover modelbutton:hover, window.look popover modelbutton:selected { background-color: alpha(@ground_text, 0.12); }
 
+/* What could be written next, under the caret: on the code's ground, in its colours. */
+window.look popover.offers > contents { background-color: @code_ground; color: @code_text; border: 1px solid alpha(@code_text, 0.25); border-radius: 10px; padding: 4px; }
+window.look .offers .offer { padding: 2px 8px; border-radius: 6px; font-family: monospace; }
+window.look .offers .offer:hover, window.look .offers .offer.first { background-color: @code_line; }
+window.look .offers .offer.marked { background-color: @code_selection; color: @code_selection_text; }
+window.look .offers .offer.marked label { color: @code_selection_text; }
+window.look .offers .dim, window.look .offers .hint { color: @code_comment; }
+window.look .offers .name.old { text-decoration-line: line-through; }
+window.look .offers .badge { font-weight: 700; margin-right: 6px; color: @code_text; }
+window.look .offers .badge.function { color: @code_name; }
+window.look .offers .badge.type { color: @code_type; }
+window.look .offers .badge.keyword { color: @code_keyword; }
+window.look .offers .badge.value { color: @code_string; }
+window.look .offers .words { padding: 6px 10px 2px 10px; margin-top: 4px; border-top: 1px solid alpha(@code_text, 0.15); font-size: 0.92em; }
+window.look .offers .hint { padding: 2px 10px 3px 10px; font-size: 0.82em; }
+
 /* The questions ("Save changes?"). GTK builds these windows itself, so they
    can't carry .look. */
 window.dialog.message { background-color: @menu; color: @ground_text; }

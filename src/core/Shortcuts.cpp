@@ -127,6 +127,8 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Edit", "win.duplicate-down", {"<Shift><Alt>Down"}, "", "Duplicate the lines, and go to the lower ones"},
         {"Edit", "win.duplicate-up",   {"<Shift><Alt>Up"},   "", "Duplicate the lines, and stay on the upper ones"},
         {"Edit", "", {}, "Alt+\u2191  /  Alt+\u2193", "Move the lines"},
+        {"Edit", "win.complete", {"<Ctrl>space"}, "", "Suggest what could be written here (C and C++)"},
+        {"Edit", "", {}, "Tab", "In the suggestions: take the marked one, or else the first. Enter only takes a marked one"},
         {"Edit", "", {}, "F2", "Rename the name at the caret, everywhere in the project (C and C++)"},
         {"Edit", "win.format", {"<Ctrl><Shift>i", "<Shift><Alt>f"}, "", "Format the file, with its language's own tool"},
 

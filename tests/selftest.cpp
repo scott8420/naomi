@@ -55,6 +55,7 @@ int main(int argc, char** argv) {
     std::cout << "\n-- help --\n";
     test_help();
     test_names();
+    test_offers();
     std::cout << "\n-- info --\n";
     test_info();
     std::cout << "\n-- edit --\n";

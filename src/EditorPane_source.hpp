@@ -1,5 +1,6 @@
 #pragma once
 #include "EditorPane.hpp"
+#include "core/Completion.hpp"
 #include "core/EditorConfig.hpp"
 #include "core/Servers.hpp"
 
@@ -7,6 +8,7 @@
 #include <sigc++/connection.h>
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -19,6 +21,8 @@ typedef struct _GtkSourceView          GtkSourceView;
 typedef struct _GtkSourceSearchContext GtkSourceSearchContext;
 
 namespace naomi {
+
+class OfferBox;
 
 struct EditorPane::Source {
     GtkSourceBuffer* buffer = nullptr;
@@ -52,6 +56,31 @@ struct EditorPane::Source {
     // The name round a place, in characters; nothing if there is none.
     std::optional<std::pair<int, int>> name_at(GtkTextIter at) const;
     bool at_point(int x, int y, GtkTextIter& it) const;   // of the view; false: beside the text, or in the margin
+    // What could be written next: the list, from the first letter to the end of the word.
+    struct Offering {
+        Offering();
+        ~Offering();
+        std::vector<std::string> leads;
+        bool able = false, by_itself = true;    // there is a server; without being asked, too
+        bool open = false;              // there is a word, from `start` to the caret, that names are looked for to
+        bool asked = false;             // by Ctrl+Space
+        bool refused = false;           // Esc, at the word that is still at `start`
+        bool waiting = false, again = false;    // for an answer; and what it is about has changed since
+        GtkTextMark* start = nullptr;
+        std::vector<core::Offer> all;
+        std::vector<int> shown;         // which of them fit
+        int  marked = -1;               // which of those; none: Enter is a new line
+        bool typed = false, changed = false;    // one letter; anything. Since last looked at
+        bool busy = false;              // it is us, or an undo, that is changing the text
+        gint64 since = 0;               // when the list came up
+        std::vector<GtkTextMark*> closers;      // a ")" that came with a name, not typed
+        std::function<void()> look;     // in a moment
+        sigc::connection soon, ask, scrolled;
+        GtkEventController* keys = nullptr;
+        GtkEventController* focus = nullptr;
+        std::unique_ptr<OfferBox> box;  // made when first needed
+    } offers;
+    bool in_words(const GtkTextIter& line, const GtkTextIter& at) const;   // a comment or a string, but not an #include's
     std::vector<gulong> signals;
     GtkSourceSearchContext* search = nullptr;   // made when first asked for
     bool             seeking = false;   // a scroll is still settling (see settle)
