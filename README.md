@@ -10,7 +10,7 @@ one CSS file.
   the app repaints.
 
 **Status:** it opens files and a folder, colours them, saves them safely, finds
-and replaces, formats, builds, has a terminal, marks what changed in git, wears a palette, shows Markdown, HTML and SVG beside the text,
+and replaces, goes to definitions and renames in C and C++, formats, builds, has a terminal, marks what changed in git, wears a palette, shows Markdown, HTML and SVG beside the text,
 and keeps what you haven't saved through a crash.
 
 ## The folder
@@ -89,6 +89,24 @@ clangd must know how the project is built: a `compile_commands.json` beside the 
 Without one, a file that needs only the standard headers is still checked; for any other
 the status line says "Not checked". If clangd crashes or hangs, Naomi starts it again and
 your typing goes on. Settings has a switch for it all.
+
+## Getting around C and C++
+
+| | |
+|---|---|
+| rest the mouse on a name, or `Ctrl+F1` | what it is, and its comment |
+| `F12`, or `Ctrl` and a click | go to its definition; from there, to its declaration |
+| `Alt+Left`, `Alt+Right` | back to where you were, and forward |
+| `Shift+F12` | everywhere it is used |
+| `F2` | rename it everywhere |
+
+A rename changes all the files or none, and Menu > Edit > Undo Rename takes it back in all of
+them (`Ctrl+Z` in the text only in that one). Then the panel lists where the old word still
+stands, in comments and macros for instance.
+
+This is `clangd` too. To know the whole project it reads all of it once, which can take a
+minute or more, and keeps what it learned in `.cache/clangd/` in the project. Naomi keeps that
+out of git without touching your `.gitignore`. It can be deleted at any time.
 
 ## Building
 

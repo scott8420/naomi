@@ -120,6 +120,9 @@ void Talk::live(std::stop_token enough) {
         }
         if (p[3].revents || out_read.n < 0) {
             for (int i = 0; i < 1000 && out_read.n >= 0 && sense && hear(out_read, false); ++i) {}
+            // Its pipes shut a moment before it counts as ended, and how it ended is worth that moment.
+            pollfd ended{self.n, POLLIN, 0};
+            if (!p[3].revents && self.n >= 0) ::poll(&ended, 1, static_cast<int>(kGrace.count()));
             int status = 0;
             const bool gone = ::waitpid(pid, &status, WNOHANG) == pid;
             over(End::Gone, name + (gone && WIFSIGNALED(status) ? std::string(" crashed (") + ::strsignal(WTERMSIG(status)) + ")." : " stopped by itself."), gone);

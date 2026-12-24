@@ -284,11 +284,12 @@ void test_talk() {
     }
     {   // One that will not go, and what it started
         core::Command stubborn;
-        stubborn.args = {"/bin/sh", "-c", "trap '' TERM; sleep 987 & while :; do sleep 0.05; done"};
+        const std::string nap = "987." + std::to_string(::getpid());   // ours, not another run's
+        stubborn.args = {"/bin/sh", "-c", "trap '' TERM; sleep " + nap + " & while :; do sleep 0.05; done"};
         const auto t = Clock::now();
         { Watched w(std::move(stubborn), 60s); std::this_thread::sleep_for(100ms); }
         const auto took = Clock::now() - t;
-        const auto left = core::run({{"/bin/sh", "-c", "ps ax -o stat,args 2>/dev/null | grep -v '^Z' | grep -c '[s]leep 987'"}});
+        const auto left = core::run({{"/bin/sh", "-c", "ps ax -o stat,args 2>/dev/null | grep -v '^Z' | grep -c '[s]leep " + nap + "'"}});
         check("leaving: doesn't wait long, and leaves nothing running", took < 1500ms && left.out == "0\n", left.out);
     }
 }
