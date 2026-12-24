@@ -25,6 +25,7 @@ Shell::Shell()
     : m_tree_button("shell.tree_button"),
       m_open_button("shell.open"),
       m_save_button("shell.save"),
+      m_preview_button("shell.preview_button"),
       m_menu_button("shell.menu_button"),
       m_body("shell.body", Gtk::Orientation::VERTICAL),
       m_overlay("shell.overlay"),
@@ -33,6 +34,8 @@ Shell::Shell()
       m_quick("shell.quick"),
       m_stack("shell.stack"),
       m_split("shell.split", Gtk::Orientation::VERTICAL),
+      m_pair("shell.pair", Gtk::Orientation::HORIZONTAL),
+      m_preview("shell.preview"),
       m_welcome("shell.welcome", welcome_texts()),
       m_text_side("shell.text_side", Gtk::Orientation::VERTICAL),
       m_strip("shell.tabs"),
@@ -59,6 +62,7 @@ void Shell::build_ui() {
     bind_folder();
     bind_find();
     bind_format();
+    bind_preview();
     bind_choices();
     bind_palettes();
     m_recents = core::load_recents(recents_file());

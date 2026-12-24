@@ -18,6 +18,8 @@ struct Session {
     std::vector<std::string> expanded;
     bool                     tree_shown = true;
     int                      tree_width = 250;
+    bool                     preview_shown = false;   // for the files that have one
+    int                      preview_share = 50;      // the text's part of the width, in hundredths
     int                      width = 1100, height = 760;
     bool                     maximized = false;
     bool operator==(const Session&) const = default;

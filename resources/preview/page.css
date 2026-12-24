@@ -1,0 +1,53 @@
+/* The Markdown preview. No colour is written here: the names are the
+   palette's, with a dash for each _ (core/Palette writes them out). */
+
+html { background: var(--code-ground); color: var(--code-text); }
+body {
+  font: 15px/1.6 system-ui, "Adwaita Sans", Cantarell, sans-serif; margin: 0; padding: 20px 28px 60px;
+  overflow-wrap: break-word;
+}
+main { max-width: 860px; margin: 0 auto; }
+main > :first-child { margin-top: 0; }
+::selection { background: var(--code-selection); color: var(--code-selection-text); }
+
+h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 1.5em 0 0.6em; font-weight: 700; }
+h1 { font-size: 1.9em; }
+h2 { font-size: 1.45em; }
+h3 { font-size: 1.2em; }
+h4, h5, h6 { font-size: 1em; }
+h1, h2 { padding-bottom: 0.25em; border-bottom: 1px solid color-mix(in srgb, var(--code-dim) 45%, transparent); }
+h1 { border-bottom-color: var(--accent); }
+p, ul, ol, table, pre, blockquote { margin: 0 0 1em; }
+ul, ol { padding-left: 1.8em; }
+li > ul, li > ol { margin-bottom: 0; }
+li + li { margin-top: 0.2em; }
+li.task { list-style: none; }
+li.task > input, li.task > p:first-of-type > input { margin: 0 0.5em 0 -1.5em; vertical-align: -0.1em; }
+input[type="checkbox"] { accent-color: var(--accent); }
+
+a { color: var(--code-type); text-decoration: none; }
+a:hover, a:focus-visible { text-decoration: underline; }
+hr { border: none; height: 1px; margin: 1.8em 0; background: color-mix(in srgb, var(--code-dim) 60%, transparent); }
+img, svg, video { max-width: 100%; }
+img { height: auto; }
+
+code, pre, kbd { font-family: "JetBrains Mono", "Adwaita Mono", "Source Code Pro", monospace; font-size: 0.9em; }
+code, kbd { background: var(--code-line); color: var(--code-string); padding: 0.15em 0.4em; border-radius: 5px; }
+pre {
+  background: var(--code-line); padding: 12px 16px; border-radius: 10px; line-height: 1.45; overflow-x: auto;
+  border: 1px solid color-mix(in srgb, var(--code-dim) 30%, transparent);
+}
+pre code { background: none; color: inherit; padding: 0; font-size: 1em; overflow-wrap: normal; }
+pre.front { color: var(--code-comment); }
+
+blockquote { padding: 0.1em 1em; border-left: 3px solid var(--accent); color: var(--code-comment); }
+blockquote > :last-child { margin-bottom: 0; }
+del { color: var(--code-comment); }
+
+table { border-collapse: collapse; display: block; width: max-content; max-width: 100%; overflow-x: auto; }
+th, td { padding: 6px 13px; border: 1px solid color-mix(in srgb, var(--code-dim) 45%, transparent); text-align: left; vertical-align: top; }
+th code, td code { overflow-wrap: anywhere; }
+th { background: var(--code-line); font-weight: 700; }
+tbody tr:nth-child(even) { background: color-mix(in srgb, var(--code-line) 50%, transparent); }
+.center { text-align: center; }
+.right { text-align: right; }

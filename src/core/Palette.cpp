@@ -190,6 +190,16 @@ std::string palette_defines(const Palette& p) {
     return out;
 }
 
+std::string palette_page(const Palette& p) {
+    std::string out = std::string(":root { color-scheme: ") + (p.light() ? "light" : "dark") + ";";
+    for (const auto& [name, value] : p.colours) {
+        std::string there = name;
+        std::replace(there.begin(), there.end(), '_', '-');
+        out += " --" + there + ": " + value + ";";
+    }
+    return out + " }\n";
+}
+
 std::string palette_scheme(const Palette& p, const std::string& id) {
     struct Style { const char *style, *fore, *back, *more; };
     static constexpr Style styles[] = {

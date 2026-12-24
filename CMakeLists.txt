@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.5.0 LANGUAGES C CXX)
+project(naomi VERSION 0.6.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,6 +13,8 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(GTKMM REQUIRED IMPORTED_TARGET gtkmm-4.0)
 pkg_check_modules(GTKSOURCE REQUIRED IMPORTED_TARGET gtksourceview-5)
 pkg_check_modules(PCRE2 REQUIRED IMPORTED_TARGET libpcre2-8)   # GLib brings it: no new package
+pkg_check_modules(MD4C REQUIRED IMPORTED_TARGET md4c)
+pkg_check_modules(WEBKIT REQUIRED IMPORTED_TARGET webkitgtk-6.0>=2.40)
 find_package(spdlog REQUIRED)
 
 # ── naomi_core -- everything with a rule in it, and no GTK ─────────────────────
@@ -37,11 +39,13 @@ add_library(naomi_core STATIC
     src/core/Workspace.cpp     # the open folder and the tree's rows
     src/core/QuickOpen.cpp     # part of a name -> the file you meant
     src/core/Session.cpp       # the folder and tabs, as you left them
+    src/core/Markdown.cpp      # to HTML, and which line each piece came from
+    src/core/Preview.cpp       # which files have one; what a link in it means
     src/core/Shortcuts.cpp     # one list: the keys, and the window that shows them
 )
 target_include_directories(naomi_core PUBLIC include)
 target_include_directories(naomi_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
-target_link_libraries(naomi_core PRIVATE PkgConfig::PCRE2)
+target_link_libraries(naomi_core PRIVATE PkgConfig::PCRE2 PkgConfig::MD4C)
 
 # ── Headless selftest ──────────────────────────────────────────────────────────
 add_executable(naomi_selftest
@@ -56,6 +60,7 @@ add_executable(naomi_selftest
     tests/test_search.cpp
     tests/test_replace.cpp
     tests/test_format.cpp
+    tests/test_preview.cpp
     tests/test_undo.cpp
     tests/Stones.cpp           # the undo journal's demo model
 )
@@ -78,6 +83,8 @@ add_custom_command(
             resources/palettes/dusk.css
             resources/palettes/harbor.css
             resources/palettes/morning.css
+            resources/preview/page.css
+            resources/preview/page.js
             resources/icons/scalable/apps/naomi-logo-symbolic.svg
     COMMENT "Packing the resources"
     VERBATIM)
@@ -99,6 +106,7 @@ add_executable(naomi
     src/Shell_folder.cpp
     src/Shell_find.cpp
     src/Shell_format.cpp
+    src/Shell_preview.cpp
     src/Shell_helpers.cpp
     src/Tab.cpp
     src/FolderPane.cpp         # the tree; follows the disk
@@ -108,11 +116,12 @@ add_executable(naomi
     src/SearchPane.cpp         # Ctrl+Shift+F: the folder, on a thread
     src/Trash.cpp              # the desktop's Trash, for core/Files
     src/EditorPane.cpp         # the only file that includes gtksourceview/
+    src/PreviewPane.cpp        # the only file that includes webkit/
     src/WelcomePage.cpp
     src/AboutWindow.cpp
     src/ShortcutsDialog.cpp
     src/Registry.cpp
     src/Log.cpp
 )
-target_link_libraries(naomi PRIVATE naomi_core PkgConfig::GTKMM PkgConfig::GTKSOURCE spdlog::spdlog)
+target_link_libraries(naomi PRIVATE naomi_core PkgConfig::GTKMM PkgConfig::GTKSOURCE PkgConfig::WEBKIT spdlog::spdlog)
 target_compile_definitions(naomi PRIVATE NAOMI_VERSION="${PROJECT_VERSION}")

@@ -39,6 +39,8 @@ int main() {
     test_replace();
     std::cout << "\n-- format --\n";
     test_format();
+    std::cout << "\n-- preview --\n";
+    test_preview();
     std::cout << "\n-- undo --\n";
     test_undo();
     std::cout << "-----------------------------------------------\n"

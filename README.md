@@ -10,7 +10,8 @@ one CSS file.
   the app repaints.
 
 **Status:** it opens files and a folder, colours them, saves them safely, finds
-and replaces, formats, and wears a palette. The preview is on its way.
+and replaces, formats, wears a palette, and shows Markdown, HTML and SVG beside
+the text.
 
 ## The folder
 
@@ -51,6 +52,17 @@ Menu > Format on Save has a switch for each. All are off but C and C++, which
 only happens in a project with a `.clang-format`. A save always saves, formatted
 or not.
 
+## The preview
+
+`Ctrl+Shift+V` shows the page beside the text for Markdown, HTML and SVG. It
+follows your typing, the two scroll together, and it wears the palette (HTML
+keeps its own colours). A link to another file opens it in a tab, a web link goes
+to the browser.
+
+Scripts and the web are off. If a page asks for them, a bar says so and turns
+them on for that file, until you close it. Markdown gets pictures from the web
+that way, never scripts.
+
 ## Palettes
 
 Menu > Palette has Dusk, Harbor and Morning. `Ctrl+Alt+P` edits the one you are
@@ -67,4 +79,4 @@ has a mistake the last good look stays and the status line names the line.
 `./build/naomi_selftest` checks the core without a display. `NAOMI_LOG=info
 naomi FILE` says what it is doing.
 
-Built on the Cairn starter with gtkmm 4, GtkSourceView 5 and C++23. MIT license.
+Built on the Cairn starter with gtkmm 4, GtkSourceView 5, WebKitGTK 6, md4c and C++23. MIT license.

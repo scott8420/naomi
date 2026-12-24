@@ -55,6 +55,14 @@ void Shell::bind_tab(const TabPtr& tab) {  // bindings
     };
     t->pane.on_caret      = [this, t] { if (t == m_tab.get()) update_status(); };
     t->pane.on_undo_state = [this, t] { if (t == m_tab.get()) update_undo(); };
+    t->pane.on_text   = [this, t] { if (t == m_tab.get()) m_preview.text_changed(); };
+    t->pane.on_scroll = [this, t] {
+        // GTK goes on measuring a long file after a scroll, and moves it a little each
+        // time: not a reason to take the page out of the reader's hands.
+        if (t != m_tab.get() || !m_preview.get_visible() ||
+            std::chrono::steady_clock::now() - m_preview_led < std::chrono::milliseconds(300)) return;
+        m_preview.scroll_to(t->pane.place());
+    };
     t->pane.on_found      = [this, t] { if (t == m_tab.get()) count_found(); };
     // From the idle loop: closing destroys the button that was clicked.
     t->on_shut = [this, weak = std::weak_ptr(tab)] {
@@ -167,6 +175,25 @@ void Shell::bind_format() {  // bindings
         m_act_format.emplace_back(&f, add_action_bool("format-on-save-" + f.id, [this, &f] { on_format_on_save(f); }, false));
 }
 
+void Shell::bind_preview() {  // bindings
+    m_act_preview     = add_action_bool("show-preview", sigc::mem_fun(*this, &Shell::on_preview), false);
+    m_act_preview_web = add_action_bool("preview-web", sigc::mem_fun(*this, &Shell::on_preview_web), false);
+    m_preview.on_text   = [this] { return m_tab ? m_tab->pane.text() : std::string(); };
+    m_preview.on_link   = [this](const std::string& uri) { on_preview_link(uri); };
+    m_preview.on_web    = [this](bool) { on_preview_web(); };
+    m_preview.on_scroll = [this](const core::ScrollPlace& p) {
+        if (!m_tab) return;
+        m_preview_led = std::chrono::steady_clock::now();
+        m_tab->pane.scroll_to(p);
+    };
+    // Its share of the width, once there is a width.
+    m_pair.property_max_position().signal_changed().connect([this] {
+        if (m_share_set || !m_preview.get_visible() || m_pair.get_width() <= 0) return;
+        m_share_set = true;
+        Glib::signal_idle().connect_once([this] { m_pair.set_position(m_pair.get_width() * m_window.preview_share / 100); });
+    });
+}
+
 void Shell::bind_choices() {  // bindings
     m_act_undo_choice = add_action("undo-choice", [this] { on_undo_choice(false); });
     m_act_redo_choice = add_action("redo-choice", [this] { on_undo_choice(true); });
@@ -204,6 +231,10 @@ void Shell::bind_choices() {  // bindings
         const bool undo = key == GDK_KEY_z && held == ctrl;
         const bool redo = (key == GDK_KEY_z && held == both) || (key == GDK_KEY_y && held == ctrl);
         if ((!undo && !redo) || focus_is_text()) return false;
+        if (m_tab && get_focus() && get_focus()->is_ancestor(m_preview)) {   // reading beside the text: the text's
+            if (redo) m_tab->pane.redo(); else m_tab->pane.undo();
+            return true;
+        }
         on_undo_choice(redo);
         return true;
     }, false);
@@ -232,6 +263,7 @@ void Shell::bind_palettes() {  // bindings
     m_palettes.on_worn = [this](const core::Palette& p) {
         const bool painted = EditorPane::mix(p);
         for (const auto& t : m_tabs) t->pane.wear();
+        m_preview.wear(p);
         const auto hard = core::palette_hard_to_read(p);
         if (!painted) say("The code's colours could not be written to ~/.cache/naomi");
         else if (hard.size() == 1) say(hard.front());

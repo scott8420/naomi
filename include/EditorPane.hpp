@@ -1,5 +1,6 @@
 #pragma once
 #include "core/Palette.hpp"
+#include "core/Preview.hpp"
 #include "core/Search.hpp"
 #include "widgets/Widgets.hpp"
 
@@ -55,6 +56,10 @@ public:
     int  column() const;                    // in characters, a tab is one
     void focus_text();
 
+    // What is at the top of the view, and putting that there (the preview does both).
+    core::ScrollPlace place() const;
+    void scroll_to(const core::ScrollPlace& p);
+
     // ── finding (core/Search has the rules) ─────────────────────────────────
     // Marks every match of a Finder's pattern; "" stops. Not `shown`: only for step().
     void mark(const std::string& pattern, bool cases, bool shown = true);
@@ -70,6 +75,8 @@ public:
 
     std::function<void()> on_modified;      // the saved / unsaved state flipped
     std::function<void()> on_caret;         // the caret moved
+    std::function<void()> on_text;          // the text changed
+    std::function<void()> on_scroll;        // place() changed, and not by scroll_to()
     std::function<void()> on_undo_state;    // can_undo / can_redo changed
     std::function<void()> on_found;         // found() has news
 

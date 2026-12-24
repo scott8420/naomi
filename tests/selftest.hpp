@@ -15,4 +15,5 @@ void test_folder();       // test_folder.cpp      the tree, quick open, the sess
 void test_search();        // test_search.cpp      what matches; the folder; what a replace would change
 void test_replace();       // test_replace.cpp     replacing inside files, tabs included, and its undo
 void test_format();        // test_format.cpp      running a program, small edits, each tool's answer
+void test_preview();       // test_preview.cpp     Markdown to HTML and its lines, links, what a page asks for
 void test_undo();         // test_undo.cpp        the journal, on the seed's demo model

@@ -28,6 +28,7 @@ struct Tab {
     core::Format   format;        // came with the file, goes back with it on save
     core::Stamp    stamp;
     bool           asleep = false;
+    bool           preview_web = false;   // scripts and the web are on in its preview
     int            asleep_line = 1, asleep_column = 1;
 
     int line() const   { return asleep ? asleep_line : pane.line(); }

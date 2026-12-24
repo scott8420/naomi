@@ -12,6 +12,7 @@
 #include <gtksourceview/gtksource.h>
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <vector>
 
@@ -27,6 +28,7 @@ struct EditorPane::Source {
     GtkTextMark*     goal = nullptr;    // what it is to: the caret, or `top`
     GtkTextMark*     top = nullptr;
     double           down = 0.35;
+    double           driven = -1;       // where scroll_to() left the view: not news
     sigc::connection settle_soon, undone;
     std::function<void()> after_undo;
 
@@ -109,7 +111,15 @@ EditorPane::EditorPane(std::string_view name)
     set_vexpand(true);
     gtk_scrolled_window_set_child(gobj(), GTK_WIDGET(m->view));
 
-    get_vadjustment()->signal_changed().connect([this] { settle(); });
+    get_vadjustment()->signal_changed().connect([this] {
+        settle();
+        if (m->driven < 0 && on_scroll) on_scroll();   // it has a size now, or another
+    });
+    get_vadjustment()->signal_value_changed().connect([this] {
+        if (std::abs(get_vadjustment()->get_value() - m->driven) < 1) return;
+        m->driven = -1;
+        if (on_scroll) on_scroll();
+    });
     const auto stop = [this] { m->seeking = false; };
     auto keys = Gtk::EventControllerKey::create();
     keys->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
@@ -132,6 +142,7 @@ EditorPane::EditorPane(std::string_view name)
     wear();
     watch("modified-changed", on_modified);
     watch("notify::cursor-position", on_caret);
+    watch("changed", on_text);
     watch("notify::can-undo", on_undo_state);
     // Ctrl+Z is the view's own, and after a big step back it can end up far from
     // the caret. In a moment, once it has done its own scrolling.
@@ -287,6 +298,44 @@ void EditorPane::settle() {
         if (m->seeking) scroll_to_goal();
         return false;
     });
+}
+
+core::ScrollPlace EditorPane::place() const {
+    auto* tv = GTK_TEXT_VIEW(m->view);
+    GdkRectangle seen;
+    gtk_text_view_get_visible_rect(tv, &seen);
+    GtkTextIter at;
+    int top = 0, height = 0;
+    gtk_text_view_get_line_at_y(tv, &at, seen.y, nullptr);
+    gtk_text_view_get_line_yrange(tv, &at, &top, &height);
+    core::ScrollPlace p;
+    p.line = 1 + gtk_text_iter_get_line(&at) + std::clamp(static_cast<double>(seen.y - top) / std::max(1, height), 0.0, 1.0);
+    const auto v = get_vadjustment();
+    const double page = v->get_page_size(), most = std::max(0.0, v->get_upper() - page), start = std::max(0.0, most - page);
+    if (most > start) p.tail = std::clamp((v->get_value() - start) / (most - start), 0.0, 1.0);
+    if (most > 0) p.part = std::clamp(v->get_value() / most, 0.0, 1.0);
+    return p;
+}
+
+void EditorPane::scroll_to(const core::ScrollPlace& p) {
+    const auto v = get_vadjustment();
+    const double most = std::max(0.0, v->get_upper() - v->get_page_size());
+    double to = p.part * most;
+    if (p.line > 0) {
+        auto* tv = GTK_TEXT_VIEW(m->view);
+        const double line = std::clamp(p.line, 1.0, 1.0 + gtk_text_buffer_get_line_count(m->text()));
+        GtkTextIter it;
+        GdkRectangle seen;
+        int top = 0, height = 0;
+        gtk_text_buffer_get_iter_at_line(m->text(), &it, static_cast<int>(line) - 1);
+        gtk_text_view_get_line_yrange(tv, &it, &top, &height);
+        gtk_text_view_get_visible_rect(tv, &seen);
+        to = std::min(most, v->get_value() + top + (line - std::floor(line)) * height - seen.y);
+        to += (most - to) * std::clamp(p.tail, 0.0, 1.0);
+    }
+    m->seeking = false;
+    m->driven = std::clamp(to, 0.0, most);
+    v->set_value(m->driven);
 }
 
 int EditorPane::line() const {

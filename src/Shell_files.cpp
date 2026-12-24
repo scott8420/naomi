@@ -100,6 +100,7 @@ void Shell::write_to(const TabPtr& tab, const std::string& path, Then then, bool
             tab->pane.set_saved();
             note_recent(path);
             paint_tabs();
+            if (!same && tab == m_tab) follow_preview();
             session_changed();
             say(said);
             then();

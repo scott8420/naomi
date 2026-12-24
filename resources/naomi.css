@@ -113,6 +113,11 @@ window.look .search-pane .was { background-color: @code_string; color: @code_gro
 window.look .search-pane .was.goes { background-color: transparent; color: @code_bad; text-decoration-line: line-through; }
 window.look .search-pane .now { color: @code_good; font-weight: 700; }
 
+/* The preview. What is on the page itself is preview/page.css. */
+window.look .preview { background-color: @code_ground; }
+window.look .preview-bar { padding: 5px 8px 5px 14px; background-color: @menu; color: @ground_text; font-size: 0.9em; }
+window.look .preview-bar button.small { padding: 0 12px; min-height: 22px; }
+
 /* The status line. */
 window.look .status-line {
   padding: 5px 14px; font-size: 0.88em; color: alpha(@ground_text, 0.75);

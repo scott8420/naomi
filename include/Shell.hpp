@@ -2,6 +2,7 @@
 #include "FindBar.hpp"
 #include "FolderPane.hpp"
 #include "Palettes.hpp"
+#include "PreviewPane.hpp"
 #include "QuickOpenBox.hpp"
 #include "SearchPane.hpp"
 #include "Tab.hpp"
@@ -36,6 +37,7 @@
 //   folder    src/Shell_folder.cpp    the tree's verbs, quick open
 //   find      src/Shell_find.cpp      the find bar, the search panel, replacing
 //   format    src/Shell_format.cpp    one key, on save, what to install
+//   preview   src/Shell_preview.cpp   the page beside the text, and its links
 //   helper    src/Shell_helpers.cpp   painting: title, status, menus
 //   glue      src/Shell.cpp           the ctor and the order of build_ui()
 //
@@ -49,6 +51,7 @@
 //   "What follows a renamed file?"         on_file_moved
 //   "What is a match?"                     core/Search, for the file and the folder
 //   "Which tool formats this?"           core/Formatters; run by core/Proc
+//   "What may a previewed page do?"        PreviewPane; its links: on_preview_link
 //   "What writes a replace in the folder?" core/Contents, through core/Choices
 // ─────────────────────────────────────────────────────────────────────────────
 namespace naomi {
@@ -71,7 +74,7 @@ private:
 
     // ── zones ──────────────────────────────────────────────────────────────
     void build_header();                                         // zone
-    void build_body();                                           // zone: tree | tabs or welcome over the search panel; the status line
+    void build_body();                                           // zone: tree | tabs or welcome | preview, over the search panel; the status line
     Glib::RefPtr<Gio::Menu> build_menu();                        // zone
 
     // ── bindings ───────────────────────────────────────────────────────────
@@ -81,6 +84,7 @@ private:
     void bind_folder();                                          // bindings: the tree and quick open
     void bind_find();                                            // bindings: the find bar and the search panel
     void bind_format();                                          // bindings: the key and the switches
+    void bind_preview();                                         // bindings: the page and the text, each to the other
     void bind_choices();                                         // bindings: the journal, what follows a choice, Ctrl+Z
     void bind_palettes();                                        // bindings: the choice and the file watch
 
@@ -167,6 +171,13 @@ private:
     void on_format_on_save(const core::Formatter& f);            // format: a switch in the menu
     void paint_format();                                         // format: the switches
 
+    // ── the preview ────────────────────────────────────────────────────────
+    void on_preview();                                           // preview: Ctrl+Shift+V
+    bool preview_wanted() const;                                 // preview: shown, when the file has one
+    void follow_preview();                                       // preview: another tab, or another name
+    void on_preview_web();                                       // preview: scripts and the web, for this file
+    void on_preview_link(const std::string& uri);                // preview: to a heading, a tab or the browser
+
     // ── helpers ────────────────────────────────────────────────────────────
     void say(const std::string& message);                        // helper: the status line, for a while
     void update_title();                                         // helper
@@ -186,6 +197,7 @@ private:
     widgets::Button     m_tree_button;
     widgets::Button     m_open_button;
     widgets::Button     m_save_button;
+    widgets::Button     m_preview_button;
     widgets::MenuButton m_menu_button;
 
     widgets::Box        m_body;
@@ -194,7 +206,9 @@ private:
     FolderPane          m_tree;
     QuickOpenBox        m_quick;
     widgets::Stack      m_stack;        // "welcome" | "tabs"
-    widgets::Paned      m_split;        // the stack over the search panel
+    widgets::Paned      m_split;        // what is above the search panel
+    widgets::Paned      m_pair;         // the stack | the preview
+    PreviewPane         m_preview;
     WelcomePage         m_welcome;
     widgets::Box        m_text_side;    // the strip over the find bar
     widgets::Notebook   m_strip;
@@ -218,6 +232,8 @@ private:
     TabPtr              m_tab;                   // the one in front; null on the welcome page
     std::vector<core::Session::Tab> m_closed;    // for Reopen, last at the back
     bool                m_restoring = false;     // the session is being put back: nothing is news
+    bool                m_share_set = false;     // the preview has had its width
+    std::chrono::steady_clock::time_point m_preview_led;   // when the preview last scrolled the text
     core::Session       m_window;                // its size and the tree's width, as last seen
 
     bool                m_quitting = false;   // already asked: really close now
@@ -233,6 +249,7 @@ private:
     Glib::RefPtr<Gio::SimpleAction> m_recents_clear, m_act_undo, m_act_redo;
     Glib::RefPtr<Gio::SimpleAction> m_act_palette, m_act_undo_choice, m_act_redo_choice;
     Glib::RefPtr<Gio::SimpleAction> m_act_tree, m_act_show_all, m_act_reopen;
+    Glib::RefPtr<Gio::SimpleAction> m_act_preview, m_act_preview_web;
 
     std::vector<std::pair<const core::Formatter*, Glib::RefPtr<Gio::SimpleAction>>> m_act_format;   // on save, by language
 

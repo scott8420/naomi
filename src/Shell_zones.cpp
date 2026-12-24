@@ -25,6 +25,11 @@ void Shell::build_header() {  // zone
     m_menu_button.set_primary(true);
     header->pack_end(m_menu_button);
 
+    m_preview_button.set_icon_name("sidebar-show-right-symbolic");
+    m_preview_button.set_action_name("win.show-preview");
+    m_preview_button.set_tooltip_text("Show or hide the preview (Ctrl+Shift+V)");
+    header->pack_end(m_preview_button);
+
     m_save_button.set_label("Save");
     m_save_button.set_action_name("win.save");
     m_save_button.set_tooltip_text("Save (Ctrl+S)");
@@ -32,7 +37,7 @@ void Shell::build_header() {  // zone
     set_titlebar(*header);
 }
 
-void Shell::build_body() {  // zone: tree | tabs or welcome over the search panel; the status line
+void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the search panel; the status line
     m_strip.set_scrollable(true);
     m_strip.set_show_border(false);
     m_strip.set_focusable(false);   // Ctrl+Z must stay the text's after a click on a tab
@@ -48,7 +53,13 @@ void Shell::build_body() {  // zone: tree | tabs or welcome over the search pane
 
     m_tree.set_size_request(120, -1);
     m_paned.set_start_child(m_tree);
-    m_split.set_start_child(m_stack);
+    m_stack.set_size_request(200, -1);
+    m_preview.set_size_request(200, -1);
+    m_pair.set_start_child(m_stack);
+    m_pair.set_end_child(m_preview);
+    m_pair.set_shrink_start_child(false);
+    m_pair.set_shrink_end_child(false);
+    m_split.set_start_child(m_pair);
     m_split.set_end_child(m_search);
     m_split.set_resize_end_child(false);
     m_split.set_shrink_start_child(false);
@@ -118,6 +129,11 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
         on_save->append(f.title + (f.id == "cpp" ? " (With a .clang-format)" : ""), "win.format-on-save-" + f.id);
     format->append_submenu("Format on Save", on_save);
     menu->append_section(format);
+
+    auto preview = Gio::Menu::create();
+    preview->append("Show Preview", "win.show-preview");
+    preview->append("Scripts and Web in Preview", "win.preview-web");
+    menu->append_section(preview);
 
     auto look = Gio::Menu::create();
     m_palette_menu = Gio::Menu::create();

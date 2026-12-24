@@ -147,6 +147,9 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"General", "win.about",         {"F1"}, "", "About Naomi"},
         {"General", "win.quit",          {"<Ctrl>q"}, "", "Quit"},
 
+        // ── Preview ───────────────────────────────────────────────────────────
+        {"Preview", "win.show-preview", {"<Ctrl><Shift>v"}, "", "Show or hide the page beside the text (Markdown, HTML, SVG)"},
+
         // ── Tabs ──────────────────────────────────────────────────────────────
         {"Tabs", "win.next-tab", {"<Ctrl>Tab", "<Ctrl>Page_Down"}, "", "Next tab"},
         {"Tabs", "win.prev-tab", {"<Ctrl><Shift>Tab", "<Ctrl>Page_Up"}, "", "Previous tab"},

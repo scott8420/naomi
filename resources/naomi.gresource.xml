@@ -7,6 +7,8 @@
     <file>palettes/dusk.css</file>
     <file>palettes/harbor.css</file>
     <file>palettes/morning.css</file>
+    <file>preview/page.css</file>
+    <file>preview/page.js</file>
     <file preprocess="xml-stripblanks">icons/scalable/apps/naomi-logo-symbolic.svg</file>
   </gresource>
 </gresources>

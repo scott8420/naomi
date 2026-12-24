@@ -54,6 +54,8 @@ Session load_session(const std::string& file) {
         for (const auto& e : *it) if (e.is_string()) s.expanded.push_back(e.get<std::string>());
     s.tree_shown = yes(j, "tree_shown", s.tree_shown);
     s.tree_width = number(j, "tree_width", s.tree_width, 120, 2000);
+    s.preview_shown = yes(j, "preview_shown", s.preview_shown);
+    s.preview_share = number(j, "preview_share", s.preview_share, 10, 90);
     s.width      = number(j, "width", s.width, 400, 20000);
     s.height     = number(j, "height", s.height, 300, 20000);
     s.maximized  = yes(j, "maximized", s.maximized);
@@ -65,6 +67,7 @@ bool save_session(const std::string& file, const Session& s, std::string& why) {
     for (const auto& t : s.tabs) tabs.push_back({{"path", t.path}, {"line", t.line}, {"column", t.column}});
     const json j = {{"tabs", tabs},           {"active", s.active},         {"folder", s.folder},
                     {"expanded", s.expanded}, {"tree_shown", s.tree_shown}, {"tree_width", s.tree_width},
+                    {"preview_shown", s.preview_shown}, {"preview_share", s.preview_share},
                     {"width", s.width},       {"height", s.height},         {"maximized", s.maximized}};
     std::error_code ec;
     fs::create_directories(fs::path(file).parent_path(), ec);   // a failure shows at the write

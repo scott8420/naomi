@@ -114,6 +114,8 @@ void test_folder() {
     s.tabs = {{"/a/b.cpp", 12, 3}, {"/a/\"odd\" é.txt", 1, 1}};
     s.active = 1;
     s.folder = "/a";
+    s.preview_shown = true;
+    s.preview_share = 62;
     s.expanded = {"/a/src"};
     s.tree_shown = false;
     s.tree_width = 333;

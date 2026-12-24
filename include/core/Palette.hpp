@@ -47,6 +47,9 @@ std::string palette_defines(const Palette& p);
 // GtkSourceView caches by id and would show the old colours.
 std::string palette_scheme(const Palette& p, const std::string& id);
 
+// The names for the preview's page: ":root { --code-ground: #1b1530; ... }".
+std::string palette_page(const Palette& p);
+
 // WCAG contrast of two #rrggbb colours, 1 to 21.
 double contrast(const std::string& a, const std::string& b);
 
