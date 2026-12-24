@@ -42,6 +42,7 @@ void Shell::drop_tab(const TabPtr& given) {  // tab: gone, no questions
         if (m_closed.size() > kMaxClosed) m_closed.erase(m_closed.begin());
         m_act_reopen->set_enabled(true);
     }
+    tab->format_run.stop();
     const auto page = static_cast<int>(it - m_tabs.begin());
     m_tabs.erase(it);
     if (m_tab == tab) m_tab = nullptr;

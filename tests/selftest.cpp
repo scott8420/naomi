@@ -37,6 +37,8 @@ int main() {
     test_search();
     std::cout << "\n-- replace --\n";
     test_replace();
+    std::cout << "\n-- format --\n";
+    test_format();
     std::cout << "\n-- undo --\n";
     test_undo();
     std::cout << "-----------------------------------------------\n"

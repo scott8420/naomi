@@ -111,6 +111,14 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     find->append("Replace in Folder…", "win.search-replace");
     menu->append_section(find);
 
+    auto format = Gio::Menu::create();
+    format->append("Format", "win.format");
+    auto on_save = Gio::Menu::create();
+    for (const auto& f : core::formatters())
+        on_save->append(f.title + (f.id == "cpp" ? " (With a .clang-format)" : ""), "win.format-on-save-" + f.id);
+    format->append_submenu("Format on Save", on_save);
+    menu->append_section(format);
+
     auto look = Gio::Menu::create();
     m_palette_menu = Gio::Menu::create();
     look->append_submenu("Palette", m_palette_menu);

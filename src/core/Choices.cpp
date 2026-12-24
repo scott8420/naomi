@@ -22,6 +22,12 @@ bool show_all(Choices& j, Desk& d, bool on) {
                  [&] { d.put(kShowAll, on ? std::optional<std::string>("yes") : std::nullopt); });
 }
 
+bool format_on_save(Choices& j, Desk& d, const Formatter& f, bool on) {
+    return j.run(std::string(on ? "Format" : "Don't Format") + " on Save: " + f.title, {on_save_key(f)}, [&] {
+        d.put(on_save_key(f), on == f.on_save ? std::nullopt : std::optional<std::string>(on ? "yes" : "no"));
+    });
+}
+
 bool new_file(Choices& j, Desk& d, const std::string& path) {
     return place(j, d, "New File " + quoted(path), d.files.new_file(), path);
 }
@@ -56,6 +62,7 @@ const std::vector<Verb>& verbs() {
     static const std::vector<Verb> table = {
         {"palette",    [](Choices& j, Desk& d, const std::string&)   { palette(j, d, "harbor", "Harbor"); }},
         {"show-all",   [](Choices& j, Desk& d, const std::string&)   { show_all(j, d, true); }},
+        {"format-on-save", [](Choices& j, Desk& d, const std::string&) { format_on_save(j, d, formatters().front(), false); }},
         {"new-file",   [](Choices& j, Desk& d, const std::string& f) { new_file(j, d, f + "/new.txt"); }},
         {"new-folder", [](Choices& j, Desk& d, const std::string& f) { new_folder(j, d, f + "/new"); }},
         {"rename",     [](Choices& j, Desk& d, const std::string& f) { rename(j, d, f + "/a.txt", f + "/b.txt"); }},

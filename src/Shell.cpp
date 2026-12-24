@@ -47,7 +47,9 @@ Shell::Shell()
     add_css_class("look");
 }
 
-Shell::~Shell() = default;
+Shell::~Shell() {
+    for (const auto& t : m_tabs) t->format_run.stop();
+}
 
 void Shell::build_ui() {
     build_header();
@@ -56,6 +58,7 @@ void Shell::build_ui() {
     bind_strip();
     bind_folder();
     bind_find();
+    bind_format();
     bind_choices();
     bind_palettes();
     m_recents = core::load_recents(recents_file());

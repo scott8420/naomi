@@ -78,7 +78,7 @@ bool Shell::read_into(Tab& tab, const std::string& path, std::string& note, std:
 
 // ── Saving ─────────────────────────────────────────────────────────────────
 
-void Shell::save_to(const TabPtr& tab, const std::string& path, Then then, bool overwrite) {  // file
+void Shell::write_to(const TabPtr& tab, const std::string& path, Then then, bool overwrite, const std::string& said) {  // file
     // Another name (Save As) has no earlier copy to compare with, and the file
     // dialog has already asked about replacing.
     const bool same = path == tab->doc.path;
@@ -101,7 +101,7 @@ void Shell::save_to(const TabPtr& tab, const std::string& path, Then then, bool 
             note_recent(path);
             paint_tabs();
             session_changed();
-            say("Saved");
+            say(said);
             then();
             return;
         case core::Save::ChangedOnDisk: {
@@ -113,7 +113,7 @@ void Shell::save_to(const TabPtr& tab, const std::string& path, Then then, bool 
                                       : "It appeared after you started. Overwriting loses what is in it.",
                 {"Cancel", "Save As…", gone ? "Save" : "Overwrite"}, [this, tab, path, then](int answer) {
                     if (answer == 1) save_as_then(tab, then);
-                    if (answer == 2) save_to(tab, path, then, true);
+                    if (answer == 2) write_to(tab, path, then, true);
                 });
             return;
         }
@@ -123,7 +123,7 @@ void Shell::save_to(const TabPtr& tab, const std::string& path, Then then, bool 
                     if (answer != 1) return;
                     tab->format.encoding = core::Encoding::Utf8;
                     tab->format.bom = false;
-                    save_to(tab, path, then, overwrite);
+                    write_to(tab, path, then, overwrite);
                 });
             return;
         case core::Save::Failed:

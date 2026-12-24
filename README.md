@@ -10,7 +10,7 @@ one CSS file.
   the app repaints.
 
 **Status:** it opens files and a folder, colours them, saves them safely, finds
-and replaces, and wears a palette. Formatting and preview are on their way.
+and replaces, formats, and wears a palette. The preview is on its way.
 
 ## The folder
 
@@ -27,6 +27,29 @@ shows what it would become, a tick says whether it will, and Menu > Undo puts it
 all back. The three switches are capitals matter, whole words, and regular
 expression (`\1` is the first group). A file that changed since the search is
 left alone.
+
+## Formatting
+
+`Ctrl+Shift+I` (or `Shift+Alt+F`) formats the file with its language's own
+tool, as one step `Ctrl+Z` takes back. The caret stays by its text.
+
+| | |
+|---|---|
+| C, C++ | `clang-format` |
+| Python | `black` |
+| Shell | `shfmt` |
+| CMake | `cmake-format` |
+| JSON | `jq` |
+| XML, SVG | `xmllint` |
+| the rest | spaces at line ends, the last newline (built in) |
+
+Without the tool, Naomi says what to install. The project's own settings win
+(`.clang-format`, `pyproject.toml`, `.editorconfig`); without any, it keeps the
+file's indentation. If the tool fails, the text is untouched and you see why.
+
+Menu > Format on Save has a switch for each. All are off but C and C++, which
+only happens in a project with a `.clang-format`. A save always saves, formatted
+or not.
 
 ## Palettes
 

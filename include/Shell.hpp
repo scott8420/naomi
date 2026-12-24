@@ -16,10 +16,12 @@
 #include <gtkmm/applicationwindow.h>
 #include <gtkmm/filedialog.h>
 
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -33,18 +35,20 @@
 //   tab       src/Shell_tabs.cpp      the tab strip, and the session
 //   folder    src/Shell_folder.cpp    the tree's verbs, quick open
 //   find      src/Shell_find.cpp      the find bar, the search panel, replacing
+//   format    src/Shell_format.cpp    one key, on save, what to install
 //   helper    src/Shell_helpers.cpp   painting: title, status, menus
 //   glue      src/Shell.cpp           the ctor and the order of build_ui()
 //
 // Finding things
 //   "What happens to `naomi FILE:LINE`?"   App.cpp, then open_from_outside
 //   "What asks before losing work?"        confirm_close, save_all_then
-//   "What asks when the disk changed?"     save_to
+//   "What asks when the disk changed?"     write_to
 //   "What happens when a palette is saved?"  Palettes, then bind_palettes
 //   "Where is a file read or written?"     core/TextFile, nowhere else
 //   "Where is one renamed or trashed?"     core/Files, through core/Choices
 //   "What follows a renamed file?"         on_file_moved
 //   "What is a match?"                     core/Search, for the file and the folder
+//   "Which tool formats this?"           core/Formatters; run by core/Proc
 //   "What writes a replace in the folder?" core/Contents, through core/Choices
 // ─────────────────────────────────────────────────────────────────────────────
 namespace naomi {
@@ -76,6 +80,7 @@ private:
     void bind_strip();                                           // bindings: switching and dragging tabs
     void bind_folder();                                          // bindings: the tree and quick open
     void bind_find();                                            // bindings: the find bar and the search panel
+    void bind_format();                                          // bindings: the key and the switches
     void bind_choices();                                         // bindings: the journal, what follows a choice, Ctrl+Z
     void bind_palettes();                                        // bindings: the choice and the file watch
 
@@ -97,7 +102,8 @@ private:
     void open_target(const core::OpenTarget& t);                 // file: a folder, an open tab, or a new one
     TabPtr open_document(const std::string& path);               // file: into a tab of its own; null if it can't be
     bool read_into(Tab& tab, const std::string& path, std::string& note, std::string& why);   // file
-    void save_to(const TabPtr& tab, const std::string& path, Then then, bool overwrite = false);   // file: `then` only if saved
+    void write_to(const TabPtr& tab, const std::string& path, Then then, bool overwrite,
+                  const std::string& said = "Saved");            // file: `then` only if saved. save_to is the way in
     void save_as_then(const TabPtr& tab, Then then);             // file
     void save_all_then(Then then);                               // file: each unsaved one in turn; stops at the first that isn't
     void confirm_close(const TabPtr& tab, Then then);            // file: "Save changes?"
@@ -150,6 +156,16 @@ private:
     void on_replace_in_folder(const std::string& what, const std::string& with, const std::vector<core::FileHits>& files,
                               const core::Finder& finder);       // find: one undo step
     std::optional<core::OpenText> open_text(const std::string& path) const;         // find: what a tab has for a file
+
+    // ── formatting ─────────────────────────────────────────────────────────
+    void on_format();                                            // format: Ctrl+Shift+I
+    void save_to(const TabPtr& tab, const std::string& path, Then then);        // format: first, if it is switched on; then write_to
+    // format: `then` gets what came of it, and whether the text had changed by then (and was left alone).
+    void start_format(const TabPtr& tab, const core::Formatter& f, const std::string& path, std::chrono::milliseconds most,
+                      std::function<void(const core::Formatted&, bool stale)> then);
+    void show_missing(const core::Formatter& f);                 // format: the line that installs it
+    void on_format_on_save(const core::Formatter& f);            // format: a switch in the menu
+    void paint_format();                                         // format: the switches
 
     // ── helpers ────────────────────────────────────────────────────────────
     void say(const std::string& message);                        // helper: the status line, for a while
@@ -217,6 +233,8 @@ private:
     Glib::RefPtr<Gio::SimpleAction> m_recents_clear, m_act_undo, m_act_redo;
     Glib::RefPtr<Gio::SimpleAction> m_act_palette, m_act_undo_choice, m_act_redo_choice;
     Glib::RefPtr<Gio::SimpleAction> m_act_tree, m_act_show_all, m_act_reopen;
+
+    std::vector<std::pair<const core::Formatter*, Glib::RefPtr<Gio::SimpleAction>>> m_act_format;   // on save, by language
 
     std::unique_ptr<AboutWindow>     m_about;       // built once, hidden on close
     std::unique_ptr<ShortcutsDialog> m_shortcuts;   // the same

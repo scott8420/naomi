@@ -14,4 +14,5 @@ void test_files();        // test_files.cpp       every choice behind undo; new,
 void test_folder();       // test_folder.cpp      the tree, quick open, the session
 void test_search();        // test_search.cpp      what matches; the folder; what a replace would change
 void test_replace();       // test_replace.cpp     replacing inside files, tabs included, and its undo
+void test_format();        // test_format.cpp      running a program, small edits, each tool's answer
 void test_undo();         // test_undo.cpp        the journal, on the seed's demo model

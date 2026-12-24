@@ -32,6 +32,8 @@ public:
     // Colour by file name and contents.
     void set_language_for(const std::string& path);
     std::string language() const;           // "C++", "sh", or "Plain text"
+    std::string language_id() const;        // GtkSourceView's: "cpp", or "" if it has none
+    std::string language_id(const std::string& path) const;   // what it would be under that name
 
     // Mix the code's colours once, for every pane there is and every one to
     // come; then each pane wears them. False if they could not be put where
@@ -64,6 +66,7 @@ public:
     std::pair<std::size_t, std::size_t> selection() const;       // in bytes of text()
     void select(int line, int column, int length);               // in characters
     void apply(const std::vector<core::Edit>& edits);            // to text(), as one undo step
+    void reshape(const std::vector<core::Edit>& edits);          // the same, and the caret stays by its text, where it is on the screen
 
     std::function<void()> on_modified;      // the saved / unsaved state flipped
     std::function<void()> on_caret;         // the caret moved
@@ -71,9 +74,10 @@ public:
     std::function<void()> on_found;         // found() has news
 
 private:
-    void scroll_to_caret();
+    void scroll_to_caret(double down = 0.35);   // 0: the top of the view, 1: the bottom
+    void scroll_to_goal();
     void show_caret();                      // scrolls only if it is out of sight
-    void settle();                          // keeps go_to's line in place while GTK measures the file
+    void settle();                          // keeps the line scrolled to in place while GTK measures the file
 
     struct Source;                          // the GtkSourceView side
     std::unique_ptr<Source> m;

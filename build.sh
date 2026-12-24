@@ -19,6 +19,12 @@ DEPS=(
     "req|pc:gtksourceview-5|GtkSourceView 5 (colours the code)|gtksourceview5-devel|libgtksourceview-5-dev|gtksourceview5"
     "req|pc:libpcre2-8|PCRE2 (finds text; GLib uses it too)|pcre2-devel|libpcre2-dev|pcre2"
     "req|pc:spdlog,hdr:spdlog/spdlog.h|spdlog (logging)|spdlog-devel|libspdlog-dev|spdlog"
+    "opt|cmd:clang-format|clang-format (formats C and C++)|clang-tools-extra|clang-format|clang"
+    "opt|cmd:black|black (formats Python)|black|black|python-black"
+    "opt|cmd:shfmt|shfmt (formats shell scripts)|-|shfmt|shfmt"
+    "opt|cmd:cmake-format|cmake-format (formats CMake)|cmakelang|cmake-format|-"
+    "opt|cmd:jq|jq (formats JSON)|jq|jq|jq"
+    "opt|cmd:xmllint|xmllint (formats XML and SVG)|libxml2|libxml2-utils|libxml2"
 )
 
 dep_found() {   # dep_found "kind:name,kind:name" -- true if any one is here

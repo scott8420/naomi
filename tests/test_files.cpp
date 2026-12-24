@@ -89,6 +89,7 @@ void test_files() {
         const auto now = [&] {
             auto all = look(b.w);
             all["(palette)"] = b.settings.get(choices::kPalette).value_or("");
+            all["(on save)"] = b.settings.get("format_on_save.cpp").value_or("");
             all["(all)"] = b.settings.get(choices::kShowAll).value_or("");
             return all;
         };

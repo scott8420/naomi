@@ -110,6 +110,7 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         // accelerator would take them from every other text box.
         {"Edit", "", {}, "Ctrl+Z", "Undo typing. In the folder tree: undo a rename, a move to Trash, a palette"},
         {"Edit", "", {}, "Ctrl+Shift+Z  /  Ctrl+Y", "Redo"},
+        {"Edit", "win.format", {"<Ctrl><Shift>i", "<Shift><Alt>f"}, "", "Format the file, with its language's own tool"},
 
         // ── File ──────────────────────────────────────────────────────────────
         {"File", "win.new",     {"<Ctrl>n"},        "", "New file"},

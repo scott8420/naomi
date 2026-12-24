@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.4.0 LANGUAGES C CXX)
+project(naomi VERSION 0.5.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -29,6 +29,9 @@ add_library(naomi_core STATIC
     src/core/Settings.cpp      # settings.json
     src/core/Files.cpp         # new, rename, duplicate, Trash; never over anything
     src/core/Search.cpp        # what matches, in a text and across the folder; what a replace changes
+    src/core/Diff.cpp          # one text to another in small edits
+    src/core/Proc.cpp          # the one door for running a program
+    src/core/Formatters.cpp    # which one for which language, and whether to believe it
     src/core/Contents.cpp      # replacing inside files; never one that changed since
     src/core/Choices.cpp       # all three of those behind one undo journal
     src/core/Workspace.cpp     # the open folder and the tree's rows
@@ -52,6 +55,7 @@ add_executable(naomi_selftest
     tests/test_folder.cpp
     tests/test_search.cpp
     tests/test_replace.cpp
+    tests/test_format.cpp
     tests/test_undo.cpp
     tests/Stones.cpp           # the undo journal's demo model
 )
@@ -94,10 +98,12 @@ add_executable(naomi
     src/Shell_tabs.cpp
     src/Shell_folder.cpp
     src/Shell_find.cpp
+    src/Shell_format.cpp
     src/Shell_helpers.cpp
     src/Tab.cpp
     src/FolderPane.cpp         # the tree; follows the disk
     src/QuickOpenBox.cpp       # Ctrl+P
+    src/FormatRun.cpp          # core/Formatters on a thread
     src/FindBar.cpp            # Ctrl+F, Ctrl+H
     src/SearchPane.cpp         # Ctrl+Shift+F: the folder, on a thread
     src/Trash.cpp              # the desktop's Trash, for core/Files

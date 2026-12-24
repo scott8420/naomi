@@ -1,6 +1,7 @@
 #pragma once
 #include "core/Contents.hpp"
 #include "core/Files.hpp"
+#include "core/Formatters.hpp"
 #include "core/Settings.hpp"
 #include "core/Undo.hpp"
 
@@ -11,7 +12,7 @@
 
 // ─────────────────────────────────────────────────────────────────────────────
 // core/Choices -- everything the app does that isn't typing, behind one undo
-// journal: settings (the palette), files (new, rename, duplicate, Trash) and what
+// journal: settings (the palette, what is formatted on save), files (new, rename, duplicate, Trash) and what
 // is in them (replace in the folder). One Ctrl+Z walks back through them all, in
 // the order they happened.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -50,6 +51,7 @@ inline constexpr const char* kShowAll = "show_all";   // "yes": the tree shows b
 
 bool palette(Choices& j, Desk& d, const std::string& id, const std::string& title);
 bool show_all(Choices& j, Desk& d, bool on);
+bool format_on_save(Choices& j, Desk& d, const Formatter& f, bool on);
 bool new_file(Choices& j, Desk& d, const std::string& path);
 bool new_folder(Choices& j, Desk& d, const std::string& path);
 bool rename(Choices& j, Desk& d, const std::string& from, const std::string& to);

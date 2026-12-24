@@ -50,7 +50,7 @@ void Shell::bind_tab(const TabPtr& tab) {  // bindings
         t->doc.dirty = t->pane.modified();
         t->dot.set_visible(t->doc.dirty);
         if (t != m_tab.get()) return;
-        if (t->doc.dirty && m_said == "Saved") { m_said.clear(); update_status(); }   // not any more
+        if (t->doc.dirty && m_said.starts_with("Saved")) { m_said.clear(); update_status(); }   // not any more
         update_title();
     };
     t->pane.on_caret      = [this, t] { if (t == m_tab.get()) update_status(); };
@@ -161,6 +161,12 @@ void Shell::bind_find() {  // bindings
     m_text_side.add_controller(keys);
 }
 
+void Shell::bind_format() {  // bindings
+    add_action("format", sigc::mem_fun(*this, &Shell::on_format));
+    for (const auto& f : core::formatters())
+        m_act_format.emplace_back(&f, add_action_bool("format-on-save-" + f.id, [this, &f] { on_format_on_save(f); }, false));
+}
+
 void Shell::bind_choices() {  // bindings
     m_act_undo_choice = add_action("undo-choice", [this] { on_undo_choice(false); });
     m_act_redo_choice = add_action("redo-choice", [this] { on_undo_choice(true); });
@@ -180,6 +186,7 @@ void Shell::bind_choices() {  // bindings
             m_act_show_all->change_state(show_all());
             m_tree.show_all(show_all());
         }
+        paint_format();
         std::string why;
         if (!m_settings.save(settings_file(), why)) say("Your choice could not be saved: " + why);
         paint_palettes();

@@ -116,6 +116,7 @@ void Shell::load_settings() {  // helper
     m_palettes.wear(chosen_palette());
     paint_palettes();
     paint_choices();
+    paint_format();
     m_act_show_all->change_state(show_all());
     m_tree.show_all(show_all());
     if (!ok) say("Settings: " + why);

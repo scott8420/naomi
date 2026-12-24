@@ -1,5 +1,6 @@
 #pragma once
 #include "EditorPane.hpp"
+#include "FormatRun.hpp"
 #include "core/Document.hpp"
 #include "core/TextFile.hpp"
 #include "widgets/Widgets.hpp"
@@ -41,6 +42,7 @@ struct Tab {
     widgets::Label name;
     widgets::Button shut;
     std::function<void()> on_shut;   // the x, or a middle click
+    FormatRun      format_run;    // its answer keeps the tab alive: stop() when the tab goes
 };
 
 using TabPtr = std::shared_ptr<Tab>;
