@@ -2,6 +2,7 @@
 
 #include <glibmm/main.h>
 #include <gtkmm/eventcontrollerkey.h>
+#include <gtkmm/eventcontrollerscroll.h>
 #include <gtkmm/gestureclick.h>
 #include <gtkmm/listitem.h>
 #include <gtkmm/signallistitemfactory.h>
@@ -15,8 +16,8 @@ namespace fs = std::filesystem;
 namespace naomi {
 
 namespace {
-constexpr int kMostLines = 50000;                   // of output kept
-constexpr std::size_t kMostWaiting = 2'000'000;     // bytes heard and not shown: the script waits until they are
+constexpr int kMostLines = 20000;                   // of output kept
+constexpr std::size_t kMostWaiting = 200'000;       // bytes heard and not shown: then the script waits, and the window doesn't
 
 // Bytes from a program, for a widget that takes only UTF-8.
 Glib::ustring text_of(const std::string& s) {
@@ -218,6 +219,27 @@ void BuildPane::build_output() {
     m_output.add_controller(click);
     m_output_scroll.set_policy(Gtk::PolicyType::NEVER, Gtk::PolicyType::AUTOMATIC);
     m_output_scroll.set_child(m_output);
+
+    // GTK measures long text bit by bit, so the end moves for a while after a line
+    // is added or the page first seen: follow it, until they go up to read.
+    const auto bar = m_output_scroll.get_vadjustment();
+    bar->property_upper().signal_changed().connect([this, bar] { if (m_to_end) bar->set_value(bar->get_upper() - bar->get_page_size()); });
+    auto wheel = Gtk::EventControllerScroll::create();
+    wheel->set_flags(Gtk::EventControllerScroll::Flags::VERTICAL);
+    wheel->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
+    wheel->signal_scroll().connect([this](double, double dy) { if (dy < 0) m_to_end = false; return false; }, false);
+    m_output_scroll.add_controller(wheel);
+    auto press = Gtk::GestureClick::create();   // the scrollbar, or selecting
+    press->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
+    press->signal_pressed().connect([this](int, double, double) { m_to_end = false; });
+    m_output_scroll.add_controller(press);
+    auto keys = Gtk::EventControllerKey::create();
+    keys->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
+    keys->signal_key_pressed().connect([this](guint k, guint, Gdk::ModifierType) {
+        if (k == GDK_KEY_Up || k == GDK_KEY_Page_Up || k == GDK_KEY_Home) m_to_end = false;
+        return false;
+    }, false);
+    m_output_scroll.add_controller(keys);
 }
 
 void BuildPane::wear(const core::Palette& p) {
@@ -267,6 +289,7 @@ void BuildPane::press(guint at) {
     const auto line = static_cast<std::ptrdiff_t>(p.at) + 1 - static_cast<std::ptrdiff_t>(m_dropped);   // 1: the command's own
     if (line < 1) { if (on_say) on_say("That part of the output isn't kept"); return; }
     m_chosen = true;
+    m_to_end = false;
     show_output(true);
     auto buffer = m_output.get_buffer();
     auto from = buffer->get_iter_at_line(static_cast<int>(line));
@@ -295,7 +318,7 @@ void BuildPane::step(int by) {
 void BuildPane::set_project(const core::Project& p) {
     const auto button = [](Gtk::Button& b, const std::optional<core::Job>& j) {
         b.set_visible(j.has_value());
-        if (j) b.set_tooltip_text(j->missing.empty() ? j->shown : j->missing);
+        if (j) b.set_tooltip_text(j->missing.empty() ? "Run " + j->shown : j->missing);
     };
     button(m_build, p.build);
     button(m_selftest, p.selftest);
@@ -315,6 +338,7 @@ void BuildPane::run(const core::Job& job, const std::string& folder) {
     m_running = true;
     m_stopping = m_chosen = false;
     m_began = std::chrono::steady_clock::now();
+    m_to_end = true;
     show_output(true);
     append({"$ " + job.shown});
     m_output.get_buffer()->apply_tag(m_said_tag, m_output.get_buffer()->begin(), m_output.get_buffer()->end());
@@ -338,8 +362,11 @@ void BuildPane::run(const core::Job& job, const std::string& folder) {
         c.on_output = [&](std::string_view bytes) {
             std::unique_lock hold(m_lock);
             m_heard += bytes;
-            tell(m_heard.size() > kMostWaiting);
-            m_room.wait(hold, enough, [this] { return m_heard.size() <= kMostWaiting; });
+            tell(false);
+            while (m_heard.size() > kMostWaiting && !enough.stop_requested()) {
+                m_room.wait_for(hold, enough, std::chrono::milliseconds(20), [this] { return m_heard.size() <= kMostWaiting; });
+                if (!m_heard.empty()) tell(false);
+            }
         };
         auto r = core::run(c, [&] {   // asked often: what came just after the last word goes over now
             const std::lock_guard hold(m_lock);
@@ -382,7 +409,7 @@ void BuildPane::append(const std::vector<std::string>& lines) {
     if (lines.empty()) return;
     auto buffer = m_output.get_buffer();
     const auto bar = m_output_scroll.get_vadjustment();
-    const bool follows = bar->get_value() + bar->get_page_size() >= bar->get_upper() - 30;   // unless they scrolled up to read
+    if (m_output.get_mapped() && bar->get_value() + bar->get_page_size() >= bar->get_upper() - 2) m_to_end = true;   // back down again
     std::string text;
     for (const auto& l : lines) text += l + "\n";
     buffer->insert(buffer->end(), text_of(text));
@@ -390,7 +417,6 @@ void BuildPane::append(const std::vector<std::string>& lines) {
         buffer->erase(buffer->begin(), buffer->get_iter_at_line(extra));
         m_dropped += static_cast<std::size_t>(extra);
     }
-    if (follows) m_output.scroll_to(m_end);
 }
 
 void BuildPane::list_new() {

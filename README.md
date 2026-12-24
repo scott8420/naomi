@@ -10,7 +10,7 @@ one CSS file.
   the app repaints.
 
 **Status:** it opens files and a folder, colours them, saves them safely, finds
-and replaces, formats, wears a palette, shows Markdown, HTML and SVG beside the text,
+and replaces, formats, builds, wears a palette, shows Markdown, HTML and SVG beside the text,
 and keeps what you haven't saved through a crash.
 
 ## The folder
@@ -64,6 +64,18 @@ file's indentation. If the tool fails, the text is untouched and you see why.
 Menu > Format on Save has a switch for each. All are off but C and C++, which
 only happens in a project with a `.clang-format`. A save always saves, formatted
 or not.
+
+## Building
+
+`Ctrl+Shift+B` saves the project's files and runs its `build.sh`; the panel also
+has Selftest and Install (with a switch for `--release`), and Stop. The output
+comes as it is written. Errors and warnings become a list: click one, or press
+`F8` for the next, and you are at the line, even if you have edited since. A line
+of the output that names a file can be clicked too. `Ctrl+Shift+M` shows or hides
+the panel.
+
+Naomi runs the scripts of the folder you opened, or of `NAME` inside a
+`NAME-project`. They have no terminal, so one that asks for a password fails.
 
 ## The preview
 

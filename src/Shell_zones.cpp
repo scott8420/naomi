@@ -50,6 +50,7 @@ void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the 
     m_strip.popup_enable();         // right click: the list of them all
     m_stack.set_transition_type(Gtk::StackTransitionType::CROSSFADE);
     m_stack.set_transition_duration(120);
+    m_stack.set_vhomogeneous(false);   // or each recent file on the welcome page, unseen, takes height from the panel below
     m_stack.add(m_welcome, "welcome");
     m_strip.set_vexpand(true);
     m_text_side.append(m_strip);

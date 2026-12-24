@@ -86,6 +86,7 @@ private:
     bool            m_running = false, m_stopping = false;
     bool            m_chosen = false;          // the user picked a page during this run: leave it
     bool            m_painting = false;
+    bool            m_to_end = true;           // the output stays at its end, until they scroll up to read
     std::size_t     m_dropped = 0;             // lines of output not kept
     std::chrono::steady_clock::time_point m_began;
     sigc::connection m_clock;

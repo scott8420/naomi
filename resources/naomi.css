@@ -119,7 +119,7 @@ window.look .build-pane listview { background: @code_ground; color: @code_text; 
 window.look .build-pane listview > row { padding: 3px 8px; border-radius: 6px; background: transparent; color: @code_text; }
 window.look .build-pane listview > row:hover { background-color: @code_line; }
 window.look .build-pane listview > row:selected { background-color: @code_line; color: @code_text; }
-window.look .build-pane listview:focus-within > row:selected { outline: 1px solid @accent; outline-offset: -1px; }
+window.look .build-pane listview > row:focus-visible, window.look .build-pane listview:focus-within > row:selected { outline: 1px solid @accent; outline-offset: -1px; }
 window.look .build-pane listview .dim, window.look .build-pane .where { color: @code_comment; }
 window.look .build-pane .kind { font-weight: 700; color: @code_type; }
 window.look .build-pane .kind.error { color: @code_bad; }

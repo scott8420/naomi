@@ -101,9 +101,13 @@ void Shell::close_build() {  // build: whatever runs goes on, and says so when i
 void Shell::show_below(Gtk::Widget* which) {  // build
     if (which && !m_below.get_visible())
         if (const int height = m_split.get_height(); height > 0) m_split.set_position(height * 3 / 5);
+    // The keyboard may be in the one that goes, and would then be nowhere.
+    auto* focus = get_focus();
+    const bool lost = focus && focus->is_ancestor(m_below) && !(which && focus->is_ancestor(*which));
     m_search.set_visible(which == &m_search);
     m_build.set_visible(which == &m_build);
     m_below.set_visible(which);
+    if (lost) focus_text();
 }
 
 }  // namespace naomi
