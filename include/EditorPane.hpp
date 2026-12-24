@@ -31,6 +31,7 @@ class EditorPane : public widgets::ScrolledWindow {
 public:
     explicit EditorPane(std::string_view name);
     ~EditorPane() override;
+    static std::string library_version();            // for the About window
 
     // Replaces everything: undo starts afresh, the caret goes to the top, and
     // the text counts as saved. `plain` leaves colouring off (very long lines).

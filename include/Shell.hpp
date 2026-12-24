@@ -315,6 +315,7 @@ private:
     std::string settings_file() const;                           // helper
     std::string session_file() const;                            // helper
 
+    widgets::Button     m_about_button;          // the logo
     widgets::Button     m_tree_button;
     widgets::Button     m_open_button;
     widgets::Button     m_save_button;

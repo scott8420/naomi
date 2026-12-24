@@ -8,6 +8,8 @@
 #include <giomm/asyncresult.h>
 #include <giomm/file.h>
 #include <glibmm/main.h>
+#include <gtkmmconfig.h>
+#include <spdlog/version.h>
 
 #include <filesystem>
 
@@ -168,8 +170,20 @@ void Shell::on_settings() {  // handler
 }
 
 void Shell::on_about() {  // handler
-    if (!m_about) m_about = std::make_unique<AboutWindow>(*this);
-    m_about->present();
+    if (!m_about) {
+        core::Versions v;
+        v.naomi      = NAOMI_VERSION;
+        v.gtk        = core::version_text(gtk_get_major_version(), gtk_get_minor_version(), gtk_get_micro_version());
+        v.gtkmm      = core::version_text(GTKMM_MAJOR_VERSION, GTKMM_MINOR_VERSION, GTKMM_MICRO_VERSION);
+        v.sourceview = EditorPane::library_version();
+        v.webkit     = PreviewPane::library_version();
+        v.vte        = TerminalPane::library_version();
+        v.pcre2      = core::pcre2_version();
+        v.spdlog     = core::version_text(SPDLOG_VER_MAJOR, SPDLOG_VER_MINOR, SPDLOG_VER_PATCH);
+        v.json       = core::json_version();
+        m_about = std::make_unique<AboutWindow>(*this, v);
+    }
+    m_about->open();
 }
 
 }  // namespace naomi

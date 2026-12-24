@@ -131,6 +131,12 @@ keep.
 `Ctrl+,` has the palette, the font, and what is formatted on save. They are kept
 in `~/.config/naomi/settings.json`.
 
+## About
+
+The logo at the left of the header, `F1`, or Menu > About Naomi: the version, where the
+code and the reports live, the libraries and their licenses, and a Copy button with all
+the versions, for a report.
+
 ## Palettes
 
 Menu > View > Palette has Dusk, Harbor and Morning. `Ctrl+Alt+P` edits the one you are

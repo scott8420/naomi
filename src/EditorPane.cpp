@@ -1,6 +1,7 @@
 #include "EditorPane_source.hpp"
 
 #include "Log.hpp"
+#include "core/About.hpp"
 #include "core/Languages.hpp"
 #include "core/TextFile.hpp"
 
@@ -506,6 +507,10 @@ std::pair<int, int> EditorPane::found() const {
     gtk_text_buffer_get_selection_bounds(m->text(), &a, &b);
     const int at = gtk_source_search_context_get_occurrence_position(m->search, &a, &b);
     return {std::max(at, 0), gtk_source_search_context_get_occurrences_count(m->search)};
+}
+
+std::string EditorPane::library_version() {
+    return core::version_text(gtk_source_get_major_version(), gtk_source_get_minor_version(), gtk_source_get_micro_version());
 }
 
 }  // namespace naomi

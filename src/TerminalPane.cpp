@@ -1,5 +1,6 @@
 #include "TerminalPane.hpp"
 #include "Log.hpp"
+#include "core/About.hpp"
 #include "core/Terminal.hpp"
 
 #include <giomm/menu.h>
@@ -254,6 +255,10 @@ void TerminalPane::font(const std::string& name, int zoom) {
     if (d.get_size() <= 0) d.set_size(11 * PANGO_SCALE);   // 11: naomi.css
     vte_terminal_set_font(m_view, d.gobj());
     vte_terminal_set_font_scale(m_view, zoom / 100.0);
+}
+
+std::string TerminalPane::library_version() {
+    return core::version_text(vte_get_major_version(), vte_get_minor_version(), vte_get_micro_version());
 }
 
 }  // namespace naomi

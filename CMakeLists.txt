@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.16.0 LANGUAGES C CXX)
+project(naomi VERSION 0.17.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -53,6 +53,7 @@ add_library(naomi_core STATIC
     src/core/Session.cpp       # the folder and tabs, as you left them
     src/core/Markdown.cpp      # to HTML, and which line each piece came from
     src/core/Preview.cpp       # which files have one; what a link in it means
+    src/core/About.cpp         # what it is built with, what it runs on, the text for a report
     src/core/Shortcuts.cpp     # one list: the keys, and the window that shows them
 )
 target_include_directories(naomi_core PUBLIC include)
@@ -66,6 +67,7 @@ add_executable(naomi_selftest
     tests/test_textfile.cpp
     tests/test_unsaved.cpp
     tests/test_app.cpp
+    tests/test_about.cpp
     tests/test_palette.cpp
     tests/test_settings.cpp
     tests/test_files.cpp
@@ -104,6 +106,7 @@ add_custom_command(
             resources/palettes/morning.css
             resources/preview/page.css
             resources/preview/page.js
+            LICENSE
             data/io.github.scott8420.Naomi.svg
             resources/icons/scalable/apps/naomi-logo-symbolic.svg
     COMMENT "Packing the resources"

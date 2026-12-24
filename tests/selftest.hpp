@@ -9,6 +9,7 @@ void test_text_codec();   // test_textcodec.cpp   bytes <-> text
 void test_text_file();    // test_textfile.cpp    reading and saving real files
 void test_unsaved();      // test_unsaved.cpp     text kept through a crash; files changed underneath a tab
 void test_app();          // test_app.cpp         FILE:LINE, titles, recents, shortcuts, the skin
+void test_about();        // test_about.cpp       the versions, the text for a report, the licence
 void test_palette();      // test_palette.cpp     the palette file, its scheme, the shelf
 void test_settings();     // test_settings.cpp    settings.json
 void test_files();        // test_files.cpp       every choice behind undo; new, rename, duplicate, Trash

@@ -29,6 +29,7 @@ class PreviewPane : public widgets::Box {
 public:
     explicit PreviewPane(std::string_view name);
     ~PreviewPane() override;
+    static std::string library_version();            // for the About window
 
     // Another file, or the same one again: asks for its text either way.
     void show(core::PreviewKind kind, const std::string& path, bool web);
