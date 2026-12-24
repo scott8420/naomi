@@ -3,6 +3,11 @@
 #include "Log.hpp"
 #include "core/TextFile.hpp"
 
+#include <glibmm/main.h>
+#include <gtkmm/adjustment.h>
+#include <gtkmm/eventcontrollerkey.h>
+#include <gtkmm/eventcontrollerscroll.h>
+#include <gtkmm/gestureclick.h>
 #include <gtksourceview/gtksource.h>
 
 #include <algorithm>
@@ -16,6 +21,8 @@ struct EditorPane::Source {
     GtkSourceView*   view = nullptr;
     bool             plain = false;
     std::vector<gulong> signals;
+    bool             seeking = false;   // a go_to is still settling (see settle)
+    sigc::connection settle_soon;
 
     GtkTextBuffer* text() const { return GTK_TEXT_BUFFER(buffer); }
     GtkTextIter caret() const {
@@ -92,6 +99,23 @@ EditorPane::EditorPane(std::string_view name)
     set_vexpand(true);
     gtk_scrolled_window_set_child(gobj(), GTK_WIDGET(m->view));
 
+    get_vadjustment()->signal_changed().connect([this] { settle(); });
+    const auto stop = [this] { m->seeking = false; };
+    auto keys = Gtk::EventControllerKey::create();
+    keys->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
+    keys->signal_key_pressed().connect([stop](guint, guint, Gdk::ModifierType) { stop(); return false; }, false);
+    add_controller(keys);
+    auto wheel = Gtk::EventControllerScroll::create();
+    wheel->set_flags(Gtk::EventControllerScroll::Flags::BOTH_AXES);
+    wheel->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
+    wheel->signal_scroll().connect([stop](double, double) { stop(); return false; }, false);
+    add_controller(wheel);
+    auto press = Gtk::GestureClick::create();
+    press->set_button(0);   // any
+    press->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
+    press->signal_pressed().connect([stop](int, double, double) { stop(); });
+    add_controller(press);
+
     const auto watch = [this](const char* signal, std::function<void()>& slot) {
         m->signals.push_back(g_signal_connect_swapped(m->buffer, signal, G_CALLBACK(call), &slot));
     };
@@ -102,12 +126,14 @@ EditorPane::EditorPane(std::string_view name)
 }
 
 EditorPane::~EditorPane() {
+    m->settle_soon.disconnect();
     for (const auto id : m->signals) g_signal_handler_disconnect(m->buffer, id);
     g_object_unref(m->buffer);
 }
 
 void EditorPane::load(const std::string& text, const std::string& path, bool plain) {
     m->plain = plain;
+    m->seeking = false;
     gtk_source_buffer_set_language(m->buffer, nullptr);   // don't colour the old text on its way out
     gtk_text_buffer_begin_irreversible_action(m->text());
     gtk_text_buffer_set_text(m->text(), text.c_str(), static_cast<int>(text.size()));
@@ -181,9 +207,25 @@ void EditorPane::go_to(int line, int column) {
     gtk_text_buffer_get_iter_at_line(m->text(), &it, std::clamp(line, 1, last) - 1);
     for (int i = 1; i < column && !gtk_text_iter_ends_line(&it); ++i) gtk_text_iter_forward_char(&it);
     gtk_text_buffer_place_cursor(m->text(), &it);
+    m->seeking = true;
+    scroll_to_caret();
+}
+
+void EditorPane::scroll_to_caret() {
     // By mark, not iter: a view that has no size yet remembers this and scrolls
     // once it does.
     gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(m->view), gtk_text_buffer_get_insert(m->text()), 0.0, TRUE, 0.0, 0.35);
+}
+
+// GTK measures a long file in the background, and until it has, "line 9000" is
+// at the wrong height: one scroll lands near the top. So each time the height
+// changes, scroll again -- until the user does anything at all.
+void EditorPane::settle() {
+    if (!m->seeking || m->settle_soon.connected()) return;
+    m->settle_soon = Glib::signal_idle().connect([this] {
+        if (m->seeking) scroll_to_caret();
+        return false;
+    });
 }
 
 int EditorPane::line() const {

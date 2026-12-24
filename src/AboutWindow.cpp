@@ -2,6 +2,10 @@
 #include "widgets/Widgets.hpp"
 #include "Registry.hpp"
 
+#include <gtkmm/shortcut.h>
+#include <gtkmm/shortcutaction.h>
+#include <gtkmm/shortcutcontroller.h>
+#include <gtkmm/shortcuttrigger.h>
 #include <gtkmm/box.h>
 #include <gtkmm/headerbar.h>
 #include <gtkmm/enums.h>
@@ -11,6 +15,10 @@ namespace naomi {
 AboutWindow::AboutWindow(Gtk::Window& parent) {
     set_name("shell.about");
     add_css_class("look");
+    auto esc = Gtk::ShortcutController::create();
+    esc->add_shortcut(Gtk::Shortcut::create(Gtk::KeyvalTrigger::create(GDK_KEY_Escape),
+                                            Gtk::NamedAction::create("window.close")));
+    add_controller(esc);
     registry::add("shell.about", this);
 
     set_title("About Naomi");

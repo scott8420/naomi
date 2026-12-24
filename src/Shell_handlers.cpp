@@ -6,6 +6,7 @@
 
 #include <giomm/asyncresult.h>
 #include <giomm/file.h>
+#include <glibmm/main.h>
 
 #include <filesystem>
 
@@ -23,10 +24,10 @@ void Shell::open_from_outside(const std::vector<std::string>& args) {  // handle
         return fs::exists(p, ec);
     });
     t.path = core::tidy_path(t.path);
-    if (args.size() > 1) say("One file at a time for now: opened the first of " + std::to_string(args.size()));
     // A question is already up: this file waits for its answer.
     if (m_dialogs > 0) m_waiting = t;
     else open_target(t);
+    if (args.size() > 1) say("One file at a time for now: opened the first of " + std::to_string(args.size()));
 }
 
 void Shell::on_new() {  // handler
@@ -82,7 +83,12 @@ void Shell::on_close() {  // handler
 
 bool Shell::on_close_request() {  // handler: true = not yet
     if (m_quitting || !m_doc.open || !m_doc.dirty) return false;
-    if (m_dialogs == 0) confirm_discard([this] { m_quitting = true; close(); });
+    // Closing from the idle loop: the question is still on its way out here, and
+    // GTK complains if its parent window goes first.
+    if (m_dialogs == 0) confirm_discard([this] {
+        m_quitting = true;
+        Glib::signal_idle().connect_once([this] { close(); });
+    });
     return true;
 }
 

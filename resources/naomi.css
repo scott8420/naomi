@@ -1,7 +1,7 @@
 /* Naomi's skin, from Rouster's by way of the look stone: dark, a deep gradient
    behind everything but the code, frosted buttons. The code's own colours are
    in styles/naomi.xml; its ground is solid.
-   Every rule hangs off window.look. Plain GTK 4 CSS: no libadwaita, no var()
+   Rules hang off window.look. Plain GTK 4 CSS: no libadwaita, no var()
    (GTK 4.14 lacks it), no double hyphen in a comment (the selftest checks). */
 
 window.look {
@@ -61,3 +61,10 @@ window.look button.ghost:focus-visible, window.look button.act:focus-visible, wi
 /* Menus. */
 window.look popover > contents { background-color: #2c1a52; color: #f4f1fb; border: 1px solid rgba(255,255,255,0.12); }
 window.look popover > arrow { background-color: #2c1a52; }
+
+/* The questions ("Save changes?"). GTK builds these windows itself, so they
+   can't carry .look. */
+window.dialog.message { background-color: #2c1a52; color: #f4f1fb; }
+window.dialog.message button { background-image: none; background-color: rgba(255,255,255,0.08); color: #f4f1fb; }
+window.dialog.message button:hover { background-color: rgba(255,255,255,0.16); }
+window.dialog.message button:focus-visible { outline: 2px solid rgba(255,255,255,0.65); outline-offset: -3px; }

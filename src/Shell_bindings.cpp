@@ -35,6 +35,7 @@ void Shell::bind_editor() {  // bindings
     // text makes the file clean again.
     m_editor.on_modified = [this] {
         m_doc.dirty = m_doc.open && m_editor.modified();
+        if (m_doc.dirty && m_said == "Saved") { m_said.clear(); update_status(); }   // not any more
         update_title();
     };
     m_editor.on_caret      = [this] { update_status(); };

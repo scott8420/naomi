@@ -9,6 +9,16 @@ one CSS file.
 - One palette file colours the window, the code and the preview. Save it and
   the app repaints.
 
-**Status:** just starting. The spec is written; the first build is next.
+**Status:** first light. It opens a file, colours it, and saves it safely. The
+rest of the list above is on its way.
+
+## Build
+
+    ./build.sh            # says what to install if something is missing
+    ./build/naomi FILE    # or FILE:LINE
+    ./install.sh --release
+
+`./build/naomi_selftest` checks the core without a display. `NAOMI_LOG=info
+naomi FILE` says what it is doing.
 
 Built on the Cairn starter with gtkmm 4, GtkSourceView 5 and C++23. MIT license.

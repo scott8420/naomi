@@ -48,6 +48,9 @@ public:
     std::function<void()> on_undo_state;    // can_undo / can_redo changed
 
 private:
+    void scroll_to_caret();
+    void settle();                          // keeps go_to's line in place while GTK measures the file
+
     struct Source;                          // the GtkSourceView side
     std::unique_ptr<Source> m;
 };

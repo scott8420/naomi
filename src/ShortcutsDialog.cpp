@@ -2,6 +2,10 @@
 #include "core/Shortcuts.hpp"
 #include "Registry.hpp"
 
+#include <gtkmm/shortcut.h>
+#include <gtkmm/shortcutaction.h>
+#include <gtkmm/shortcutcontroller.h>
+#include <gtkmm/shortcuttrigger.h>
 #include <gtkmm/label.h>
 #include <gtkmm/separator.h>
 
@@ -10,6 +14,10 @@ namespace naomi {
 ShortcutsDialog::ShortcutsDialog() {
     set_name("shell.shortcuts");
     add_css_class("look");
+    auto esc = Gtk::ShortcutController::create();
+    esc->add_shortcut(Gtk::Shortcut::create(Gtk::KeyvalTrigger::create(GDK_KEY_Escape),
+                                            Gtk::NamedAction::create("window.close")));
+    add_controller(esc);
     registry::add("shell.shortcuts", this);
 
     set_title("Keyboard Shortcuts");
