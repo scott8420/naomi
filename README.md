@@ -217,8 +217,19 @@ the versions, for a report.
 
 ## Palettes
 
-Menu > View > Palette has Dusk, Harbor and Morning. `Ctrl+Alt+P` edits the one you are
-wearing (a copy, if it is one of those three). Yours are the `.css` files in
+Menu > View > Palette, or Settings:
+
+| Dark | | Light | |
+|---|---|---|---|
+| Dusk | purple and pink | Morning | lilac and rose |
+| Harbor | teal | Sky | blue |
+| Midnight | blue | Sand | warm paper |
+| Forest | green | Silver | gray |
+| Ember | red and orange | | |
+| Graphite | gray | | |
+| Ink | black | | |
+
+`Ctrl+Alt+P` edits the one you are wearing (a copy, if it is one of those). Yours are the `.css` files in
 `~/.config/naomi/palettes`. Save one, from any editor, and Naomi repaints; if it
 has a mistake the last good look stays and the status line names the line.
 

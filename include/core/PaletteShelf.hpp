@@ -12,10 +12,11 @@ namespace naomi::core {
 struct ShelfItem {
     std::string id;       // shipped: "dusk". Yours: the file's name, "my-dusk.css"
     std::string title;
+    bool        light = false;   // told of the shipped ones only: the menu keeps them apart
     bool operator==(const ShelfItem&) const = default;
 };
 
-const std::vector<ShelfItem>& shipped_palettes();   // the first is the default
+const std::vector<ShelfItem>& shipped_palettes();   // the dark ones, then the light; the first is the default
 bool is_shipped(const std::string& id);
 
 // Yours, by title. A file without a title is called by its name; two with the

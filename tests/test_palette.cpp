@@ -50,7 +50,12 @@ void trouble(const std::string& name, const std::string& css, const std::string&
 }
 
 void test_shipped() {
-    check("shipped: three of them", core::shipped_palettes().size() == 3);
+    const auto& all = core::shipped_palettes();
+    check("shipped: eleven of them, Dusk first", all.size() == 11 && all.front().id == "dusk");
+    check("shipped: the dark ones, then the light",
+          std::is_sorted(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.light < b.light; }));
+    // Packed in, or choosing it would find nothing.
+    const auto packed = slurp(std::string(NAOMI_SOURCE_DIR) + "/resources/naomi.gresource.xml");
     int light = 0;
     for (const auto& item : core::shipped_palettes()) {
         const auto css = shipped(item.id);
@@ -64,9 +69,11 @@ void test_shipped() {
         check("shipped/" + item.id + ": is called " + item.title, p.title == item.title, p.title);
         const auto hard = core::palette_hard_to_read(p);
         check("shipped/" + item.id + ": easy to read", hard.empty(), hard.empty() ? "" : hard.front());
+        check("shipped/" + item.id + ": is " + (item.light ? "light" : "dark"), p.light() == item.light);
+        check("shipped/" + item.id + ": is packed in", packed.find("<file>palettes/" + item.id + ".css</file>") != std::string::npos);
         light += p.light();
     }
-    check("shipped: two dark, one light", light == 1, std::to_string(light) + " light");
+    check("shipped: seven dark, four light", light == 4, std::to_string(light) + " light");
 }
 
 void test_reading() {

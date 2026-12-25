@@ -1,0 +1,36 @@
+/* Naomi palette: Ember
+   Dark: glowing coals, red and orange.
+
+   Save this file and Naomi repaints. A name you leave out keeps Dusk's colour.
+   These must be plain #rrggbb. Below them you can write any GTK CSS. */
+
+/* The window: a gradient from ground through ground_mid to ground_end, with
+   the accent glowing at the top right. */
+@define-color ground               #5a1a1f;
+@define-color ground_mid           #74301c;
+@define-color ground_end           #2e0f16;
+@define-color ground_text          #fdf1ea;
+@define-color accent               #f0703a;
+@define-color button               #c2410c;   /* the main button, a gradient too */
+@define-color button_end           #a3123a;
+@define-color button_text          #ffffff;
+@define-color menu                 #44161b;   /* menus and questions */
+
+/* The code. Its ground is one solid colour. */
+@define-color code_ground          #241314;
+@define-color code_line            #351d1d;   /* the line the caret is on */
+@define-color code_text            #f6e6df;
+@define-color code_dim             #a37b74;   /* line numbers */
+@define-color code_selection       #7d3226;
+@define-color code_selection_text  #ffffff;
+@define-color code_keyword         #ff9d5c;   /* and the caret */
+@define-color code_type            #8fd3e8;
+@define-color code_string          #fbe08a;
+@define-color code_number          #f4a6bd;
+@define-color code_name            #d9b8f5;   /* functions */
+@define-color code_comment         #b8948c;
+@define-color code_good            #7fd98a;   /* added lines in a diff */
+@define-color code_bad             #ff7575;   /* removed lines, errors */
+
+/* Your own rules. An example:
+   window.look .status-line { font-size: 1em; color: @accent; } */
