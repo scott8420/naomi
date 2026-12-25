@@ -1,9 +1,12 @@
 #include "CallsPane.hpp"
+#include "core/Dap.hpp"
 
 #include <gtkmm/eventcontrollerkey.h>
 #include <gtkmm/gestureclick.h>
 #include <gtkmm/listitem.h>
 #include <gtkmm/signallistitemfactory.h>
+
+#include <algorithm>
 
 namespace naomi {
 
@@ -42,7 +45,8 @@ CallsPane::CallsPane(std::string_view name)
         auto* line = new Line;
         line->name.set_hexpand(true);
         line->name.set_xalign(0.0f);
-        line->name.set_ellipsize(Pango::EllipsizeMode::END);
+        line->name.set_width_chars(8);
+        line->name.set_ellipsize(Pango::EllipsizeMode::START);   // a::long::way::to the function
         line->where.set_ellipsize(Pango::EllipsizeMode::START);
         line->where.add_css_class("where");
         for (auto* l : {&line->name, &line->where}) { l->set_single_line_mode(true); line->box.append(*l); }
@@ -63,9 +67,10 @@ CallsPane::CallsPane(std::string_view name)
         auto& line = *it->second;
         line.item = std::dynamic_pointer_cast<Item>(li->get_item());
         const auto& c = line.item->call;
-        line.name.set_text(c.name.empty() ? "code without a name" : text_of(c.name));
+        line.name.set_text(c.name.empty() ? "code without a name" : text_of(core::short_call(c.name)));
         line.name.set_css_classes(c.where.empty() ? std::vector<Glib::ustring>{"dim"} : std::vector<Glib::ustring>{});
         line.where.set_text(text_of(c.where));
+        line.where.set_width_chars(std::min(static_cast<int>(c.where.size()), 10));
         line.box.set_tooltip_text(text_of(c.name) + "\n" + (c.path.empty() ? "There is no source for it here" : text_of(c.path)));
     });
     factory->signal_unbind().connect([this](const Glib::RefPtr<Gtk::ListItem>& li) {

@@ -1,7 +1,6 @@
 #include "DebugPane.hpp"
 
 #include <giomm/simpleactiongroup.h>
-#include <glibmm/main.h>
 #include <glibmm/variant.h>
 #include <gtkmm/eventcontrollerkey.h>
 
@@ -85,11 +84,13 @@ DebugPane::DebugPane(std::string_view name)
     m_split.set_vexpand(true);
     append(m_split);
     signal_map().connect([this] {
-        Glib::signal_idle().connect_once([this] {
+        if (std::exchange(m_shared, true)) return;
+        m_split.add_tick_callback([this](const Glib::RefPtr<Gdk::FrameClock>&) {
             const int width = m_split.get_width();
-            if (width <= 0 || std::exchange(m_shared, true)) return;
+            if (width <= 0) return true;     // it has none before it is laid out
             m_split.set_position(width * 30 / 100);
             m_looks.set_position(width * 45 / 100);
+            return false;
         });
     });
 

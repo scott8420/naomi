@@ -105,6 +105,8 @@ private:
 Command gdb_command(const std::string& gdb, const std::string& tty);
 // "SIGSEGV (Segmentation fault)"
 std::string signal_words(int signal);
+// A function's name without what is in <...>: "std::sort"
+std::string short_call(const std::string& name);
 // gdb before 16 takes the program's name as it would be typed at its prompt.
 std::string typed_for_gdb(const std::string& path, int major);
 

@@ -48,6 +48,19 @@ std::string signal_words(int signal) {
     return std::string("SIG") + name + (words ? std::string(" (") + words + ")" : "");
 }
 
+std::string short_call(const std::string& name) {
+    std::string out;
+    int deep = 0;
+    for (std::size_t i = 0; i < name.size(); ++i) {
+        const char c = name[i];
+        if (deep == 0 && name.compare(i, 8, "operator") == 0) return out + name.substr(i);   // operator<, operator->
+        if (c == '<' && (deep > 0 || (!out.empty() && out.back() != ':'))) ++deep;           // but "main()::<lambda(int)>"
+        else if (c == '>' && deep > 0) --deep;
+        else if (deep == 0) out += c;
+    }
+    return deep == 0 && !out.empty() ? out : name;
+}
+
 std::string typed_for_gdb(const std::string& path, int major) {
     if (major >= 16) return path;
     std::string out;

@@ -575,6 +575,9 @@ void test_debug() {
     test_line();
     test_plan(dir);
     check("signals: in words", core::signal_words(SIGSEGV) == "SIGSEGV (Segmentation fault)" && core::signal_words(0) == "a signal", core::signal_words(SIGSEGV));
+    for (const auto& [name, brief] : std::vector<std::pair<std::string, std::string>>{{"std::sort<a<int>, b>", "std::sort"}, {"a<b>::c<d>::e", "a::c::e"}, {"x::operator<", "x::operator<"},
+             {"f<int>::operator-><char>", "f::operator-><char>"}, {"main()::<lambda(int)>", "main()::<lambda(int)>"}, {"", ""}, {"a<b", "a<b"}, {"main", "main"}})
+        check("call: in brief: " + name, core::short_call(name) == brief, core::short_call(name));
     check("gdb: a name with a space, as its version wants it", core::typed_for_gdb("/a b/c", 15) == "/a\\ b/c" && core::typed_for_gdb("/a b/c", 17) == "/a b/c");
 
     std::ofstream(dir / "a b/prog.cpp") << kProgram;
