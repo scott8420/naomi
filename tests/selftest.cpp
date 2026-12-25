@@ -40,6 +40,8 @@ int main(int argc, char** argv) {
     test_palette();
     std::cout << "\n-- settings --\n";
     test_settings();
+    std::cout << "\n-- project file --\n";
+    test_project_file();
     std::cout << "\n-- files --\n";
     test_files();
     std::cout << "\n-- folder --\n";

@@ -107,12 +107,18 @@ void Shell::bind_strip() {  // bindings
     m_welcome.on_new    = [this] { on_new(); };
     m_welcome.on_open   = [this] { on_open(); };
     m_welcome.on_open_folder = [this] { on_open_folder(); };
+    m_welcome.on_new_project  = [this] { on_new_project(); };
+    m_welcome.on_open_project = [this] { on_open_project(); };
     m_welcome.on_recent = [this](const std::string& p) { on_recent_open(p); };
 }
 
 void Shell::bind_folder() {  // bindings
     add_action("open-folder",  sigc::mem_fun(*this, &Shell::on_open_folder));
     add_action("close-folder", sigc::mem_fun(*this, &Shell::on_close_folder));
+    add_action("new-project",  sigc::mem_fun(*this, &Shell::on_new_project));
+    add_action("open-project", sigc::mem_fun(*this, &Shell::on_open_project));
+    m_act_save_project  = add_action("save-project",  sigc::mem_fun(*this, &Shell::on_save_project));
+    m_act_close_project = add_action("close-project", sigc::mem_fun(*this, &Shell::on_close_project));
     add_action("focus-tree",   sigc::mem_fun(*this, &Shell::on_focus_tree));
     add_action("quick-open",   [this] { once_menu_shut([this] { on_quick_open(); }); });
     for (const auto& p : core::papers()) add_action("paper-" + p.id, [this, &p] { on_paper(p); });
@@ -124,7 +130,11 @@ void Shell::bind_folder() {  // bindings
     m_act_show_all = add_action_bool("show-all", [this] { core::choices::show_all(m_choices, m_desk, !show_all()); }, false);
 
     m_tree.on_say  = [this](const std::string& what) { say(what); };
-    m_tree.on_open = [this](const std::string& path) { open_target({core::tidy_path(path), 0, 0}); };
+    m_tree.on_open = [this](const std::string& path) {
+        // A project brings another tree: not in the middle of a click in this one.
+        if (core::is_project_file(path)) Glib::signal_idle().connect_once([this, path] { open_target({core::tidy_path(path), 0, 0}); });
+        else open_target({core::tidy_path(path), 0, 0});
+    };
     m_tree.on_new  = [this](const std::string& in, const std::string& name, bool folder) {
         const std::string path = (std::filesystem::path(in) / name).string();
         const bool kept = folder ? core::choices::new_folder(m_choices, m_desk, path)
@@ -394,25 +404,8 @@ void Shell::bind_choices() {  // bindings
     m_files.set_on_change([this](const std::string& from, const std::string& to) { on_file_moved(from, to); });
     m_choices.set_on_change([this] { paint_choices(); });
 
-    // Choosing, undoing and redoing all end here: do it, then remember it.
-    m_settings.set_on_change([this](const std::string& id) {
-        if (id == core::choices::kPalette) m_palettes.wear(chosen_palette());
-        if (id == core::choices::kShowAll) {
-            m_act_show_all->change_state(show_all());
-            m_tree.show_all(show_all());
-        }
-        if (id == core::choices::kFont) wear_font();
-        if (id == core::choices::kCheckTyping) {
-            m_act_check->change_state(checks_typing());
-            follow_help();
-        }
-        if (id == core::choices::kOfferTyping) follow_help();
-        paint_format();
-        paint_settings();
-        std::string why;
-        if (!m_settings.save(settings_file(), why)) say("Your choice could not be saved: " + why);
-        paint_palettes();
-    });
+    // Choosing, undoing and redoing all end there.
+    m_settings.set_on_change([this](const std::string& id) { on_setting(id); });
 
     // Not an accelerator, which would take Ctrl+Z from every text box. The
     // window hears only what nothing else took (docs/seed/undo.md).

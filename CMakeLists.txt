@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(naomi VERSION 0.21.0 LANGUAGES C CXX)
+project(naomi VERSION 0.24.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -61,6 +61,7 @@ add_library(naomi_core STATIC
     src/core/LineEdits.cpp     # comment, duplicate, "120:7"
     src/core/EditorConfig.cpp  # what a project's .editorconfig asks of a file
     src/core/Languages.cpp     # the ones chosen by hand
+    src/core/ProjectFile.cpp   # name.naomi: a folder, its own settings, its tabs
     src/core/Session.cpp       # the folder and tabs, as you left them
     src/core/Markdown.cpp      # to HTML, and which line each piece came from
     src/core/Preview.cpp       # which files have one; what a link in it means
@@ -86,6 +87,7 @@ add_executable(naomi_selftest
     tests/test_about.cpp
     tests/test_palette.cpp
     tests/test_settings.cpp
+    tests/test_projectfile.cpp
     tests/test_files.cpp
     tests/test_folder.cpp
     tests/test_search.cpp
@@ -156,6 +158,7 @@ add_executable(naomi
     src/Shell_files.cpp
     src/Shell_tabs.cpp
     src/Shell_folder.cpp
+    src/Shell_project.cpp
     src/Shell_edit.cpp
     src/Shell_find.cpp
     src/Shell_build.cpp

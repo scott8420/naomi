@@ -71,27 +71,12 @@ bool Shell::on_close_request() {  // handler: true = not yet
         m_quitting = true;
         Glib::signal_idle().connect_once([this] { close(); });
     };
-    const auto dirty = unsaved();
-    if (!m_quitting && !dirty.empty()) {
-        if (m_dialogs > 0) return true;
-        if (dirty.size() == 1) {
-            show_tab(dirty.front());
-            confirm_close(dirty.front(), quit);
-            return true;
-        }
-        std::string names;
-        for (std::size_t i = 0; i < dirty.size() && i < 8; ++i) names += core::doc_display_name(dirty[i]->doc) + "\n";
-        if (dirty.size() > 8) names += "and " + std::to_string(dirty.size() - 8) + " more\n";
-        ask("Save changes to " + std::to_string(dirty.size()) + " files?",
-            names + "\nYour changes will be lost if you don't save them.", {"Cancel", "Don't Save", "Save All"},
-            [this, quit, front = m_tab](int answer) {
-                if (answer == 1) quit();
-                // Saving goes through the tabs; next time starts on the one you left.
-                if (answer == 2) save_all_then([this, quit, front] { show_tab(front); quit(); });
-            });
+    if (!m_quitting && !unsaved().empty()) {
+        if (m_dialogs == 0) ask_unsaved_then(quit);
         return true;
     }
     if (ask_about_debug() || ask_about_terminal()) return true;
+    keep_project();
     save_session();
     end_keeping();
     return false;
@@ -157,12 +142,14 @@ void Shell::on_shortcuts() {  // handler
 
 void Shell::on_settings() {  // handler
     if (!m_settings_window) {
-        auto w = std::make_unique<SettingsWindow>(*this, with_tilde(settings_file()));
+        auto w = std::make_unique<SettingsWindow>(*this);
         w->palette_chosen  = [this](const std::string& id) { on_palette(id); };
         w->font_chosen     = [this](const std::optional<std::string>& name) { core::choices::font(m_choices, m_desk, name); };
         w->show_all_chosen = [this](bool on) { core::choices::show_all(m_choices, m_desk, on); };
         w->check_typing_chosen = [this](bool on) { core::choices::check_typing(m_choices, m_desk, on); };
         w->offer_typing_chosen = [this](bool on) { core::choices::offer_typing(m_choices, m_desk, on); };
+        w->indent_chosen   = [this](const std::optional<std::string>& how) { core::choices::indent(m_choices, m_desk, how); };
+        w->build_chosen    = [this](const std::string& line) { core::choices::build_line(m_choices, m_desk, line); };
         w->on_save_chosen  = [this](const core::Formatter& f, bool on) { on_format_on_save(f, on); };
         w->undo_asked      = [this](bool redo) { on_undo_choice(redo); };
         m_settings_window = std::move(w);

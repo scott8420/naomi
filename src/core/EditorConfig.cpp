@@ -282,13 +282,19 @@ EditorRules editor_rules(const std::string& path) {
 
 // ── What it comes to ───────────────────────────────────────────────────────
 
-Indent indent_for(const EditorRules& rules, bool must_tab, bool has_tabs) {
+Indent indent_for(const EditorRules& rules, bool must_tab, bool has_tabs, const Indent& usual, bool has_spaces) {
     Indent i;
-    i.tabs = must_tab || rules.tabs.value_or(has_tabs);
-    i.tab_width = rules.tab_width.value_or(4);
-    i.width = rules.indent.value_or(i.tabs ? i.tab_width : 4);
+    i.tabs = must_tab || rules.tabs.value_or(has_tabs || (usual.tabs && !has_spaces));
+    i.tab_width = rules.tab_width.value_or(usual.tab_width);
+    i.width = rules.indent.value_or(i.tabs ? i.tab_width : usual.width);
     if (must_tab) i.width = i.tab_width;   // a tab for each step, never half of one in spaces
     return i;
+}
+
+Indent usual_indent(const std::optional<std::string>& chosen) {
+    if (chosen == "tab") return {true, 4, 4};
+    if (chosen && chosen->size() == 1 && chosen->front() >= '1' && chosen->front() <= '8') return {false, chosen->front() - '0', 4};
+    return {};
 }
 
 std::string indent_name(const Indent& i) {

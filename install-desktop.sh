@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
 # install-desktop.sh -- make Naomi findable by GNOME: the .desktop entry (app
-# grid, "Open With" for text and code) and the icons. Run by install.sh; alone,
+# grid, "Open With" for text and code), the icons, and the kind of file that
+# NAME.naomi is, so that a double click opens the project. Run by install.sh; alone,
 # it points at the build tree's binary. All under ~/.local/share; no root.
 # `--uninstall` takes it out.
 # `--default` also makes Naomi what opens text and code, for you alone. Web
@@ -16,14 +17,16 @@ APPS="$DATA/applications"
 ICONS="$DATA/icons/hicolor/scalable/apps"
 SMALL="$DATA/icons/hicolor/16x16/apps"
 SYMBOLIC="$DATA/icons/hicolor/symbolic/apps"
+KINDS="$DATA/mime"
 
 refresh() {
+    if command -v update-mime-database >/dev/null && [ -d "$KINDS/packages" ]; then update-mime-database "$KINDS" || true; fi
     if command -v update-desktop-database >/dev/null; then update-desktop-database "$APPS" || true; fi
     if command -v gtk4-update-icon-cache >/dev/null; then gtk4-update-icon-cache -qtf "$DATA/icons/hicolor" || true; fi
 }
 
 if [ "${1:-}" = "--uninstall" ]; then
-    rm -f "$APPS/$APP_ID.desktop" "$ICONS/$APP_ID.svg" "$SMALL/$APP_ID.svg" "$SYMBOLIC/$APP_ID-symbolic.svg"
+    rm -f "$APPS/$APP_ID.desktop" "$ICONS/$APP_ID.svg" "$SMALL/$APP_ID.svg" "$SYMBOLIC/$APP_ID-symbolic.svg" "$KINDS/packages/$APP_ID.xml"
     refresh
     echo "Removed Naomi's desktop entry and icons."
     exit 0
@@ -35,11 +38,12 @@ if [ ! -x "$APP_EXEC" ]; then
     exit 1
 fi
 
-mkdir -p "$APPS" "$ICONS" "$SMALL" "$SYMBOLIC"
+mkdir -p "$APPS" "$ICONS" "$SMALL" "$SYMBOLIC" "$KINDS/packages"
 sed "s|@EXEC@|$APP_EXEC|g" "data/$APP_ID.desktop.in" > "$APPS/$APP_ID.desktop"
 cp "data/$APP_ID.svg" "$ICONS/$APP_ID.svg"
 cp "data/$APP_ID-16.svg" "$SMALL/$APP_ID.svg"   # drawn plainer: the border would blur
 cp resources/icons/scalable/apps/naomi-logo-symbolic.svg "$SYMBOLIC/$APP_ID-symbolic.svg"
+cp "data/$APP_ID.xml" "$KINDS/packages/$APP_ID.xml"
 refresh
 
 echo "Installed:"

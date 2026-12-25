@@ -44,7 +44,8 @@ void Shell::say(const std::string& message) {  // helper
 }
 
 void Shell::update_title() {  // helper
-    set_title(core::window_title("Naomi", m_tab ? m_tab->doc : core::DocState{}));
+    const std::string app = m_project_file.empty() ? "Naomi" : core::project_title(m_project_file) + " — Naomi";
+    set_title(core::window_title(app, m_tab ? m_tab->doc : core::DocState{}));
 }
 
 void Shell::update_status() {  // helper
@@ -122,19 +123,10 @@ std::string Shell::chosen_palette() const {  // helper
     return m_settings.get(core::choices::kPalette).value_or(core::shipped_palettes().front().id);
 }
 
-void Shell::load_settings() {  // helper
+std::string Shell::load_settings() {  // helper
     std::string why;
-    const bool ok = m_settings.load(settings_file(), why);
-    wear_font();
     m_palettes.start();
-    m_palettes.wear(chosen_palette());
-    paint_palettes();
-    paint_choices();
-    paint_format();
-    m_act_show_all->change_state(show_all());
-    m_act_check->change_state(checks_typing());
-    m_tree.show_all(show_all());
-    if (!ok) say("Settings: " + why);
+    return m_settings.load(settings_file(), why) ? "" : "Settings: " + why;
 }
 
 void Shell::paint_palettes() {  // helper: the submenu
@@ -171,6 +163,10 @@ void Shell::paint_settings() {  // helper
     s.show_all = show_all();
     s.check_typing = checks_typing();
     s.offer_typing = offers_typing();
+    s.indent = m_settings.get(core::choices::kIndent);
+    s.project = m_project_file.empty() ? "" : core::project_title(m_project_file);
+    s.file = with_tilde(m_project_file.empty() ? settings_file() : m_project_file);
+    s.build = m_settings.get(core::choices::kBuild).value_or("");
     for (const auto& f : core::formatters()) s.on_save.push_back(core::on_save_switch(f, m_settings.get(core::on_save_key(f))));
     m_settings_window->paint(s);
 }

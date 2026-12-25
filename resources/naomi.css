@@ -183,6 +183,7 @@ window.look .notice button.small { padding: 0 12px; min-height: 24px; }
 /* The settings. */
 window.look .settings { padding: 6px 24px 20px 24px; }
 window.look .settings .card { background-color: alpha(@ground_text, 0.07); border-radius: 14px; padding: 4px 16px; border: none; box-shadow: none; }
+window.look .settings .whose { background-color: alpha(@ground_text, 0.12); border-radius: 10px; padding: 10px 14px; margin-top: 10px; }
 window.look .settings .setting { min-height: 46px; }
 window.look .settings button.text-button, window.look .settings dropdown > button, window.look .settings fontbutton button {
   color: @ground_text; background-image: none; background-color: alpha(@ground_text, 0.10); box-shadow: none; border: none; border-radius: 9px;

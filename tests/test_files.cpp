@@ -88,8 +88,11 @@ void test_files() {
     const fs::path root = fs::temp_directory_path() / ("naomi_selftest_files_" + std::to_string(::getpid()));
 
     // THE GATE: every choice is one step, through the door, and comes back.
-    for (const auto& v : choices::verbs()) {
+    // Twice: into your own settings, and into an open project's.
+    for (const bool in_project : {false, true}) for (const auto& v : choices::verbs()) {
+        if (v.only_in_project && !in_project) continue;
         Bench b(root);
+        if (in_project) b.settings.open_own({{"palette", "sky"}});
         spill(root / "debug.json", "{\"watches\":{\"" + b.w.string() + "\":[\"old\"]}}");
         b.plan.load((root / "debug.json").string());
         const auto now = [&] {
@@ -101,6 +104,8 @@ void test_files() {
             all["(all)"] = b.settings.get(choices::kShowAll).value_or("");
             all["(typing)"] = b.settings.get(choices::kCheckTyping).value_or("");
             all["(offers)"] = b.settings.get(choices::kOfferTyping).value_or("");
+            all["(indent)"] = b.settings.get(choices::kIndent).value_or("");
+            all["(build)"] = b.settings.get(choices::kBuild).value_or("");
             all["(breakpoints)"] = b.plan.at(b.at("a.txt"), 1).empty() ? "" : "one";
             all["(run line)"] = b.plan.run_line(b.w.string());
             all["(language)"] = b.languages.of(b.at("a.txt")).value_or("");

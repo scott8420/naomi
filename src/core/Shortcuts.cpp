@@ -187,6 +187,10 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         // ── Preview ───────────────────────────────────────────────────────────
         {"Preview", "win.show-preview", {"<Ctrl><Shift>v"}, "", "Show or hide the page beside the text (Markdown, HTML, SVG)"},
 
+        // ── Project ───────────────────────────────────────────────────────────
+        {"Project", "win.new-project",  {"<Ctrl><Shift>n"}, "", "New project: its folder, then where to keep its file"},
+        {"Project", "win.open-project", {"<Ctrl><Alt>o"},   "", "Open a project"},
+
         // ── Tabs ──────────────────────────────────────────────────────────────
         {"Tabs", "win.next-tab", {"<Ctrl>Tab", "<Ctrl>Page_Down"}, "", "Next tab"},
         {"Tabs", "win.prev-tab", {"<Ctrl><Shift>Tab", "<Ctrl>Page_Up"}, "", "Previous tab"},

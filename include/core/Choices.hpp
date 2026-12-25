@@ -14,7 +14,7 @@
 
 // ─────────────────────────────────────────────────────────────────────────────
 // core/Choices -- everything the app does that isn't typing, behind one undo
-// journal: settings (the palette, the font, what is formatted on save), files (new, rename, duplicate, Trash), what
+// journal: settings (the palette, the font, what is formatted on save; yours, or the open project's), files (new, rename, duplicate, Trash), what
 // is in them (replace in the folder, renaming in the code), the language one is coloured as, and the breakpoints. One Ctrl+Z walks back through them all, in
 // the order they happened.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -58,6 +58,8 @@ inline constexpr const char* kPalette = "palette";
 inline constexpr const char* kFont    = "font";       // "JetBrains Mono 12"; nothing: the desktop's own, at 11
 inline constexpr const char* kShowAll = "show_all";   // "yes": the tree shows build and .git too
 inline constexpr const char* kCheckTyping = "check_typing";   // "no": errors aren't marked while typing
+inline constexpr const char* kIndent  = "indent";     // "2", "tab": where neither the file nor an .editorconfig says; nothing: 4 spaces
+inline constexpr const char* kBuild   = "build";      // a project's: what Build runs, as typed; nothing: its build.sh
 inline constexpr const char* kOfferTyping = "offer_typing";   // "no": names are offered only on Ctrl+Space
 
 bool palette(Choices& j, Desk& d, const std::string& id, const std::string& title);
@@ -65,6 +67,8 @@ bool font(Choices& j, Desk& d, const std::optional<std::string>& name);
 bool show_all(Choices& j, Desk& d, bool on);
 bool check_typing(Choices& j, Desk& d, bool on);
 bool offer_typing(Choices& j, Desk& d, bool on);
+bool indent(Choices& j, Desk& d, const std::optional<std::string>& how);
+bool build_line(Choices& j, Desk& d, const std::string& line);      // only while a project is open
 bool format_on_save(Choices& j, Desk& d, const Formatter& f, bool on);
 // `file`: its path, or a tab's name for itself. `id` nothing: whatever its name says.
 bool language(Choices& j, Desk& d, const std::string& file, const std::optional<std::string>& id, const std::string& title);
@@ -92,6 +96,7 @@ bool rename_symbol(Choices& j, Desk& d, const std::string& was, const std::strin
 struct Verb {
     std::string name;
     std::function<void(Choices&, Desk&, const std::string& folder)> run;
+    bool only_in_project = false;
 };
 const std::vector<Verb>& verbs();
 }  // namespace choices

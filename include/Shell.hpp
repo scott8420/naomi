@@ -20,6 +20,7 @@
 #include "core/Dap.hpp"
 #include "core/DebugPlan.hpp"
 #include "core/OpenTarget.hpp"
+#include "core/ProjectFile.hpp"
 #include "core/Session.hpp"
 #include "core/Trail.hpp"
 #include "core/Unsaved.hpp"
@@ -54,6 +55,7 @@
 //   file      src/Shell_files.cpp     opening, saving, asking
 //   tab       src/Shell_tabs.cpp      the tab strip, and the session
 //   folder    src/Shell_folder.cpp    the tree's verbs, quick open
+//   project   src/Shell_project.cpp   name.naomi: new, open, save, close; whose the settings are
 //   edit      src/Shell_edit.cpp      comment, duplicate, go to line, the language, .editorconfig, zoom
 //   find      src/Shell_find.cpp      the find bar, the search panel, replacing
 //   build     src/Shell_build.cpp     the project's scripts, their errors, the space below the text
@@ -83,6 +85,8 @@
 //   "What is a match?"                     core/Search, for the file and the folder
 //   "Which tool formats this?"           core/Formatters; run by core/Proc
 //   "What makes a folder a project?"       core/Project; the tree shows it: FolderPane
+//   "What is in a name.naomi?"             core/ProjectFile
+//   "Whose setting is that?"               core/Settings: the open project's, then yours
 //   "What does Build run?"                 core/Project; run by BuildPane
 //   "What is an error in its output?"      core/BuildLog
 //   "What marks an error while I type?"    core/Lsp, kept by LanguageHelp; on_help_news; which program: core/Servers
@@ -176,6 +180,7 @@ private:
     void write_to(const TabPtr& tab, const std::string& path, Then then, bool overwrite,
                   const std::string& said = "Saved");            // file: `then` only if saved. save_to is the way in
     void save_as_then(const TabPtr& tab, Then then);             // file
+    void ask_unsaved_then(Then then);                            // file: one question about them all; `then` unless it is Cancel
     void save_all_then(Then then);                               // file: each unsaved one in turn; stops at the first that isn't
     void confirm_close(const TabPtr& tab, Then then);            // file: "Save changes?"
     // file: `answer` gets the button's index; Esc is button 0, always Cancel.
@@ -198,14 +203,18 @@ private:
     std::vector<TabPtr> unsaved() const;                         // tab
     void paint_tabs();                                           // tab: names, dots; the welcome page when there are none
     void focus_text();                                           // tab: or the welcome page
-    void load_session();                                         // tab
+    void load_session(std::string trouble);                      // tab: and what to say when it is back
+    int  put_tabs(const std::vector<core::Session::Tab>& tabs, int active, std::vector<std::string>& gone);   // tab: asleep, in an empty strip; which one to show
+    std::vector<core::Session::Tab> tabs_now(int& active) const; // tab
     void save_session();                                         // tab: now
     void session_changed();                                      // tab: in a moment
 
     // ── the folder ─────────────────────────────────────────────────────────
     void on_open_folder();                                       // folder
     void on_close_folder();                                      // folder
-    void open_folder(const std::string& path);                   // folder
+    void open_folder(const std::string& path);                   // folder: another project's or none, so the open one is closed first
+    void show_folder(const std::string& path, const std::vector<std::string>& expanded = {});   // folder
+    void shut_folder();                                          // folder: an empty tree stays
     void show_tree(bool shown);                                  // folder
     void on_focus_tree();                                        // folder
     void on_paper(const core::Paper& paper);                     // folder: HANDOFF, RULES, ARC, rendered
@@ -213,6 +222,24 @@ private:
     void on_file_moved(const std::string& from, const std::string& to);         // folder: tabs and recents follow
     void after_file_verb(bool kept);                             // folder: say what went wrong
     bool show_all() const;                                       // folder: build and .git too
+
+    // ── projects ───────────────────────────────────────────────────────────
+    void on_new_project();                                       // project: which folder, then which file
+    void on_open_project();                                      // project
+    void on_save_project();                                      // project: a folder without one gets one
+    void on_close_project();                                     // project
+    void open_project(const std::string& file);                  // project: in place of what is open
+    void enter_project(const std::string& file, const core::ProjectFile& p);   // project
+    void make_project(const std::string& folder);                // project: asks where to keep it
+    void leave_then(Then then);                                  // project: all tabs shut, their text asked about; `then` unless it is Cancel
+    core::ProjectFile project_now() const;                       // project
+    bool save_project(std::string& why);                         // project
+    void keep_project();                                         // project: at quitting; a file that is gone stays gone
+    void project_saved(const std::string& path);                 // project: it was edited here, as text
+    void ask_folder(const std::string& title, const std::string& start, std::function<void(const std::string&)> then);   // project
+    void wear_settings();                                        // project: all of them, whoever's they are
+    void on_setting(const std::string& id);                      // project: one was chosen, undone or redone
+    void paint_project();                                        // project: what can be done, the title
 
     // ── editing ────────────────────────────────────────────────────────────
     bool in_the_text();                                          // edit: says so if not
@@ -403,7 +430,7 @@ private:
     void note_recent(const std::string& path);                   // helper
     void paint_recents();                                        // helper: the submenu and the welcome page
     std::string recents_file() const;                            // helper
-    void load_settings();                                        // helper: and wear the chosen palette
+    std::string load_settings();                                 // helper: what is wrong with them, or ""
     std::string chosen_palette() const;                          // helper: its id
     void paint_palettes();                                       // helper: the submenu
     void paint_settings();                                       // helper: the window, if there is one
@@ -472,6 +499,8 @@ private:
 
     std::shared_ptr<const core::Finder> m_finder;   // what the bar last looked for
     core::Project       m_project;               // of the open folder
+    std::string         m_project_file;          // name.naomi; "" = no project is open
+    bool                m_tree_blank = false;    // the tree is there, though no folder is
     std::map<std::string, std::string> m_built;  // path -> the text that was built, of the files opened since
 
     struct Debugging {
@@ -557,7 +586,7 @@ private:
     Glib::RefPtr<Gio::Menu>         m_choice_menu;
     Glib::RefPtr<Gio::SimpleAction> m_recents_clear, m_act_undo, m_act_redo;
     Glib::RefPtr<Gio::SimpleAction> m_act_palette, m_act_undo_choice, m_act_redo_choice;
-    Glib::RefPtr<Gio::SimpleAction> m_act_tree, m_act_show_all, m_act_reopen;
+    Glib::RefPtr<Gio::SimpleAction> m_act_tree, m_act_show_all, m_act_reopen, m_act_save_project, m_act_close_project;
     Glib::RefPtr<Gio::SimpleAction> m_act_preview, m_act_preview_web, m_act_info, m_act_check;
 
     std::vector<std::pair<const core::Formatter*, Glib::RefPtr<Gio::SimpleAction>>> m_act_format;   // on save, by language

@@ -2,26 +2,32 @@
 #include "core/Servers.hpp"
 #include "Registry.hpp"
 
+#include <gtkmm/eventcontrollerfocus.h>
 #include <gtkmm/eventcontrollerkey.h>
 #include <gtkmm/filter.h>
 #include <gtkmm/fontdialog.h>
 #include <gtkmm/headerbar.h>
 
 #include <algorithm>
+#include <iterator>
+#include <utility>
 
 namespace naomi {
 
 namespace {
 constexpr const char* kStandard = "Monospace 11";   // what naomi.css says
+constexpr std::pair<const char*, const char*> kIndents[] = {{"4", "4 spaces"}, {"2", "2 spaces"}, {"3", "3 spaces"}, {"8", "8 spaces"}, {"tab", "Tabs"}};   // the standard first
 }
 
-SettingsWindow::SettingsWindow(Gtk::Window& parent, const std::string& file)
+SettingsWindow::SettingsWindow(Gtk::Window& parent)
     : m_names(Gtk::StringList::create({})),
       m_palette("shell.settings.palette"),
       m_font_back("shell.settings.font_back", "Standard"),
       m_show_all("shell.settings.show_all"),
       m_check_typing("shell.settings.check_typing"),
-      m_offer_typing("shell.settings.offer_typing") {
+      m_offer_typing("shell.settings.offer_typing"),
+      m_indent("shell.settings.indent"),
+      m_build("shell.settings.build") {
     set_name("shell.settings");
     add_css_class("look");
     registry::add("shell.settings", this);
@@ -33,8 +39,23 @@ SettingsWindow::SettingsWindow(Gtk::Window& parent, const std::string& file)
     set_titlebar(*header);
 
     m_page.add_css_class("settings");
+    m_whose.add_css_class("whose");
+    m_whose.set_wrap(true);
+    m_whose.set_xalign(0.0f);
+    m_page.append(m_whose);
 
-    auto& look = card("LOOK");
+    m_page.append(m_project);
+    auto& project = card("PROJECT", m_project);
+    m_build.set_placeholder_text("./build.sh");
+    m_build.set_width_chars(24);
+    row(project, "Build command", "What Ctrl+Shift+B runs in the project's code folder. Empty: its build.sh", m_build);
+    const auto build = [this] { if (!m_painting && build_chosen) build_chosen(m_build.get_text()); };
+    m_build.signal_activate().connect(build);
+    auto left = Gtk::EventControllerFocus::create();
+    left->signal_leave().connect(build);
+    m_build.add_controller(left);
+
+    auto& look = card("LOOK", m_page);
     m_palette.set_model(m_names);
     m_palette.set_size_request(200, -1);
     row(look, "Palette", "Colours the window, the code and the preview", m_palette);
@@ -66,13 +87,13 @@ SettingsWindow::SettingsWindow(Gtk::Window& parent, const std::string& file)
     fonts->append(*m_font);
     row(look, "Font", "For the code", *fonts);
 
-    auto& folder = card("FOLDER");
+    auto& folder = card("FOLDER", m_page);
     row(folder, "Show build folders", "build, .git and the like, in the tree and when searching", m_show_all);
     m_show_all.property_active().signal_changed().connect([this] {
         if (!m_painting && show_all_chosen) show_all_chosen(m_show_all.get_active());
     });
 
-    auto& typing = card("WHILE TYPING");
+    auto& typing = card("WHILE TYPING", m_page);
     row(typing, "Mark errors", "In " + core::known_languages() + ", with programs that also find definitions and uses", m_check_typing);
     m_check_typing.property_active().signal_changed().connect([this] {
         if (!m_painting && check_typing_chosen) check_typing_chosen(m_check_typing.get_active());
@@ -82,7 +103,17 @@ SettingsWindow::SettingsWindow(Gtk::Window& parent, const std::string& file)
         if (!m_painting && offer_typing_chosen) offer_typing_chosen(m_offer_typing.get_active());
     });
 
-    auto& format = card("FORMAT ON SAVE");
+    std::vector<Glib::ustring> ways;
+    for (const auto& [_, title] : kIndents) ways.push_back(title);
+    m_indent.set_model(Gtk::StringList::create(ways));
+    row(typing, "Indent with", "In a file that doesn't show it yet. An .editorconfig comes first", m_indent);
+    m_indent.property_selected().signal_changed().connect([this] {
+        const auto n = m_indent.get_selected();
+        if (!m_painting && n < std::size(kIndents) && indent_chosen)
+            indent_chosen(n == 0 ? std::nullopt : std::optional<std::string>(kIndents[n].first));
+    });
+
+    auto& format = card("FORMAT ON SAVE", m_page);
     for (const auto& f : core::formatters()) {
         auto one = std::make_unique<widgets::Switch>("shell.settings.on_save." + f.id);
         auto* s = one.get();
@@ -93,13 +124,13 @@ SettingsWindow::SettingsWindow(Gtk::Window& parent, const std::string& file)
         m_on_save.push_back(std::move(one));
     }
 
-    auto* where = Gtk::make_managed<Gtk::Label>("Ctrl+Z here takes a change back. Kept in " + file);
-    where->add_css_class("dim");
-    where->add_css_class("caption");
-    where->set_wrap(true);
-    where->set_xalign(0.0f);
-    where->set_margin_top(12);
-    m_page.append(*where);
+    m_where.add_css_class("dim");
+    m_where.add_css_class("caption");
+    m_where.set_wrap(true);
+    m_where.set_wrap_mode(Pango::WrapMode::WORD_CHAR);
+    m_where.set_xalign(0.0f);
+    m_where.set_margin_top(12);
+    m_page.append(m_where);
 
     auto* scroll = Gtk::make_managed<Gtk::ScrolledWindow>();
     scroll->set_policy(Gtk::PolicyType::NEVER, Gtk::PolicyType::AUTOMATIC);
@@ -122,15 +153,15 @@ SettingsWindow::SettingsWindow(Gtk::Window& parent, const std::string& file)
 
 SettingsWindow::~SettingsWindow() { registry::remove(this); }
 
-Gtk::Box& SettingsWindow::card(const std::string& title) {
+Gtk::Box& SettingsWindow::card(const std::string& title, Gtk::Box& page) {
     auto* heading = Gtk::make_managed<Gtk::Label>(title);
     heading->add_css_class("section");
     heading->set_xalign(0.0f);
     heading->set_margin_top(14);
-    m_page.append(*heading);
+    page.append(*heading);
     auto* box = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::VERTICAL);
     box->add_css_class("card");
-    m_page.append(*box);
+    page.append(*box);
     return *box;
 }
 
@@ -174,6 +205,15 @@ void SettingsWindow::paint(const State& s) {
     m_check_typing.set_active(s.check_typing);
     m_offer_typing.set_active(s.offer_typing);
     m_offer_typing.set_sensitive(s.check_typing);   // one program does both
+    std::size_t way = 0;
+    for (std::size_t i = 0; i < std::size(kIndents); ++i) if (s.indent == kIndents[i].first) way = i;
+    m_indent.set_selected(static_cast<guint>(way));
+    set_title(s.project.empty() ? "Settings" : "Settings of “" + s.project + "”");
+    m_whose.set_text("The project “" + s.project + "” is open, so what you change here is for it alone. It keeps only what differs from your own settings.");
+    m_whose.set_visible(!s.project.empty());
+    m_project.set_visible(!s.project.empty());
+    if (std::string(m_build.get_text()) != s.build) m_build.set_text(s.build);
+    m_where.set_text("Ctrl+Z here takes a change back. Kept in " + s.file);
     for (std::size_t i = 0; i < m_on_save.size() && i < s.on_save.size(); ++i) m_on_save[i]->set_active(s.on_save[i]);
     m_painting = false;
 }

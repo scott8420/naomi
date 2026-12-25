@@ -1,4 +1,5 @@
 #include "core/Choices.hpp"
+#include "core/EditorConfig.hpp"   // usual_indent
 
 #include <algorithm>
 #include <filesystem>
@@ -10,6 +11,12 @@ std::string quoted(const std::string& path) { return "“" + std::filesystem::pa
 
 bool place(Choices& j, Desk& d, const std::string& label, const Files::Id& id, const std::optional<std::string>& to) {
     return j.run(label, {id}, [&] { d.put(id, to); });
+}
+
+// Yours, or the project's if one is open.
+bool choose(Choices& j, Desk& d, const std::string& label, const std::string& id, const std::optional<std::string>& to) {
+    const auto key = d.settings.key(id);
+    return j.run(label, {key}, [&] { d.put(key, d.settings.picture(id, to)); });
 }
 
 std::string brief(const std::string& s) {   // it goes in a menu
@@ -26,32 +33,40 @@ std::vector<Contents::Id> records(Desk& d, std::vector<FileEdits>&& files) {
 }  // namespace
 
 bool palette(Choices& j, Desk& d, const std::string& id, const std::string& title) {
-    return j.run("Palette “" + title + "”", {kPalette}, [&] { d.put(kPalette, id); });
+    return choose(j, d, "Palette “" + title + "”", kPalette, id);
 }
 
 bool font(Choices& j, Desk& d, const std::optional<std::string>& name) {
-    return j.run(name ? "Font “" + *name + "”" : "Standard Font", {kFont}, [&] { d.put(kFont, name); });
+    return choose(j, d, name ? "Font “" + *name + "”" : "Standard Font", kFont, name);
 }
 
 bool show_all(Choices& j, Desk& d, bool on) {
-    return j.run(on ? "Show Build Folders" : "Hide Build Folders", {kShowAll},
-                 [&] { d.put(kShowAll, on ? std::optional<std::string>("yes") : std::nullopt); });
+    return choose(j, d, on ? "Show Build Folders" : "Hide Build Folders", kShowAll, on ? std::optional<std::string>("yes") : std::nullopt);
 }
 
 bool check_typing(Choices& j, Desk& d, bool on) {
-    return j.run(on ? "Mark Errors While Typing" : "Don't Mark Errors While Typing", {kCheckTyping},
-                 [&] { d.put(kCheckTyping, on ? std::nullopt : std::optional<std::string>("no")); });
+    return choose(j, d, on ? "Mark Errors While Typing" : "Don't Mark Errors While Typing", kCheckTyping,
+                  on ? std::nullopt : std::optional<std::string>("no"));
 }
 
 bool offer_typing(Choices& j, Desk& d, bool on) {
-    return j.run(on ? "Suggest Names While Typing" : "Don't Suggest Names While Typing", {kOfferTyping},
-                 [&] { d.put(kOfferTyping, on ? std::nullopt : std::optional<std::string>("no")); });
+    return choose(j, d, on ? "Suggest Names While Typing" : "Don't Suggest Names While Typing", kOfferTyping,
+                  on ? std::nullopt : std::optional<std::string>("no"));
+}
+
+bool indent(Choices& j, Desk& d, const std::optional<std::string>& how) {
+    const auto i = usual_indent(how);
+    return choose(j, d, "Indent with " + indent_name(i), kIndent, how);
+}
+
+bool build_line(Choices& j, Desk& d, const std::string& line) {
+    if (!d.settings.has_own()) return false;
+    return choose(j, d, line.empty() ? "Build with build.sh" : "Build with " + brief(line), kBuild, line.empty() ? std::nullopt : std::optional(line));
 }
 
 bool format_on_save(Choices& j, Desk& d, const Formatter& f, bool on) {
-    return j.run(std::string(on ? "Format" : "Don't Format") + " on Save: " + f.title, {on_save_key(f)}, [&] {
-        d.put(on_save_key(f), on == f.on_save ? std::nullopt : std::optional<std::string>(on ? "yes" : "no"));
-    });
+    return choose(j, d, std::string(on ? "Format" : "Don't Format") + " on Save: " + f.title, on_save_key(f),
+                  on == f.on_save ? std::nullopt : std::optional<std::string>(on ? "yes" : "no"));
 }
 
 bool language(Choices& j, Desk& d, const std::string& file, const std::optional<std::string>& id, const std::string& title) {
@@ -137,6 +152,8 @@ const std::vector<Verb>& verbs() {
         {"show-all",   [](Choices& j, Desk& d, const std::string&)   { show_all(j, d, true); }},
         {"check-typing", [](Choices& j, Desk& d, const std::string&) { check_typing(j, d, false); }},
         {"offer-typing", [](Choices& j, Desk& d, const std::string&) { offer_typing(j, d, false); }},
+        {"indent",     [](Choices& j, Desk& d, const std::string&)   { indent(j, d, "2"); }},
+        {"build-line", [](Choices& j, Desk& d, const std::string&)   { build_line(j, d, "make -j4"); }, true},
         {"format-on-save", [](Choices& j, Desk& d, const std::string&) { format_on_save(j, d, formatters().front(), false); }},
         {"language",   [](Choices& j, Desk& d, const std::string& f) { language(j, d, f + "/a.txt", "python", "Python"); }},
         {"breakpoint", [](Choices& j, Desk& d, const std::string& f) { breakpoint(j, d, f + "/a.txt", 1); }},

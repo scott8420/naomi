@@ -32,16 +32,19 @@ public:
     void set_recents(const std::vector<std::string>& paths, const std::vector<std::string>& labels);
     void focus_first();   // the keyboard on New
 
-    std::function<void()>                   on_new, on_open, on_open_folder;
+    std::function<void()>                   on_new, on_open, on_open_folder, on_new_project, on_open_project;
     std::function<void(const std::string&)> on_recent;
 
 private:
+    widgets::ScrolledWindow m_scroller;
     widgets::Box    m_column;
     widgets::Label  m_recent_title;
     widgets::Box    m_recent_list;
     widgets::Button m_new;
     widgets::Button m_open;
     widgets::Button m_open_folder;
+    widgets::Button m_new_project;
+    widgets::Button m_open_project;
 };
 
 }  // namespace naomi

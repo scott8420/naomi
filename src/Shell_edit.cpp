@@ -65,13 +65,14 @@ void Shell::close_go() {  // edit
 // ── The language ───────────────────────────────────────────────────────────
 
 void Shell::dress(Tab& tab) {  // edit: once its text is there, and whenever its name changes
-    tab.pane.set_rules(core::editor_rules(tab.doc.path));
+    tab.pane.set_rules(core::editor_rules(tab.doc.path), core::usual_indent(m_settings.get(core::choices::kIndent)));
     tab.pane.set_language_for(tab.doc.path, m_languages.of(known_as(tab)).value_or(""));
     paint_stops(tab);
 }
 
-void Shell::check_rules() {  // edit: an .editorconfig may have been written
-    for (const auto& t : m_tabs) if (!t->asleep) t->pane.set_rules(core::editor_rules(t->doc.path));
+void Shell::check_rules() {  // edit: an .editorconfig may have been written, or the settings say otherwise
+    const auto usual = core::usual_indent(m_settings.get(core::choices::kIndent));
+    for (const auto& t : m_tabs) if (!t->asleep) t->pane.set_rules(core::editor_rules(t->doc.path), usual);
     if (m_tab) update_status();
     info_soon();
 }

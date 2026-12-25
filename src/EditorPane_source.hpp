@@ -104,6 +104,8 @@ struct EditorPane::Source {
     std::string chosen;                 // the language given by hand
     core::EditorRules rules;
     bool             has_tabs = false;  // the text came indented with them
+    bool             has_spaces = false;   // or with those
+    core::Indent     usual;
     core::Indent     indent;
     double           turned = 0;        // Ctrl and the wheel, not yet a whole step
 

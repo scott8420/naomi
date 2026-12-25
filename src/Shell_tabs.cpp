@@ -190,27 +190,14 @@ void Shell::focus_text() {  // tab: or the welcome page
 
 // ── The session ────────────────────────────────────────────────────────────
 
-void Shell::load_session() {  // tab
-    const auto s = core::load_session(session_file());
-    m_restoring = true;
-    m_window = s;
-    wear_font();
-    set_default_size(s.width, s.height);
-    if (s.maximized) maximize();
-    m_paned.set_position(s.tree_width);
-
+int Shell::put_tabs(const std::vector<core::Session::Tab>& tabs, int active, std::vector<std::string>& gone) {  // tab
     std::error_code ec;
-    std::vector<std::string> gone;
-    if (!s.folder.empty()) {
-        if (fs::is_directory(s.folder, ec)) m_tree.open(s.folder, s.expanded);
-        else gone.push_back(s.folder);
-    }
-    int active = -1;
-    for (std::size_t i = 0; i < s.tabs.size(); ++i) {
-        const auto& t = s.tabs[i];
+    int front = -1;
+    for (std::size_t i = 0; i < tabs.size(); ++i) {
+        const auto& t = tabs[i];
         if (!fs::exists(t.path, ec)) { gone.push_back(t.path); continue; }
         if (tab_of(t.path)) continue;
-        if (static_cast<int>(i) <= s.active) active = static_cast<int>(m_tabs.size());   // it, or the last before it
+        if (static_cast<int>(i) <= active) front = static_cast<int>(m_tabs.size());   // it, or the last before it
         auto tab = std::make_shared<Tab>();
         tab->doc.path = t.path;
         tab->asleep = true;
@@ -220,14 +207,62 @@ void Shell::load_session() {  // tab
         add_tab(tab);
     }
     paint_tabs();
+    return front;
+}
+
+std::vector<core::Session::Tab> Shell::tabs_now(int& active) const {  // tab
+    std::vector<core::Session::Tab> out;
+    active = -1;
+    for (const auto& t : m_tabs) {
+        if (t->doc.path.empty()) continue;
+        if (t == m_tab) active = static_cast<int>(out.size());
+        out.push_back({t->doc.path, t->line(), t->column(), t->reading});
+    }
+    return out;
+}
+
+void Shell::load_session(std::string trouble) {  // tab
+    auto s = core::load_session(session_file());
+    m_restoring = true;
+    m_window = s;
+    std::error_code ec;
+    if (!s.project.empty()) {
+        core::ProjectFile p;
+        std::string why;
+        if (core::load_project_file(s.project, p, why)) {
+            m_project_file = s.project;
+            m_settings.open_own(p.settings);
+            const auto folder = fs::canonical(p.folder, ec);
+            if (!ec && folder.string() != s.folder) {   // it was written there since: what the file says, then
+                s.folder = folder.string();
+                s.expanded = p.expanded;
+                s.tabs = p.tabs;
+                s.active = p.active;
+            }
+        } else trouble = "The project “" + core::project_title(s.project) + "” could not be opened, so your own settings are in use. " + why;
+    }
+    wear_settings();   // before the tabs: they are born wearing the palette
+    set_default_size(s.width, s.height);
+    if (s.maximized) maximize();
+    m_paned.set_position(s.tree_width);
+
+    std::vector<std::string> gone;
+    if (!s.folder.empty()) {
+        if (fs::is_directory(s.folder, ec)) m_tree.open(s.folder, s.expanded);
+        else gone.push_back(s.folder);
+    }
+    const int active = put_tabs(s.tabs, s.active, gone);
+    m_tree_blank = s.tree_blank;
     show_tree(s.tree_shown);
     m_preview_on = s.preview_shown;
     m_restoring = false;
+    paint_project();
     if (s.info_shown) show_info(true);
 
     if (!m_tabs.empty()) show_tab(m_tabs[static_cast<std::size_t>(std::max(active, 0))]);
     else { on_shown(0); focus_text(); }
-    if (!gone.empty())
+    if (!trouble.empty()) say(trouble);
+    else if (!gone.empty())
         say("Not there any more: “" + fs::path(gone.front()).filename().string() + "”" +
             (gone.size() > 1 ? " and " + std::to_string(gone.size() - 1) + " more" : ""));
 }
@@ -242,13 +277,9 @@ void Shell::save_session() {  // tab: now
     m_session_timer.disconnect();
     save_plan();
     core::Session s = m_window;
-    s.tabs.clear();
-    s.active = -1;
-    for (const auto& t : m_tabs) {
-        if (t->doc.path.empty()) continue;
-        if (t == m_tab) s.active = static_cast<int>(s.tabs.size());
-        s.tabs.push_back({t->doc.path, t->line(), t->column(), t->reading});
-    }
+    s.tabs = tabs_now(s.active);
+    s.project = m_project_file;
+    s.tree_blank = m_tree_blank;
     s.folder = m_tree.root();
     s.expanded = m_tree.expanded();
     m_act_tree->get_state(s.tree_shown);

@@ -76,7 +76,7 @@ void test_keys() {
             const auto has = [&a](const char* m) { return a.find(m) != std::string::npos; };
             if (!core::terminal_first(a.substr(a.rfind('>') + 1), {has("<Ctrl>"), has("<Shift>"), has("<Alt>")})) kept.insert(s.action.substr(4));
         }
-    const std::set<std::string> wanted = {"build", "show-build", "format", "save-as", "search", "search-replace", "open-folder", "focus-tree", "shortcuts",
+    const std::set<std::string> wanted = {"build", "show-build", "format", "save-as", "search", "search-replace", "open-folder", "new-project", "focus-tree", "shortcuts",
                                           "settings", "show-preview", "next-tab", "prev-tab", "reopen", "terminal", "zoom-in", "zoom-out", "zoom-reset", "language"};
     std::string odd;
     for (const auto& k : kept) if (!wanted.contains(k)) odd += " +" + k;

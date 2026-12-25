@@ -17,7 +17,7 @@ namespace {
 WelcomePage::Texts welcome_texts() {
     WelcomePage::Texts t;
     t.heading  = "Naomi";
-    t.line     = "Start a new file, or open a file or a folder.";
+    t.line     = "Start a new file, or open a file, a folder or a project.";
     t.recent   = "Recent";
     return t;
 }
@@ -107,8 +107,7 @@ void Shell::build_ui() {
     paint_recents();
     m_languages.load(languages_file());
     m_plan.load(debug_file());
-    load_settings();   // before the tabs: they are born wearing the palette
-    load_session();
+    load_session(load_settings());
     find_project();
     Glib::signal_idle().connect_once([this] { offer_unsaved(); });   // a question needs its window up
 }

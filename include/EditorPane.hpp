@@ -60,7 +60,8 @@ public:
     core::CommentMarks comment_marks() const;
 
     // What the project says about indenting (its .editorconfig), and what comes of it.
-    void set_rules(const core::EditorRules& rules);
+    // `usual`: the settings', where nobody else says.
+    void set_rules(const core::EditorRules& rules, const core::Indent& usual = {});
     core::Indent indent() const;
 
     // Mix the code's colours once, for every pane there is and every one to

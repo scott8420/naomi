@@ -1,6 +1,8 @@
 #include "Shell.hpp"
 #include "Log.hpp"
 
+#include <glibmm/miscutils.h>
+
 #include <utility>
 
 // Shell_build.cpp -- BUILDING. The project's own scripts, and going to what they
@@ -10,7 +12,7 @@
 namespace naomi {
 
 void Shell::find_project() {  // build: scripts come and go, so this is asked again each time it matters
-    m_project = core::find_project(m_tree.root());
+    m_project = core::built_with(core::find_project(m_tree.root()), m_tree.root(), m_settings.get(core::choices::kBuild).value_or(""), Glib::get_home_dir());
     m_build.set_project(m_project);
     const auto code = core::find_layout(m_tree.root()).code;
     m_terminal.set_home(code.empty() ? m_tree.root() : code);
@@ -30,7 +32,7 @@ void Shell::on_job(BuildPane::Kind kind) {  // build
     using Kind = BuildPane::Kind;
     const auto& wanted = kind == Kind::Build ? m_project.build : kind == Kind::Selftest ? m_project.selftest : m_project.install;
     if (!wanted) {
-        say(kind == Kind::Build ? "There is no build.sh in this folder" : kind == Kind::Install ? "There is no install.sh in this folder"
+        say(kind == Kind::Build ? (m_project_file.empty() ? "There is no build.sh in this folder" : "There is no build.sh in this folder. Settings (Ctrl+,) has a build command for the project") : kind == Kind::Install ? "There is no install.sh in this folder"
                                                                                                 : "This project has no selftest that Naomi knows of");
         return;
     }
@@ -90,7 +92,8 @@ void Shell::on_show_build() {  // build: the button, and Ctrl+Shift+M
     if (m_build.get_visible()) { close_build(); return; }
     find_project();
     if (!m_project.any() && !m_build.running()) {
-        say(m_tree.root().empty() ? "Open the project's folder to build it (Ctrl+Shift+O)" : "This folder has no build.sh, install.sh or selftest");
+        say(m_tree.root().empty() ? "Open the project's folder to build it (Ctrl+Shift+O)" : m_project_file.empty() ? "This folder has no build.sh, install.sh or selftest"
+                                                                                                    : "This folder has no build.sh, install.sh or selftest. Settings (Ctrl+,) has a build command for the project");
         return;
     }
     show_below(&m_build);

@@ -2,9 +2,6 @@
 #include "core/OpenTarget.hpp"
 #include "core/Recents.hpp"
 
-#include <giomm/asyncresult.h>
-#include <giomm/file.h>
-
 #include <algorithm>
 #include <filesystem>
 
@@ -17,55 +14,59 @@ namespace fs = std::filesystem;
 namespace naomi {
 
 void Shell::on_open_folder() {  // folder
-    auto dialog = Gtk::FileDialog::create();
-    dialog->set_title("Open a folder");
-    dialog->set_modal(true);
-    if (!m_tree.root().empty())
-        dialog->set_initial_folder(Gio::File::create_for_path(fs::path(m_tree.root()).parent_path().string()));
-    ++m_dialogs;
-    dialog->select_folder(*this, [this, dialog](const Glib::RefPtr<Gio::AsyncResult>& result) {
-        std::string path;
-        try {
-            if (auto file = dialog->select_folder_finish(result)) path = file->get_path();
-        } catch (const Glib::Error&) {}   // dismissed
-        --m_dialogs;
-        if (!path.empty()) open_folder(path);
-        dialog_done();
-    });
+    ask_folder("Open a folder", m_tree.root().empty() ? "" : fs::path(m_tree.root()).parent_path().string(),
+               [this](const std::string& path) { open_folder(path); });
 }
 
-void Shell::open_folder(const std::string& given) {  // folder: the tabs stay
+void Shell::open_folder(const std::string& given) {  // folder: the tabs stay, unless they are a project's
     std::error_code ec;
     const auto real = fs::canonical(given, ec);   // one folder, one name: the tabs' paths are real ones too
     const std::string path = ec ? given : real.string();
+    const auto open = [this, path] {
+        show_folder(path);
+        note_recent(path);
+    };
+    if (!m_project_file.empty() && path != m_tree.root()) leave_then(open);
+    else open();
+}
+
+void Shell::show_folder(const std::string& path, const std::vector<std::string>& expanded) {  // folder
     if (path != m_tree.root()) {
-        m_tree.open(path, {core::find_layout(path).code});   // of a project, the code is what you came for
+        m_tree.open(path, expanded.empty() ? std::vector{core::find_layout(path).code} : expanded);   // of a project, the code is what you came for
         m_search.clear();
     }
     find_project();
     show_tree(true);
     if (m_tab) m_tree.select(m_tab->doc.path);
-    note_recent(path);
+    paint_project();
     session_changed();
 }
 
-void Shell::on_close_folder() {  // folder: the tabs stay
+void Shell::on_close_folder() {  // folder: the tabs stay, unless they are a project's
+    if (!m_project_file.empty()) { on_close_project(); return; }
+    shut_folder();
+    focus_text();
+}
+
+void Shell::shut_folder() {  // folder
     m_tree.open("");
     m_search.clear();
     find_project();
     if (!m_build.running() && !m_dap && !m_terminal.get_visible()) show_below(nullptr);
-    show_tree(true);   // for the next one
-    focus_text();
-    session_changed();
+    m_tree_blank = true;   // until F9, or the next one
+    show_tree(true);
+    paint_project();
 }
 
 void Shell::show_tree(bool shown) {  // folder
     const bool any = !m_tree.root().empty();
+    m_tree_blank = m_tree_blank && shown && !any;
+    const bool there = any || m_tree_blank;
     const bool had = m_tree.get_visible() && get_focus() && get_focus()->is_ancestor(m_tree);
     m_act_tree->change_state(shown);
-    m_tree.set_visible(any && shown);
-    m_act_tree->set_enabled(any);
-    m_tree_button.set_visible(any);
+    m_tree.set_visible(there && shown);
+    m_act_tree->set_enabled(there);
+    m_tree_button.set_visible(there);
     for (const char* name : {"close-folder", "focus-tree", "show-all"})
         if (auto a = std::dynamic_pointer_cast<Gio::SimpleAction>(lookup_action(name))) a->set_enabled(any);
     if (had && !m_tree.get_visible()) focus_text();
@@ -139,6 +140,11 @@ void Shell::on_file_moved(const std::string& from, const std::string& to) {  // 
         paint_tabs();
         follow_preview();
         follow_help();
+    }
+    if (!from.empty() && !to.empty() && !m_project_file.empty()) {
+        m_project_file = core::moved_path(m_project_file, was, now);
+        paint_project();
+        paint_settings();
     }
     if (!from.empty() && !to.empty() && !m_info_of.empty()) m_info_of = core::moved_path(m_info_of, from, to);
     if (!from.empty() && !to.empty()) m_tree.moved(from, to);

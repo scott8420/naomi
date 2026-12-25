@@ -29,6 +29,10 @@ struct Project {
 // upwards as far as the top of the repository.
 Project find_project(const std::string& root);
 
+// `line`, as typed in a terminal, in place of its build.sh: in the project's code, or `root`. No
+// shell reads it. An empty one changes nothing.
+Project built_with(Project p, const std::string& root, const std::string& line, const std::string& home);
+
 Job released(Job install);                 // the same, with --release
 
 // ── A `<name>-project`: not a repository, but the folder around one ────────

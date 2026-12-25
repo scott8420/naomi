@@ -25,6 +25,8 @@ std::string quoted(const std::string& path) { return "“" + fs::path(path).file
 void Shell::open_target(const core::OpenTarget& t) {  // file
     std::error_code ec;
     if (fs::is_directory(t.path, ec)) { open_folder(t.path); return; }
+    // With a line it is a place in a text; and so is the project that is open.
+    if (t.line == 0 && core::is_project_file(t.path) && t.path != m_project_file && fs::is_regular_file(t.path, ec)) { open_project(t.path); return; }
     auto tab = tab_of(t.path);
     if (!tab) tab = open_document(t.path);
     if (!tab) return;
@@ -122,6 +124,7 @@ void Shell::write_to(const TabPtr& tab, const std::string& path, Then then, bool
             m_help.look_again();
             session_changed();
             say(said);
+            project_saved(path);
             then();
             return;
         case core::Save::ChangedOnDisk: {
@@ -174,6 +177,26 @@ void Shell::save_as_then(const TabPtr& tab, Then then) {  // file
         if (!path.empty()) save_to(tab, core::tidy_path(path), then);
         dialog_done();
     });
+}
+
+void Shell::ask_unsaved_then(Then then) {  // file
+    const auto dirty = unsaved();
+    if (dirty.empty()) { then(); return; }
+    if (dirty.size() == 1) {
+        show_tab(dirty.front());
+        confirm_close(dirty.front(), then);
+        return;
+    }
+    std::string names;
+    for (std::size_t i = 0; i < dirty.size() && i < 8; ++i) names += core::doc_display_name(dirty[i]->doc) + "\n";
+    if (dirty.size() > 8) names += "and " + std::to_string(dirty.size() - 8) + " more\n";
+    ask("Save changes to " + std::to_string(dirty.size()) + " files?",
+        names + "\nYour changes will be lost if you don't save them.", {"Cancel", "Don't Save", "Save All"},
+        [this, then, front = m_tab](int answer) {
+            if (answer == 1) then();
+            // Saving goes through the tabs; next time starts on the one you left.
+            if (answer == 2) save_all_then([this, then, front] { show_tab(front); then(); });
+        });
 }
 
 void Shell::save_all_then(Then then) {  // file

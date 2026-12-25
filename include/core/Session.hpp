@@ -18,8 +18,10 @@ struct Session {
     std::vector<Tab>         tabs;
     int                      active = -1;      // into tabs; -1 = none
     std::string              folder;           // "" = no folder open
+    std::string              project;          // the open project's file; "" = none
     std::vector<std::string> expanded;
     bool                     tree_shown = true;
+    bool                     tree_blank = false;      // it was left there, empty, when its folder was closed
     int                      tree_width = 250;
     bool                     preview_shown = false;   // for the files that have one
     int                      preview_share = 50;      // the text's part of the width, in hundredths

@@ -33,10 +33,14 @@ public:
         bool                         show_all = false;
         bool                         check_typing = true;
         bool                         offer_typing = true;
+        std::optional<std::string>   indent;
+        std::string                  project;    // its name: these are its settings; "" = they are yours
+        std::string                  file;       // where they are kept
+        std::string                  build;      // the project's build command
         std::vector<bool>            on_save;    // as core::formatters()
     };
 
-    SettingsWindow(Gtk::Window& parent, const std::string& file);
+    explicit SettingsWindow(Gtk::Window& parent);
     ~SettingsWindow() override;
     void paint(const State& s);
 
@@ -45,11 +49,13 @@ public:
     std::function<void(bool)>                                 show_all_chosen;
     std::function<void(bool)>                                 check_typing_chosen;
     std::function<void(bool)>                                 offer_typing_chosen;
+    std::function<void(const std::optional<std::string>&)>    indent_chosen;
+    std::function<void(const std::string& line)>              build_chosen;
     std::function<void(const core::Formatter&, bool)>         on_save_chosen;
     std::function<void(bool redo)>                            undo_asked;
 
 private:
-    Gtk::Box& card(const std::string& title);
+    Gtk::Box& card(const std::string& title, Gtk::Box& page);
     void row(Gtk::Box& card, const std::string& title, const std::string& below, Gtk::Widget& control);
 
     Gtk::Box                      m_page{Gtk::Orientation::VERTICAL, 6};
@@ -60,7 +66,11 @@ private:
     widgets::Switch               m_show_all;
     widgets::Switch               m_check_typing;
     widgets::Switch               m_offer_typing;
+    widgets::Named<Gtk::DropDown> m_indent;
     std::vector<std::unique_ptr<widgets::Switch>> m_on_save;
+    Gtk::Label                    m_whose, m_where;
+    Gtk::Box                      m_project{Gtk::Orientation::VERTICAL, 6};   // only while one is open
+    widgets::Entry                m_build;
 
     std::vector<core::ShelfItem>  m_shelf;
     bool                          m_painting = false;   // the controls are being set, not used

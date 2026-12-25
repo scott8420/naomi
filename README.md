@@ -30,6 +30,26 @@ is open.
 selected file: its type, size, dates and permissions, its encoding, line endings and
 counts, a picture's size, and the last commit that touched it.
 
+## Projects
+
+A project is a file, `NAME.naomi`: a folder, the settings that are this project's own, and the
+tabs you left open. Menu > Project, or the welcome page:
+
+| | |
+|---|---|
+| New Project (`Ctrl+Shift+N`) | asks for the folder it starts in, then where to keep the file |
+| Open Project (`Ctrl+Alt+O`) | brings its folder, settings and tabs, in place of what is open. So does a double click on the file, or `naomi NAME.naomi` |
+| Save Project | writes the tabs too. With only a folder open, it makes that a project |
+| Close Project | asks about unsaved text, shuts its tabs, empties the tree, and your own settings are back |
+
+While one is open, what you change in Settings (or the palette in the menu) is for that project
+alone, and is saved at once. It keeps only what differs from your own settings. Its tabs are saved
+when it is closed or Naomi quits, too. Settings also has a **build command** for it, in place of
+`build.sh`: one program and what it is given, such as `make -j4`. No shell reads it.
+
+The file is JSON. Paths in it start from where it is, so the folder can be moved with it. Click
+the open project's file in the tree to see it as text; saving it there uses it at once.
+
 ## Editing
 
 `Ctrl+/` comments the lines or takes it off, `Shift+Alt+Down` duplicates them,
@@ -41,7 +61,7 @@ language in the status line) does, and Naomi remembers it for that file.
 
 A project's `.editorconfig` is obeyed: indenting while you type; on save, spaces
 at line ends and the last newline, if it asks for them; line endings and encoding
-for new files only. Without one: 4 spaces, or tabs if the file has them.
+for new files only. Without one: tabs if the file has them, else 4 spaces, or what Settings says.
 
 ## Finding
 
@@ -142,7 +162,7 @@ of the output that names a file can be clicked too. `Ctrl+Shift+M` shows or hide
 the panel.
 
 Naomi runs the scripts of the folder you opened, or of `NAME` inside a
-`NAME-project`. They have no terminal, so one that asks for a password fails: run
+`NAME-project`. A project can have a build command of its own (Settings). They have no terminal, so one that asks for a password fails: run
 that one in the terminal.
 
 ## Debugging
@@ -214,8 +234,8 @@ keep.
 
 ## Settings
 
-`Ctrl+,` has the palette, the font, marking errors while you type, and what is formatted on save. They are kept
-in `~/.config/naomi/settings.json`.
+`Ctrl+,` has the palette, the font, how to indent, marking errors while you type, and what is formatted on save. They are kept
+in `~/.config/naomi/settings.json`; those of an open project in its file.
 
 ## About
 

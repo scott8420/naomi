@@ -234,6 +234,8 @@ void FolderPane::paint_head() {
     if (project) m_title.set_markup(Glib::Markup::escape_text(shown(project.name)) + "  <span weight=\"normal\" letter_spacing=\"0\">project</span>");
     else m_title.set_text(shown(name.empty() ? root() : name));
     m_title.set_tooltip_text(shown(root()));
+    m_new_file.set_visible(!root().empty());   // no folder: there is nowhere to make one
+    m_new_folder.set_visible(!root().empty());
     const GitLook git = git_look ? git_look(root()) : GitLook{};
     m_branch.set_text(git.branch);
     m_branch.set_visible(!git.branch.empty());

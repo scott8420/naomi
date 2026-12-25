@@ -12,6 +12,7 @@ void test_app();          // test_app.cpp         FILE:LINE, titles, recents, sh
 void test_about();        // test_about.cpp       the versions, the text for a report, the licence
 void test_palette();      // test_palette.cpp     the palette file, its scheme, the shelf
 void test_settings();     // test_settings.cpp    settings.json
+void test_project_file();   // test_projectfile.cpp  name.naomi, its settings over yours, its build command
 void test_files();        // test_files.cpp       every choice behind undo; new, rename, duplicate, Trash
 void test_folder();       // test_folder.cpp      the tree, quick open, the session
 void test_search();        // test_search.cpp      what matches; the folder; what a replace would change

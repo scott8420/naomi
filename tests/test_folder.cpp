@@ -124,6 +124,8 @@ void test_folder() {
     s.height = 600;
     s.maximized = true;
     s.zoom = 130;
+    s.project = "/a/a.naomi";
+    s.tree_blank = true;
     check("session: round trip", core::save_session(file, s, why) && core::load_session(file) == s, why);
     std::ofstream(file) << R"({"tabs": [7, {"path": ""}, {"path": "/x", "line": -4, "column": "y"}], "active": 2, "width": 1, "folder": 3})";
     const auto odd = core::load_session(file);

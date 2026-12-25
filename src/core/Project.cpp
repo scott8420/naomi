@@ -1,5 +1,8 @@
 #include "core/Project.hpp"
 
+#include "core/DebugPlan.hpp"   // parse_run_line
+#include "core/Proc.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
@@ -132,6 +135,40 @@ Project find_project(const std::string& root) {
         if (auto p = look(f); p.any()) return p;
     }
     return {};
+}
+
+Project built_with(Project p, const std::string& root, const std::string& line, const std::string& home) {
+    if (root.empty() || line.find_first_not_of(" \t") == std::string::npos) return p;
+    if (p.folder.empty()) {
+        const auto code = code_in(root);
+        p.folder = code.empty() || is_repo(root) ? root : code;
+    }
+    Job j{"Build", line, {}, "", true};
+    const auto typed = parse_run_line(line, home);
+    j.args = typed.args;
+    if (!typed.why.empty()) j.missing = "The project's build command: " + typed.why;
+    else if (j.args.empty()) j.missing = "The project's build command names no program";
+    for (const auto& a : j.args)
+        if (a == "&&" || a == "||" || a == "|" || a == ";" || a == ">" || a == "&")
+            j.missing = "The project's build command is one program: " + a + " would need a shell. Put it in a script, and name that";
+    if (j.missing.empty()) {
+        fs::path program(j.args[0]);
+        if (j.args[0].find('/') != std::string::npos) {
+            if (program.is_relative()) program = (fs::path(p.folder) / program).lexically_normal();
+            if (!is_file(program)) j.missing = "There is no " + typed.args[0] + " in " + p.folder;
+            else if (!runs(program)) j.missing = typed.args[0] + " isn't allowed to run. This allows it: chmod +x " + typed.args[0];
+        } else if (const auto found = find_program(j.args[0]); !found.empty()) program = found;
+        else j.missing = typed.args[0] + " is not installed, and the project is built with it";
+        j.args[0] = program.string();
+    }
+    if (!typed.env.empty()) {   // NAME=value first
+        std::vector<std::string> all = {"/usr/bin/env"};
+        for (const auto& [name, value] : typed.env) all.push_back(name + "=" + value);
+        all.insert(all.end(), j.args.begin(), j.args.end());
+        j.args = std::move(all);
+    }
+    p.build = std::move(j);
+    return p;
 }
 
 Job released(Job install) {

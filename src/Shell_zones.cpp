@@ -279,6 +279,12 @@ Glib::RefPtr<Gio::Menu> Shell::build_view_menu() {  // zone
 
 Glib::RefPtr<Gio::Menu> Shell::build_project_menu() {  // zone
     auto menu = Gio::Menu::create();
+    auto file = Gio::Menu::create();
+    file->append("New Project…", "win.new-project");
+    file->append("Open Project…", "win.open-project");
+    file->append("Save Project", "win.save-project");
+    file->append("Close Project", "win.close-project");
+    menu->append_section(file);
     auto folder = Gio::Menu::create();
     folder->append("Open Folder…", "win.open-folder");
     folder->append("Close Folder", "win.close-folder");

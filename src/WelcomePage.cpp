@@ -8,12 +8,15 @@ namespace naomi {
 
 WelcomePage::WelcomePage(std::string_view name, Texts t)
     : widgets::Box(name, Gtk::Orientation::VERTICAL, 0),
+      m_scroller("shell.welcome.scroller"),
       m_column("shell.welcome.column", Gtk::Orientation::VERTICAL, 12),
       m_recent_title("shell.welcome.recent_title", t.recent),
       m_recent_list("shell.welcome.recent_list", Gtk::Orientation::VERTICAL, 4),
       m_new("shell.welcome.new"),
       m_open("shell.welcome.open"),
-      m_open_folder("shell.welcome.open_folder") {
+      m_open_folder("shell.welcome.open_folder"),
+      m_new_project("shell.welcome.new_project"),
+      m_open_project("shell.welcome.open_project") {
     set_hexpand(true);
     set_vexpand(true);
 
@@ -57,13 +60,30 @@ WelcomePage::WelcomePage(std::string_view name, Texts t)
     buttons->append(m_open_folder);
     m_column.append(*buttons);
 
+    auto projects = Gtk::make_managed<Gtk::Box>(Gtk::Orientation::HORIZONTAL, 8);
+    projects->set_halign(Gtk::Align::CENTER);
+    projects->set_homogeneous(true);
+    m_new_project.set_label("New Project…");
+    m_new_project.add_css_class("ghost");
+    m_new_project.signal_clicked().connect([this] { if (on_new_project) on_new_project(); });
+    m_open_project.set_label("Open Project…");
+    m_open_project.add_css_class("ghost");
+    m_open_project.signal_clicked().connect([this] { if (on_open_project) on_open_project(); });
+    projects->append(m_new_project);
+    projects->append(m_open_project);
+    m_column.append(*projects);
+
     m_recent_title.add_css_class("section");
     m_recent_title.set_xalign(0.0f);
     m_recent_title.set_margin_top(16);
     m_column.append(m_recent_title);
     m_column.append(m_recent_list);
 
-    append(m_column);
+    // Its height is the window's, however long the list: or it would make the window taller.
+    m_scroller.set_policy(Gtk::PolicyType::NEVER, Gtk::PolicyType::AUTOMATIC);
+    m_scroller.set_vexpand(true);
+    m_scroller.set_child(m_column);
+    append(m_scroller);
     set_recents({}, {});
 }
 

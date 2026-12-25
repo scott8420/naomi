@@ -49,8 +49,10 @@ void EditorPane::scroll_to_caret(double down) {
 }
 
 void EditorPane::scroll_to_goal() {
-    // By mark, not iter: a view that has no size yet remembers this and scrolls
-    // once it does. 1.0: sideways only as far as it must.
+    // Without a height GTK works out a wrong place and stays there, though the bar
+    // says otherwise: line 1 half out of sight. Later, then: settle() hears of its size.
+    if (get_vadjustment()->get_page_size() <= 0) { m->seeking = true; return; }
+    // By mark, not iter: that waits for what isn't measured. 1.0: sideways only as far as it must.
     gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(m->view), m->goal, 0.0, TRUE, 1.0, m->down);
 }
 

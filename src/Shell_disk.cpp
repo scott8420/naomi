@@ -182,6 +182,7 @@ void Shell::end_keeping() {  // disk: the window is closing, and everything was 
 void Shell::on_told_to_stop() {  // disk
     for (const auto& t : m_tabs) t->keep_due = t->doc.dirty;
     keep_now();
+    keep_project();
     save_session();
     m_keeper.finish();
     m_rooms.close();
