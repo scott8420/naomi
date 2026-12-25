@@ -148,7 +148,10 @@ void Shell::paint_palettes() {  // helper: the submenu
         }
         if (!items.empty()) m_palette_menu->append_section("", part);
     };
-    section(core::shipped_palettes());
+    std::vector<core::ShelfItem> dark, light;
+    for (const auto& p : core::shipped_palettes()) (p.light ? light : dark).push_back(p);
+    section(dark);
+    section(light);
     section(m_palettes.mine());
 
     auto tail = Gio::Menu::create();

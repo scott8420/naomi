@@ -7,6 +7,14 @@
     <file>palettes/dusk.css</file>
     <file>palettes/harbor.css</file>
     <file>palettes/morning.css</file>
+    <file>palettes/midnight.css</file>
+    <file>palettes/forest.css</file>
+    <file>palettes/ember.css</file>
+    <file>palettes/graphite.css</file>
+    <file>palettes/ink.css</file>
+    <file>palettes/sky.css</file>
+    <file>palettes/sand.css</file>
+    <file>palettes/silver.css</file>
     <file>preview/page.css</file>
     <file>preview/page.js</file>
     <file alias="LICENSE">../LICENSE</file>

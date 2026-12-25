@@ -13,7 +13,11 @@ namespace fs = std::filesystem;
 namespace naomi::core {
 
 const std::vector<ShelfItem>& shipped_palettes() {
-    static const std::vector<ShelfItem> list = {{"dusk", "Dusk"}, {"harbor", "Harbor"}, {"morning", "Morning"}};
+    static const std::vector<ShelfItem> list = {
+        {"dusk", "Dusk"}, {"harbor", "Harbor"}, {"midnight", "Midnight"}, {"forest", "Forest"},
+        {"ember", "Ember"}, {"graphite", "Graphite"}, {"ink", "Ink"},
+        {"morning", "Morning", true}, {"sky", "Sky", true}, {"sand", "Sand", true}, {"silver", "Silver", true},
+    };
     return list;
 }
 

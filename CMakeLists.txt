@@ -125,6 +125,14 @@ add_custom_command(
             resources/palettes/dusk.css
             resources/palettes/harbor.css
             resources/palettes/morning.css
+            resources/palettes/midnight.css
+            resources/palettes/forest.css
+            resources/palettes/ember.css
+            resources/palettes/graphite.css
+            resources/palettes/ink.css
+            resources/palettes/sky.css
+            resources/palettes/sand.css
+            resources/palettes/silver.css
             resources/preview/page.css
             resources/preview/page.js
             LICENSE
