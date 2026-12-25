@@ -57,7 +57,7 @@ public:
         std::string        trouble;          // of Ended: a sentence, if it wasn't the program's own doing
     };
 
-    // `news` is called from the thread: there is something new in now().
+    // `news` is called from the thread, or from step(): there is something new in now().
     // `patience`: how long gdb may take to begin, and to end once told to.
     Dap(Command gdb, Program program, Stops stops, std::function<void()> news,
         std::chrono::milliseconds patience = std::chrono::seconds(30));

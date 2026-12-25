@@ -25,6 +25,11 @@ void Shell::close_terminal() {  // terminal: whatever runs goes on
 // The window sees each key first, and its shortcuts would come next: Ctrl+W would
 // close a tab and not take back a word.
 bool Shell::key_for_terminal(Gtk::EventControllerKey& keys, guint key, Gdk::ModifierType state) {  // terminal
+    // GTK gives F10 to a menu, or to the header bar, before any shortcut is looked at.
+    if (key == GDK_KEY_F10 && m_dap && !(static_cast<unsigned>(state) & gtk_accelerator_get_default_mod_mask())) {
+        on_step(core::Dap::Step::Over);
+        return true;
+    }
     const bool ours = m_debug_pane.program.has_keyboard();
     if (!ours && !m_terminal.has_keyboard()) return false;
     auto& program = m_debug_pane.program;

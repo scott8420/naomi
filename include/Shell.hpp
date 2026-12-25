@@ -279,6 +279,7 @@ private:
     void on_plan_changed(const std::string& id, const std::string& path);   // debug
     void paint_stops(Tab& tab);                                  // debug
     void settle_stops(const Tab& tab);                           // debug
+    static void settle_on_disk(core::DebugPlan& plan, const Tab& tab);   // debug: a text let go unsaved
     core::Dap::Stops stops_for_gdb();                            // debug
     const std::string& built_text(const std::string& path);      // debug: what the program was built from
     int  line_now(const std::string& path, int line);            // debug
@@ -289,7 +290,7 @@ private:
     // ── the terminal ───────────────────────────────────────────────────────
     void on_terminal();                                          // terminal: Ctrl+`
     void close_terminal();                                       // terminal
-    bool key_for_terminal(Gtk::EventControllerKey& keys, guint key, Gdk::ModifierType state);   // terminal: true = it has had it
+    bool key_for_terminal(Gtk::EventControllerKey& keys, guint key, Gdk::ModifierType state);   // terminal: true = it has had it. And F10, from the menu
     bool ask_about_terminal();                                   // terminal: at quitting, if something runs in it
 
     // ── formatting ─────────────────────────────────────────────────────────

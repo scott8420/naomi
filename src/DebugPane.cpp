@@ -28,7 +28,6 @@ DebugPane::DebugPane(std::string_view name)
     m_line.set_hexpand(true);
     m_line.set_width_chars(12);
     m_line.set_placeholder_text("./build/program and what it is given");
-    m_line.set_tooltip_text("What to debug, as you would type it in the project's folder. Enter starts it");
     m_built.set_icon_name("pan-down-symbolic");
     m_built.set_tooltip_text("The programs built here");
     m_built.set_has_frame(false);

@@ -43,9 +43,20 @@ std::string Shell::debug_file() const {  // debug
 }
 
 void Shell::save_plan() {  // debug
+    if (!std::exchange(m_plan_due, false)) return;
+    // The lines are the file's. What isn't saved may be gone the next time.
+    core::DebugPlan plan = m_plan;
+    for (const auto& t : m_tabs) if (t->doc.dirty && !t->asleep) settle_on_disk(plan, *t);
     std::string why;
-    if (std::exchange(m_plan_due, false) && !m_plan.save(debug_file(), why))
+    if (!plan.save(debug_file(), why))
         if (auto lg = log::get(log::Area::Io)) lg->warn("breakpoints not saved: {}", why);
+}
+
+void Shell::settle_on_disk(core::DebugPlan& plan, const Tab& tab) {  // debug: where they are without what isn't saved
+    const auto all = plan.of(tab.doc.path);
+    if (all.empty()) return;
+    const std::string here = tab.pane.text(), there = ask_disk(tab.doc.path);
+    for (const auto& s : all) plan.settle(s.id, moved_line(here, there, s.line));
 }
 
 std::string Shell::debug_folder() const {  // debug: where it runs, and what the line is remembered for
@@ -155,7 +166,7 @@ void Shell::close_debug() {  // debug: the program goes on
 
 void Shell::on_debug() {  // debug: F5
     if (m_dap) {
-        if (!m_dap->step(core::Dap::Step::Go) && m_dap->now().state == core::Dap::State::Running) say("It is running: F6 pauses it");
+        on_step(core::Dap::Step::Go);
         return;
     }
     if (m_dialogs > 0) return;
@@ -244,9 +255,10 @@ void Shell::start_debug(const std::string& line) {  // debug
 
 // ── While it runs ──────────────────────────────────────────────────────────
 
-void Shell::on_step(core::Dap::Step how) {  // debug: F10, F11, Shift+F11
-    if (!m_dap || m_dap->step(how)) return;
-    if (m_debug.seen == core::Dap::State::Running) say("It is running: F6 pauses it");   // not between two steps
+void Shell::on_step(core::Dap::Step how) {  // debug: F5, F10, F11, Shift+F11
+    if (!m_dap) return;
+    if (m_dap->step(how)) on_debug_news();
+    else if (m_debug.seen == core::Dap::State::Running) say("It is running: F6 pauses it");   // not between two steps
 }
 
 void Shell::on_debug_pause() {  // debug: F6
@@ -360,7 +372,6 @@ void Shell::paint_debug() {  // debug: the panel, and which keys do something
     using Look = DebugPane::Look;
     m_debug_pane.paint(!m_dap ? Look::None : m_debug.seen == State::Starting ? Look::Starting
                        : m_debug.seen == State::Running ? Look::Running : Look::Stopped);
-    // F10 is also the menu's, while nothing is debugged.
     for (const char* name : {"debug-pause", "debug-stop", "debug-over", "debug-into", "debug-out"})
         if (auto a = std::dynamic_pointer_cast<Gio::SimpleAction>(lookup_action(name))) a->set_enabled(static_cast<bool>(m_dap));
     if (!m_dap) return;

@@ -394,14 +394,22 @@ void Dap::stop_at(Stops stops) {
 }
 
 bool Dap::step(Step how) {
+    bool nowhere = false;
     {
         const std::lock_guard hold(m->lock);
         if (m->out.state != State::Stopped) return false;
-        m->step = how;
-        m->out.state = State::Running;       // at once: a second press is for the next stop
-        m->out.reason.clear();
+        nowhere = how == Step::Out && m->out.frames.size() < 2;
+        if (nowhere) {                       // gdb 15 says yes to this, and then nothing more
+            m->out.reason = "refused";
+            ++m->out.stops;
+        } else {
+            m->step = how;
+            m->out.state = State::Running;   // at once: a second press is for the next stop
+            m->out.reason.clear();
+        }
     }
-    m->talk->wake();
+    if (nowhere) m->news();
+    else m->talk->wake();
     return true;
 }
 

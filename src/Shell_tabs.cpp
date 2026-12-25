@@ -43,6 +43,7 @@ void Shell::drop_tab(const TabPtr& given) {  // tab: gone, no questions
         if (m_closed.size() > kMaxClosed) m_closed.erase(m_closed.begin());
         m_act_reopen->set_enabled(true);
     }
+    if (tab->doc.dirty && !tab->asleep) settle_on_disk(m_plan, *tab);
     tab->format_run.stop();
     tab->watch.follow("");
     let_go(tab);
