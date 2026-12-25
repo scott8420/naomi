@@ -86,9 +86,10 @@ struct Dap::Inside {
     bool                      looking = false;   // it has stopped, and is asked where
     std::optional<int>        code;
     std::string               said;          // gdb's last words
+    std::string               replies;       // what is to be sent, made while reading
     Clock::time_point         since = Clock::now();
 
-    std::unique_ptr<Talk>     talk;          // last: gone first
+    std::unique_ptr<Talk>     talk;          // after all that its thread uses: gone first
 
     void ask(std::string& to, const std::string& command, json args, std::string path = {}, std::vector<int> lines = {}) {
         asked[++seq] = {command, std::move(path), std::move(lines)};
@@ -99,7 +100,6 @@ struct Dap::Inside {
     }
     void tell_stops(std::string& to, const std::set<std::string>& paths, const Stops& all);
     std::string more();
-    std::string replies;
     bool heard(std::string_view bytes);
     void answer(const json& m);
     void event(const std::string& what, const json& body);
@@ -134,9 +134,10 @@ std::string Dap::Inside::more() {
     std::set<std::string> paths;
     Stops all;
     std::optional<Step> go;
-    bool halt = false, end = false;
+    bool halt = false, end = false, still = false;
     {
         const std::lock_guard hold(lock);
+        still = out.state == State::Stopped;
         paths.swap(due);
         all = wanted;
         go = std::exchange(step, std::nullopt);
@@ -149,7 +150,7 @@ std::string Dap::Inside::more() {
         ask(to, *go == Step::Go ? "continue" : *go == Step::Over ? "next" : *go == Step::In ? "stepIn" : "stepOut", args);
     }
     // gdb 15 is deaf from the start of the program to its first stop. What it would do, then.
-    const bool deaf = major == 15 && pid > 0;
+    const bool deaf = major == 15 && pid > 0 && !still;
     if (halt) {
         halted = true;
         if (deaf) ::kill(pid, SIGINT);

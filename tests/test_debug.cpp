@@ -408,8 +408,10 @@ void test_real(const fs::path& dir, const std::string& gdb) {
         if (!s.until([&](const auto& m) { return m.stops > n.stops; }, 1s)) s.dap->pause();
         check("gdb: a line set while it runs", !s.stop(n.stops).empty() && s.until([&](auto m) { return m.bound[{src, 17}].known; }), s.dap->now().reason);
         s.until([](const auto& m) { return m.state == State::Stopped; });
+        const auto then = std::chrono::steady_clock::now();
         s.dap->end();
         check("gdb: stopped for good", s.ended() && s.dap->now().trouble.empty(), s.dap->now().trouble);
+        check("gdb: and it was told so, not waited out", std::chrono::steady_clock::now() - then < 2500ms);
     }
     {
         Session s(core::gdb_command(gdb, ""), program({"loop"}), {});

@@ -344,6 +344,7 @@ void Shell::on_stopped(const core::Dap::Now& now) {  // debug
     } else what += ". There is no source for it here";
     m_debug.where = what;
     if (now.reason == "signal" || now.reason == "refused") say(what);
+    if (!is_active()) present();   // the program's own window may be over ours
 }
 
 void Shell::forget_debugged() {  // debug: all but the folder
