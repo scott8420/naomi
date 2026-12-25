@@ -73,6 +73,7 @@ void Shell::look_info() {  // info
 
     core::InfoAsk ask;
     ask.type = type_of;
+    ask.usual = core::usual_indent(m_settings.get(core::choices::kIndent));
     ask.path = !m_info_of.empty() ? m_info_of : m_tab ? m_tab->doc.path : "";
     const auto tab = m_info_of.empty() ? m_tab : tab_of(core::tidy_path(ask.path));
     if (!ask.path.empty()) ask.shown_folder = with_tilde(fs::path(ask.path).parent_path().string());

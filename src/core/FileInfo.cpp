@@ -1,4 +1,5 @@
 #include "core/FileInfo.hpp"
+#include "core/Formatters.hpp"   // indent_of
 
 #include <algorithm>
 #include <cerrno>
@@ -187,7 +188,7 @@ Info file_info(const InfoAsk& ask) {
         TextFile t;
         std::string why;
         if (read_text_file(ask.path, t, why)) {
-            const Indent indent = indent_for(editor_rules(ask.path), is_makefile(path), indents_with_tabs(t.text));
+            const Indent indent = indent_for(editor_rules(ask.path), is_makefile(path), indents_with_tabs(t.text), ask.usual, indent_of(t.text).value_or(0));
             info.sections.push_back(text_section({std::move(t.text), t.format, indent, "", false}));
         } else {
             info.note = why;

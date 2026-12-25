@@ -168,11 +168,13 @@ void test_usual() {
     const auto two = core::usual_indent("2"), tab = core::usual_indent("tab");
     check("usual indent: read", two == I{false, 2, 4} && tab == I{true, 4, 4} && core::usual_indent(std::nullopt) == I{} && core::usual_indent("99") == I{} && core::usual_indent("x") == I{});
     check("usual indent: where nobody says", core::indent_for({}, false, false, two) == two && core::indent_for({}, false, false, tab) == tab);
-    check("usual indent: the text has the say before it", core::indent_for({}, false, true, two).tabs && !core::indent_for({}, false, false, tab, true).tabs);
+    check("usual indent: the text has the say before it", core::indent_for({}, false, true, two).tabs && core::indent_for({}, false, false, tab, 4) == I{false, 4, 4} &&
+          core::indent_for({}, false, false, two, 4) == I{false, 4, 4} && core::indent_for({}, false, false, {}, 2) == two);
+    check("usual indent: words lined up aren't indented", core::indent_for({}, false, false, two, 7) == two);
     core::EditorRules r;
     r.tabs = false;
     r.indent = 8;
-    check("usual indent: and the .editorconfig", core::indent_for(r, false, false, tab) == I{false, 8, 4});
+    check("usual indent: and the .editorconfig", core::indent_for(r, false, false, tab) == I{false, 8, 4} && core::indent_for(r, false, false, two, 4) == I{false, 8, 4});
 }
 }  // namespace
 

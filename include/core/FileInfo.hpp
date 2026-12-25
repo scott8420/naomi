@@ -52,6 +52,7 @@ struct InfoAsk {
     std::shared_ptr<const OpenDoc> open;               // null: not open, read the disk
     // Name and first bytes -> "C++ source code" and "text/x-c++src". The desktop knows, core doesn't.
     std::function<std::pair<std::string, std::string>(const std::string& name, const std::string& head)> type;
+    Indent usual = {};                                 // for a file that doesn't show how it is indented
 };
 Info file_info(const InfoAsk& ask);
 

@@ -61,7 +61,7 @@ language in the status line) does, and Naomi remembers it for that file.
 
 A project's `.editorconfig` is obeyed: indenting while you type; on save, spaces
 at line ends and the last newline, if it asks for them; line endings and encoding
-for new files only. Without one: tabs if the file has them, else 4 spaces, or what Settings says.
+for new files only. Without one: as the file does it already, else 4 spaces, or what Settings says.
 
 ## Finding
 

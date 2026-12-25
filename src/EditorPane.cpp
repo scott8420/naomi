@@ -563,7 +563,7 @@ void EditorPane::set_language_for(const std::string& path, const std::string& ch
     gtk_source_buffer_set_highlight_syntax(m->buffer, !m->plain);   // first, or it starts on the long lines
     gtk_source_buffer_set_language(m->buffer, lang);
     m->has_tabs = core::indents_with_tabs(all);
-    m->has_spaces = core::indent_of(all).value_or(0) > 0;
+    m->spaces = core::indent_of(all).value_or(0);
     settle_indent();
 }
 
@@ -578,7 +578,7 @@ core::Indent EditorPane::indent() const { return m->indent; }
 
 void EditorPane::settle_indent() {
     // A Makefile with spaces is broken, so its tabs are not a matter of taste.
-    m->indent = core::indent_for(m->rules, language_id() == "makefile", m->has_tabs, m->usual, m->has_spaces);
+    m->indent = core::indent_for(m->rules, language_id() == "makefile", m->has_tabs, m->usual, m->spaces);
     gtk_source_view_set_tab_width(m->view, static_cast<guint>(m->indent.tab_width));
     gtk_source_view_set_indent_width(m->view, m->indent.width);
     gtk_source_view_set_insert_spaces_instead_of_tabs(m->view, !m->indent.tabs);

@@ -40,9 +40,9 @@ struct Indent {
     int  tab_width = 4;    // how wide a tab looks
     bool operator==(const Indent&) const = default;
 };
-// `must_tab`: a Makefile, which spaces would break. `has_tabs`, `has_spaces`: its text
-// already does it so. Without rules: tabs if it has them, else what is usual here.
-Indent indent_for(const EditorRules& rules, bool must_tab, bool has_tabs, const Indent& usual = {}, bool has_spaces = false);
+// `must_tab`: a Makefile, which spaces would break. `has_tabs`, `spaces`: how its
+// text does it already (how many; 0 if none). Without rules that counts, and then what is usual here.
+Indent indent_for(const EditorRules& rules, bool must_tab, bool has_tabs, const Indent& usual = {}, int spaces = 0);
 Indent usual_indent(const std::optional<std::string>& chosen);   // of the settings: "2", "tab"; nothing, or nonsense: 4 spaces
 std::string indent_name(const Indent& i);            // "4 spaces", "Tabs"
 
