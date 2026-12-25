@@ -266,7 +266,9 @@ void Shell::on_debug_pause() {  // debug: F6
 }
 
 void Shell::on_debug_stop() {  // debug: Shift+F5
-    if (m_dap) m_dap->end();
+    if (!m_dap) return;
+    m_debug.stopping = true;
+    m_dap->end();
 }
 
 void Shell::on_debug_news() {  // debug: from gdb's thread
@@ -353,6 +355,7 @@ void Shell::forget_debugged() {  // debug: all but the folder
 void Shell::on_debug_ended(const core::Dap::Now& now) {  // debug
     m_debug_calm.disconnect();
     const std::string said = !now.trouble.empty() ? now.trouble
+                           : m_debug.stopping ? m_debug.name + " was stopped"
                            : now.signal ? m_debug.name + " was ended by " + core::signal_words(now.signal)
                            : now.code ? m_debug.name + " has ended, exit code " + std::to_string(*now.code)
                            : m_debug.name + " was stopped";

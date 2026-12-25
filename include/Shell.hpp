@@ -475,6 +475,7 @@ private:
         std::map<std::pair<std::string, int>, core::Dap::Bound> bound;   // and what gdb made of it
         std::set<int> settled;               // those that have been moved to where there is code
         core::Dap::State seen = core::Dap::State::Starting;   // as painted
+        bool        stopping = false;        // by us
         int         stops = 0;               // of Dap::Now, as last seen
         std::string where;                   // the sentence about it
         std::string path;                    // where it stands,

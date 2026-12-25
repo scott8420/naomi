@@ -305,8 +305,10 @@ std::string ProgramView::begin(std::string& why) {
         g_object_unref(pty);
         return "";
     }
+    vte_terminal_set_pty(m_view, nullptr);   // the last one may still have had something to say
     vte_terminal_reset(m_view, TRUE, TRUE);
-    vte_terminal_set_pty(m_view, pty);   // and its size with it
+    vte_terminal_feed(m_view, "\033[H\033[2J\033[3J", -1);   // a reset leaves the text
+    vte_terminal_set_pty(m_view, pty);       // and its size with it
     vte_terminal_set_input_enabled(m_view, TRUE);
     g_object_unref(pty);
     return name;

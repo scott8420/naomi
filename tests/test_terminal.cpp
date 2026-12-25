@@ -57,6 +57,8 @@ struct Shell {
 
 void test_keys() {
     const auto goes = [](const char* key, bool ctrl, bool shift = false, bool alt = false) { return core::terminal_first(key, {ctrl, shift, alt}); };
+    check("terminal: the debugger's keys", core::is_debug_key("F5", {}) && core::is_debug_key("F11", {false, true, false}) && core::is_debug_key("F9", {true, false, false}) &&
+                                          !core::is_debug_key("F9", {}) && !core::is_debug_key("c", {true, false, false}));
     check("keys: Ctrl+W, P, Z, S, C are the shell's", goes("w", true) && goes("p", true) && goes("z", true) && goes("s", true) && goes("c", true));
     check("keys: with caps lock too", goes("W", true));
     check("keys: Alt+anything is the shell's", goes("b", false, false, true) && goes("Down", false, true, true) && goes("p", true, false, true));

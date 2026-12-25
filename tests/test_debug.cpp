@@ -379,6 +379,8 @@ void test_real(const fs::path& dir, const std::string& gdb) {
         check("gdb: the stack", s.dap->now().frames.size() == 2 && s.dap->now().frames[1].line == 20 && s.dap->now().frames[1].path == src);
         const auto out = s.then(Step::Out);
         check("gdb: out", out.starts_with("step prog.cpp:20 main"), out);
+        const auto no = s.then(Step::Out);
+        check("gdb: not out of main", no == "refused prog.cpp:20 main", no);
         s.dap->stop_at({{src, {24}}});
         const auto next = s.then(Step::Go);
         check("gdb: goes on to a new one", next == "breakpoint prog.cpp:24 main", next);
@@ -400,6 +402,7 @@ void test_real(const fs::path& dir, const std::string& gdb) {
         for (const auto& f : n.frames) ours = ours || (f.path == src && f.line == 17);
         check("gdb: paused, and who called", runs && at.starts_with("pause") && ours, at);
         s.dap->step(Step::Go);
+        std::this_thread::sleep_for(200ms);   // no hand is faster; gdb 16 lost one that came with the "continue", once in fifty
         s.dap->stop_at({{src, {17}}});
         // Before gdb 16 it takes a pause.
         if (!s.until([&](const auto& m) { return m.stops > n.stops; }, 1s)) s.dap->pause();
