@@ -247,6 +247,7 @@ void Shell::bind_debug() {  // bindings
         if (m_plan.stops().empty()) say("There are no breakpoints");
         else core::choices::no_breakpoints(m_choices, m_desk);
     });
+    add_action("watch",       [this] { once_menu_shut([this] { on_watch_here(); }); });
     m_debug_news.connect([this] { on_debug_news(); });
 
     m_debug_pane.on_press = [this](DebugPane::Press p) {
@@ -262,6 +263,11 @@ void Shell::bind_debug() {  // bindings
     };
     m_debug_pane.built     = [this] { return core::built_programs(debug_folder()); };
     m_debug_pane.on_closed = [this] { close_debug(); };
+    m_debug_pane.calls.on_pick   = [this](int at) { on_call(at); };
+    m_debug_pane.vars.on_watch   = [this](const std::string& what) { on_watch(what); };
+    m_debug_pane.vars.on_unwatch = [this](const std::string& what) { core::choices::unwatch(m_choices, m_desk, m_debug.folder, what); };
+    m_debug_pane.vars.on_open    = [this](const std::string& path, bool open) { on_open_var(path, open); };
+    m_debug_pane.vars.on_more    = [this](const std::string& path) { on_more_vars(path); };
     paint_debug();
 }
 

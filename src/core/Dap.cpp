@@ -1,4 +1,5 @@
 #include "core/Dap.hpp"
+#include "DapLook.hpp"
 #include "LspJson.hpp"
 #include "core/Rpc.hpp"
 
@@ -68,7 +69,9 @@ struct Dap::Inside {
     std::set<std::string>     due;           // paths whose lines gdb hasn't been told
     std::optional<Step>       step;
     bool                      pause = false, ending = false;
-    std::optional<Clock::time_point> told_to_end;   // to here
+    std::optional<Clock::time_point> told_to_end;
+    Look                      want;          // to be shown
+    bool                      look_due = false;     // to here
 
     // The thread's own
     struct Asked { std::string command; std::string path{}; std::vector<int> lines{}; };
@@ -85,6 +88,10 @@ struct Dap::Inside {
     int                       signal = 0;
     bool                      looking = false;   // it has stopped, and is asked where
     std::optional<int>        code;
+    std::vector<long long>    frame_ids;     // gdb's numbers of the stack's
+    long long                 look_asked = 0;       // the last one: an answer to another is late
+    std::string               look_where;    // and in which call
+    std::map<std::string, SeenVars> seen, before;   // by call: the values at this stop, and at the last
     std::string               said;          // gdb's last words
     std::string               replies;       // what is to be sent, made while reading
     Clock::time_point         since = Clock::now();
@@ -106,6 +113,8 @@ struct Dap::Inside {
     void set_stops(const json& m, const Asked& a);
     void bind(const json& b, const std::pair<std::string, int>& key);
     void here(const json& m);
+    void ask_look(std::string& to);
+    void looked(const json& m);
     void running();
     void ended(int by_signal, const std::string& trouble);
 };
@@ -134,7 +143,7 @@ std::string Dap::Inside::more() {
     std::set<std::string> paths;
     Stops all;
     std::optional<Step> go;
-    bool halt = false, end = false, still = false;
+    bool halt = false, end = false, still = false, show = false;
     {
         const std::lock_guard hold(lock);
         still = out.state == State::Stopped;
@@ -143,8 +152,10 @@ std::string Dap::Inside::more() {
         go = std::exchange(step, std::nullopt);
         halt = std::exchange(pause, false);
         end = std::exchange(ending, false);
+        if (still && !go) show = std::exchange(look_due, false);
     }
     tell_stops(to, paths, all);
+    if (show) ask_look(to);
     if (go) {
         const json args = {{"threadId", thread}};
         ask(to, *go == Step::Go ? "continue" : *go == Step::Over ? "next" : *go == Step::In ? "stepIn" : "stepOut", args);
@@ -182,7 +193,10 @@ void Dap::Inside::answer(const json& m) {
     asked.erase(it);
     const bool ok = part(m, "success") == json(true);
     if (a.command == "initialize") {
+        ask(replies, "evaluate", {{"expression", look_setup()}, {"context", "repl"}}, "setup");
         look_up(replies, "$_gdb_major");
+    } else if (a.command == "evaluate" && a.path == "look") {
+        if (look_asked == number(m, "request_seq", -1)) looked(m);
     } else if (a.command == "evaluate") {
         const int n = ok ? number_in(words(part(m, "body"), "result")) : 0;
         if (a.path == "$_gdb_major") {
@@ -260,6 +274,7 @@ void Dap::Inside::running() {
         if (out.state == State::Running || out.state == State::Ended) return;
         out.state = State::Running;
         out.frames.clear();
+        out.vars.reset();
     }
     news();
 }
@@ -307,6 +322,7 @@ void Dap::Inside::event(const std::string& what, const json& body) {
 void Dap::Inside::here(const json& m) {
     if (!std::exchange(looking, false)) return;
     std::vector<Frame> stack;
+    std::vector<long long> numbers;
     const auto& list = part(part(m, "body"), "stackFrames");
     std::map<std::string, bool> there;
     for (std::size_t i = 0; list.is_array() && i < list.size(); ++i) {
@@ -322,6 +338,7 @@ void Dap::Inside::here(const json& m) {
         }
         if (f.path.empty()) f.line = 0;
         stack.push_back(std::move(f));
+        numbers.push_back(number(list[i], "id", -1));
     }
     {
         const std::lock_guard hold(lock);
@@ -330,7 +347,45 @@ void Dap::Inside::here(const json& m) {
         out.reason = reason;
         out.signal = signal;
         out.frames = std::move(stack);
+        const auto known = std::find_if(out.frames.begin(), out.frames.end(), [](const Frame& f) { return !f.path.empty(); });
+        out.at = known == out.frames.end() ? 0 : static_cast<int>(known - out.frames.begin());
+        out.vars.reset();
         ++out.stops;
+        look_due = true;
+        // What was seen then is what this is compared with; but not in a call that is over.
+        for (auto& [call, values] : seen) before[call] = std::move(values);
+        seen.clear();
+        std::erase_if(before, [&](const auto& b) { return std::atoi(b.first.c_str()) > static_cast<int>(out.frames.size()); });
+    }
+    frame_ids = std::move(numbers);
+    news();
+}
+
+void Dap::Inside::ask_look(std::string& to) {
+    Look what;
+    int at = 0;
+    {
+        const std::lock_guard hold(lock);
+        what = want;
+        at = out.at;
+        const auto n = out.frames.size(), i = static_cast<std::size_t>(at);
+        look_where = i < n ? std::to_string(n - i) + " " + out.frames[i].name : "";   // from the bottom: it stays, whatever it calls
+    }
+    json args = {{"expression", look_request(what)}, {"context", "repl"}};
+    if (static_cast<std::size_t>(at) < frame_ids.size()) args["frameId"] = frame_ids[static_cast<std::size_t>(at)];
+    ask(to, "evaluate", std::move(args), "look");
+    look_asked = seq;
+}
+
+void Dap::Inside::looked(const json& m) {
+    auto rows = part(m, "success") == json(true) ? read_look(words(part(m, "body"), "result")) : std::nullopt;
+    if (!rows) rows = {Var{"", "gdb could not read the variables" + (words(m, "message").empty() ? "" : ": " + words(m, "message")), "", "", Var::Kind::Here, 0, true}};
+    const auto was = before.find(look_where);
+    compare_vars(*rows, was == before.end() ? SeenVars{} : was->second, seen[look_where]);
+    {
+        const std::lock_guard hold(lock);
+        if (out.state != State::Stopped) return;
+        out.vars = std::make_shared<const std::vector<Var>>(std::move(*rows));
     }
     news();
 }
@@ -412,6 +467,20 @@ bool Dap::step(Step how) {
     if (nowhere) m->news();
     else m->talk->wake();
     return true;
+}
+
+void Dap::look(Look what) {
+    {
+        const std::lock_guard hold(m->lock);
+        m->want = std::move(what);
+        const auto& w = m->want;
+        if (m->out.state == State::Stopped && w.stop == m->out.stops && w.frame >= 0 && w.frame < static_cast<int>(m->out.frames.size()) && w.frame != m->out.at) {
+            m->out.at = w.frame;
+            m->out.vars.reset();
+        }
+        m->look_due = true;
+    }
+    m->talk->wake();
 }
 
 bool Dap::pause() {

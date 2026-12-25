@@ -13,7 +13,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // core/Dap -- one program being debugged: gdb, spoken to in its own DAP mode
 // (gdb 14 and later). It is told where to stop, and to run, pause and step; it says
-// where the program is.
+// where the program is, and what its variables are worth (by DapLook.py, which it is given).
 //
 // Nothing here waits. All the JSON is made and read on gdb's thread, and what came
 // of it is in now(). What gdb says isn't believed further than it has to be: a line
@@ -46,12 +46,36 @@ public:
         int  line = 0;                       // where: it may be further down
         bool operator==(const Bound&) const = default;
     };
+    struct Var {                             // a row of what is known where it stands
+        enum class Kind {
+            Here,           // an argument or a variable of the function
+            Watch,          // one of Look::watches
+            Returned,       // what the function just stepped out of gave back
+            Late,           // a variable whose line isn't reached yet: it has no value
+            More,           // not all of its parent's are here: Look::open asks for them
+        };
+        std::string name, value, type;
+        std::string path;                    // which one it is, at the next stop too
+        Kind        kind = Kind::Here;
+        int         depth = 0;               // inside the one above it that has less
+        bool        wrong = false;           // `value` says why there is none
+        bool        opens = false, open = false;   // there is something in it; and it follows
+        bool        changed = false;         // since it stood still the last time
+        bool operator==(const Var&) const = default;
+    };
+    struct Look {                            // what is to be shown of it
+        std::vector<std::string>   watches;  // expressions
+        std::map<std::string, int> open;     // by path; how many of what is in it
+        int stop = 0, frame = -1;            // this call of the stack, at this stop (Now::stops); else the default
+    };
     struct Now {
         State              state = State::Starting;
         int                stops = 0;        // how many times it has stopped: news, though all else is the same
         std::string        reason;           // of Stopped: DAP's word, "breakpoint", "step", "pause", "signal"...
         int                signal = 0;       // of "signal"; or what ended it
         std::vector<Frame> frames;           // of Stopped, the innermost first
+        int                at = 0;           // the frame looked at: at first, the innermost whose file is here
+        std::shared_ptr<const std::vector<Var>> vars;   // there. Null: gdb is still reading them
         std::map<std::pair<std::string, int>, Bound> bound;   // by path and line, as asked for
         std::optional<int> code;             // of Ended: its exit code, if it came to that
         std::string        trouble;          // of Ended: a sentence, if it wasn't the program's own doing
@@ -64,6 +88,7 @@ public:
     ~Dap();                                  // gdb ends, and the program with it
 
     void stop_at(Stops stops);               // all of them, in place of those before
+    void look(Look what);                    // from now on, at each stop. Nothing is changed in the program by it
     enum class Step { Go, Over, In, Out };
     bool step(Step how);                     // false: it isn't standing still
     bool pause();                            // false: it isn't running

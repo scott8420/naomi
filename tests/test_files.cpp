@@ -90,8 +90,11 @@ void test_files() {
     // THE GATE: every choice is one step, through the door, and comes back.
     for (const auto& v : choices::verbs()) {
         Bench b(root);
+        spill(root / "debug.json", "{\"watches\":{\"" + b.w.string() + "\":[\"old\"]}}");
+        b.plan.load((root / "debug.json").string());
         const auto now = [&] {
             auto all = look(b.w);
+            for (const auto& w : b.plan.watches(b.w.string())) all["(watches)"] += w + ";";
             all["(palette)"] = b.settings.get(choices::kPalette).value_or("");
             all["(on save)"] = b.settings.get("format_on_save.cpp").value_or("");
             all["(font)"] = b.settings.get(choices::kFont).value_or("");

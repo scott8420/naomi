@@ -58,6 +58,7 @@
 //   find      src/Shell_find.cpp      the find bar, the search panel, replacing
 //   build     src/Shell_build.cpp     the project's scripts, their errors, the space below the text
 //   debug     src/Shell_debug.cpp     gdb: starting, stepping, the breakpoints, where the program stands
+//   look      src/Shell_look.cpp      in gdb: the call stack, the variables, the watch list
 //   terminal  src/Shell_terminal.cpp  your shell below the text, and whose the keys are
 //   format    src/Shell_format.cpp    one key, on save, what to install
 //   git       src/Shell_git.cpp       what changed since the last commit, the branch
@@ -272,6 +273,14 @@ private:
     void on_stopped(const core::Dap::Now& now);                  // debug: go there
     void on_debug_ended(const core::Dap::Now& now);              // debug
     void on_bound(const std::map<std::pair<std::string, int>, core::Dap::Bound>& bound);   // debug: which lines have code
+    std::string stand_in(const core::Dap::Now& now, int at);      // look: shows a call of the stack; says where it is
+    void on_call(int at);                                        // look: chosen in the stack
+    void ask_look(int frame = -1);                               // look: tells gdb what is to be shown
+    void paint_look();                                           // look: the variables and the stack
+    void on_open_var(const std::string& path, bool open);        // look
+    void on_more_vars(const std::string& path);                  // look
+    void on_watch(const std::string& what);                      // look
+    void on_watch_here();                                        // look: what is selected in the text, or the name at the caret
     void forget_debugged();                                      // debug
     void stand_nowhere();                                        // debug
     void paint_debug();                                          // debug
@@ -484,6 +493,7 @@ private:
     };
     Debugging           m_debug;
     bool                m_plan_due = false;      // to be saved
+    std::map<std::string, int> m_open_vars;      // path -> how many of what is in it. They stay open from stop to stop
     Glib::Dispatcher    m_debug_news;
     sigc::connection    m_debug_calm;
     std::unique_ptr<core::Dap> m_dap;            // null: nothing is being debugged

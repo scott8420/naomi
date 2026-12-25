@@ -73,6 +73,9 @@ bool breakpoint(Choices& j, Desk& d, const std::string& path, int line);
 bool no_breakpoints(Choices& j, Desk& d);              // all of them, in every file
 // What is to be debugged in this folder, as it was typed.
 bool run_line(Choices& j, Desk& d, const std::string& folder, const std::string& line);
+// An expression whose value is shown there; false: it is already. And not any more.
+bool watch(Choices& j, Desk& d, const std::string& folder, const std::string& what);
+bool unwatch(Choices& j, Desk& d, const std::string& folder, const std::string& what);
 bool new_file(Choices& j, Desk& d, const std::string& path);
 bool new_folder(Choices& j, Desk& d, const std::string& path);
 bool rename(Choices& j, Desk& d, const std::string& from, const std::string& to);
@@ -84,7 +87,7 @@ bool replace(Choices& j, Desk& d, const std::string& what, const std::string& wi
 // The same for a name in the code: in all of them, or, if one can't be, in none.
 bool rename_symbol(Choices& j, Desk& d, const std::string& was, const std::string& now, std::vector<FileEdits> files);
 
-// The selftest walks this, in a folder that holds "a.txt". A new verb goes in
+// The selftest walks this, in a folder that holds "a.txt" and where "old" is watched. A new verb goes in
 // with the button that calls it.
 struct Verb {
     std::string name;

@@ -1,15 +1,22 @@
 #include "DebugPane.hpp"
 
 #include <giomm/simpleactiongroup.h>
+#include <glibmm/main.h>
 #include <glibmm/variant.h>
 #include <gtkmm/eventcontrollerkey.h>
+
+#include <utility>
 
 namespace naomi {
 
 DebugPane::DebugPane(std::string_view name)
     : widgets::Box(name, Gtk::Orientation::VERTICAL, 6),
       program("shell.debug.program"),
+      vars("shell.debug.vars"),
+      calls("shell.debug.calls"),
       m_row("shell.debug.row", Gtk::Orientation::HORIZONTAL, 6),
+      m_split("shell.debug.split", Gtk::Orientation::HORIZONTAL),
+      m_looks("shell.debug.looks", Gtk::Orientation::HORIZONTAL),
       m_line("shell.debug.line"),
       m_built("shell.debug.built"),
       m_start("shell.debug.start", "Continue"),   // the longer of its two names: the row is made for it
@@ -64,10 +71,30 @@ DebugPane::DebugPane(std::string_view name)
     m_note.set_margin_start(8);
     m_note.set_ellipsize(Pango::EllipsizeMode::END);
     append(m_note);
-    program.set_vexpand(true);
-    append(program);
+    program.set_size_request(120, -1);
+    vars.set_size_request(170, -1);
+    calls.set_size_request(110, -1);
+    m_looks.set_start_child(vars);
+    m_looks.set_end_child(calls);
+    m_split.set_start_child(program);
+    m_split.set_end_child(m_looks);
+    for (auto* p : {&m_split, &m_looks}) {
+        p->set_shrink_start_child(false);
+        p->set_shrink_end_child(false);
+    }
+    m_split.set_vexpand(true);
+    append(m_split);
+    signal_map().connect([this] {
+        Glib::signal_idle().connect_once([this] {
+            const int width = m_split.get_width();
+            if (width <= 0 || std::exchange(m_shared, true)) return;
+            m_split.set_position(width * 35 / 100);
+            m_looks.set_position(width * 40 / 100);
+        });
+    });
 
     m_line.signal_activate().connect([this] { if (on_press) on_press(Press::Start); });
+    vars.on_closed = calls.on_closed = [this] { if (on_closed) on_closed(); };
     m_shut.signal_clicked().connect([this] { if (on_closed) on_closed(); });
     auto group = Gio::SimpleActionGroup::create();
     group->add_action_with_parameter("choose", Glib::Variant<Glib::ustring>::variant_type(), [this](const Glib::VariantBase& v) {

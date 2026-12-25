@@ -134,6 +134,7 @@ public:
     enum class Step { None, Went, Round };  // Round: past the end, and from the top again
     Step step(int by);
     std::pair<int, int> found() const;      // which match is selected (0: none), and how many (-1: still counting)
+    std::string name_here() const;          // the word at the caret; or ""
     std::string selected_line() const;      // what is selected, if it is on one line; else ""
     std::pair<std::size_t, std::size_t> selection() const;       // in bytes of text()
     void select(int line, int column, int length);               // in characters

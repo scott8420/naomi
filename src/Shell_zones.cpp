@@ -197,6 +197,7 @@ Glib::RefPtr<Gio::Menu> Shell::build_names_menu() {  // zone
     menu->append_section(name);
     auto debug = Gio::Menu::create();
     debug->append("Toggle Breakpoint", "win.breakpoint");
+    debug->append("Watch", "win.watch");
     menu->append_section(debug);
     return menu;
 }
@@ -326,6 +327,7 @@ Glib::RefPtr<Gio::Menu> Shell::build_debug_menu() {  // zone
     auto stops = Gio::Menu::create();
     stops->append("Toggle Breakpoint", "win.breakpoint");
     stops->append("Remove All Breakpoints", "win.no-breakpoints");
+    stops->append("Watch Name at Caret", "win.watch");
     menu->append_section(stops);
     auto panel = Gio::Menu::create();
     panel->append("Debug Panel", "win.show-debug");

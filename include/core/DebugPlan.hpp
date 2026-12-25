@@ -8,7 +8,7 @@
 
 // ─────────────────────────────────────────────────────────────────────────────
 // core/DebugPlan -- what is to be debugged, and where it is to stop: the
-// breakpoints, and for each folder the program as you typed it. A store behind the
+// breakpoints, and for each folder the program as you typed it and what you watch. A store behind the
 // undo journal, kept in ~/.local/share/naomi/debug.json. Talking to gdb is
 // core/Dap's.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -16,8 +16,8 @@ namespace naomi::core {
 
 class DebugPlan {
 public:
-    using Id    = std::string;     // "stop:7", "run:/home/s/naomi"
-    using Value = std::string;     // "120 /home/s/main.cpp", "./build/naomi --help"
+    using Id    = std::string;     // "stop:7", "run:/home/s/naomi", "watch:/home/s/naomi"
+    using Value = std::string;     // "120 /home/s/main.cpp", "./build/naomi --help", "m_tab\nargc + 1"
 
     struct Stop {
         int         id = 0;        // for this run of Naomi
@@ -27,8 +27,9 @@ public:
     };
 
     static Id   run_id(const std::string& folder) { return "run:" + folder; }
+    static Id   watch_id(const std::string& folder) { return "watch:" + folder; }
     static Id   stop_id(int id) { return "stop:" + std::to_string(id); }
-    static bool is_id(const Id& id) { return id.starts_with("run:") || id.starts_with("stop:"); }
+    static bool is_id(const Id& id) { return id.starts_with("run:") || id.starts_with("watch:") || id.starts_with("stop:"); }
     static Value stop_value(const std::string& path, int line) { return std::to_string(line) + " " + path; }
     int new_stop() { return ++m_last; }      // a number for one that is about to be
 
@@ -44,6 +45,8 @@ public:
     std::vector<int>  at(const std::string& path, int line) const;       // their ids
     std::string run_line(const std::string& folder) const { return get(run_id(folder)).value_or(""); }
 
+    std::vector<std::string> watches(const std::string& folder) const;   // expressions, in the order they were added
+
     // ── what follows from elsewhere: no choice of its own ───────────────────
     bool settle(int id, int line);                                       // its text has moved; true: it had
     void moved(const std::string& from, const std::string& to);          // a file, or a folder of them
@@ -53,7 +56,7 @@ public:
 
 private:
     std::map<int, Stop>                m_stops;
-    std::map<std::string, std::string> m_runs;       // by folder
+    std::map<std::string, std::string> m_runs, m_watches;   // by folder; the second a line for each
     int                                m_last = 0;
     int                                m_strays = 0;
     std::function<bool()>              m_door;

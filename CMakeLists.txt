@@ -46,6 +46,7 @@ add_library(naomi_core STATIC
     src/core/Lsp_offers.cpp    # what it says could be written next
     src/core/Completion.cpp    # when to offer that, what fits, and what taking it writes
     src/core/Dap.cpp           # the conversation with gdb
+    src/core/DapLook.cpp       # what the variables are worth: DapLook.py, which gdb runs
     src/core/DebugPlan.cpp     # the breakpoints, and which program
     src/core/Git.cpp           # the branch, what changed since the last commit, and what it was
     src/core/FileInfo.cpp      # what there is to know about one file
@@ -69,6 +70,11 @@ add_library(naomi_core STATIC
 target_include_directories(naomi_core PUBLIC include)
 target_include_directories(naomi_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
 target_link_libraries(naomi_core PRIVATE PkgConfig::PCRE2 PkgConfig::MD4C)
+# The script Naomi gives to gdb, as a C++ string.
+file(READ src/core/DapLook.py NAOMI_DAPLOOK)
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/made/DapLook.py.inc" CONTENT "R\"naomi(\${NAOMI_DAPLOOK})naomi\"\n")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/core/DapLook.py)
+target_include_directories(naomi_core PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/made")
 
 # ── Headless selftest ──────────────────────────────────────────────────────────
 add_executable(naomi_selftest
@@ -146,6 +152,7 @@ add_executable(naomi
     src/Shell_find.cpp
     src/Shell_build.cpp
     src/Shell_debug.cpp
+    src/Shell_look.cpp
     src/Shell_terminal.cpp
     src/Shell_format.cpp
     src/Shell_git.cpp
@@ -170,6 +177,8 @@ add_executable(naomi
     src/ComparePane.cpp        # the last commit beside the text
     src/BuildPane.cpp          # Ctrl+Shift+B: the project's scripts, and their errors
     src/DebugPane.cpp          # F5: the program being debugged
+    src/VarsPane.cpp           # in it: the watch list and the variables
+    src/CallsPane.cpp          # in it: the call stack
     src/TerminalPane.cpp       # Ctrl+`: the only file that includes vte/; ProgramView is in it too
     src/Trash.cpp              # the desktop's Trash, for core/Files
     src/EditorPane.cpp         # the only file that includes gtksourceview/

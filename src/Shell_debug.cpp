@@ -80,6 +80,7 @@ void Shell::on_breakpoint(int line) {  // debug: Ctrl+F9, and a click beside the
 void Shell::on_plan_changed(const std::string& id, const std::string& path) {  // debug
     m_plan_due = true;
     session_changed();   // and it is saved with that
+    if (id.starts_with("watch:")) { ask_look(); paint_look(); return; }
     if (!id.starts_with("stop:")) { follow_debug(); return; }
     if (const auto tab = tab_of(path); tab && !tab->asleep) paint_stops(*tab);
     if (m_dap) m_dap->stop_at(stops_for_gdb());
@@ -144,6 +145,7 @@ void Shell::follow_debug() {  // debug: the panel, for the folder that is open
     if (folder == m_debug.folder && !folder.empty() && m_plan.run_line(folder).empty()) return;   // leave what is half typed
     m_debug.folder = folder;
     m_debug_pane.set_line(m_plan.run_line(folder));
+    paint_look();
 }
 
 void Shell::on_show_debug() {  // debug: the panel
@@ -250,7 +252,9 @@ void Shell::start_debug(const std::string& line) {  // debug
     m_debug.seen = core::Dap::State::Starting;
     m_dap = std::make_unique<core::Dap>(core::gdb_command(gdb, tty), core::Dap::Program{args, env, m_debug.folder}, stops_for_gdb(),
                                         [this] { m_debug_news.emit(); });
+    ask_look();
     paint_debug();
+    paint_look();
 }
 
 // ── While it runs ──────────────────────────────────────────────────────────
@@ -285,12 +289,14 @@ void Shell::on_debug_news() {  // debug: from gdb's thread
             on_stopped(now);
         }
         paint_debug();
+        paint_look();
     } else if (now.state == State::Running && m_debug.seen != State::Running && !m_debug_calm.connected()) {
         m_debug_calm = Glib::signal_timeout().connect([this] {
             if (!m_dap || m_dap->now().state != State::Running) return false;
             m_debug.seen = State::Running;
             stand_nowhere();
             paint_debug();
+            paint_look();
             return false;
         }, kCalm);
     }
@@ -313,11 +319,6 @@ void Shell::stand_nowhere() {  // debug
 }
 
 void Shell::on_stopped(const core::Dap::Now& now) {  // debug
-    stand_nowhere();
-    // Where our own text is: the innermost call may be deep in a library.
-    std::size_t at = 0;
-    while (at < now.frames.size() && now.frames[at].path.empty()) ++at;
-    const bool ours = at < now.frames.size();
     const std::string in = now.frames.empty() ? "" : now.frames[0].name.empty() ? "code without a name" : now.frames[0].name + "()";
     const std::string signal = core::signal_words(now.signal);
 
@@ -326,24 +327,8 @@ void Shell::on_stopped(const core::Dap::Now& now) {  // debug
                      : now.reason == "pause" ? "Paused" + (in.empty() ? "" : " in " + in)
                      : now.reason.find("breakpoint") != std::string::npos ? "At a breakpoint in " + in
                      : "In " + in;
-    if (ours) {
-        const auto& f = now.frames[at];
-        m_debug.path = core::tidy_path(f.path);
-        m_debug.line = f.line;
-        m_debug.first = at == 0;
-        if (m_dialogs == 0) {
-            if (!m_tab || m_tab->doc.path != m_debug.path) leave();   // Alt+Left goes back
-            open_target({m_debug.path, 0, 0});
-        }
-        const int line = line_now(m_debug.path, f.line);
-        what += (at == 0 ? "" : ", called from " + (f.name.empty() ? "" : f.name + "()")) + "   ·   " + file_of(f.path) + ":" + std::to_string(line);
-        if (const auto tab = tab_of(m_debug.path); tab && !tab->asleep) {
-            tab->pane.show_line(line);
-            paint_stops(*tab);
-        }
-    } else what += ". There is no source for it here";
-    m_debug.where = what;
-    if (now.reason == "signal" || now.reason == "refused") say(what);
+    m_debug.where = what + stand_in(now, now.at);
+    if (now.reason == "signal" || now.reason == "refused") say(m_debug.where);
     if (!is_active()) present();   // the program's own window may be over ours
 }
 
@@ -369,6 +354,7 @@ void Shell::on_debug_ended(const core::Dap::Now& now) {  // debug
     m_debug_pane.note(said, !now.trouble.empty());
     say(said);
     follow_debug();   // another folder may be open by now
+    paint_look();
 }
 
 void Shell::paint_debug() {  // debug: the panel, and which keys do something

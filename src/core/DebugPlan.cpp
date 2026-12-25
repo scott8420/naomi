@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <sstream>
 
 #include <elf.h>
 #include <unistd.h>
@@ -34,6 +35,10 @@ std::optional<std::string> DebugPlan::get(const Id& id) const {
         const auto it = m_runs.find(id.substr(4));
         return it == m_runs.end() ? std::nullopt : std::optional(it->second);
     }
+    if (id.starts_with("watch:")) {
+        const auto it = m_watches.find(id.substr(6));
+        return it == m_watches.end() ? std::nullopt : std::optional(it->second);
+    }
     const auto it = m_stops.find(id_in(id));
     return it == m_stops.end() ? std::nullopt : std::optional(stop_value(it->second.path, it->second.line));
 }
@@ -44,6 +49,9 @@ void DebugPlan::put(const Id& id, const std::optional<std::string>& v) {
     if (id.starts_with("run:")) {
         if (v) m_runs[id.substr(4)] = *v;
         else m_runs.erase(id.substr(4));
+    } else if (id.starts_with("watch:")) {
+        if (v) m_watches[id.substr(6)] = *v;
+        else m_watches.erase(id.substr(6));
     } else {
         const int n = id_in(id);
         if (const auto it = m_stops.find(n); it != m_stops.end()) path = it->second.path;
@@ -72,6 +80,13 @@ std::vector<int> DebugPlan::at(const std::string& path, int line) const {
     return out;
 }
 
+std::vector<std::string> DebugPlan::watches(const std::string& folder) const {
+    std::vector<std::string> out;
+    std::istringstream all(get(watch_id(folder)).value_or(""));
+    for (std::string one; std::getline(all, one);) if (!one.empty()) out.push_back(one);
+    return out;
+}
+
 bool DebugPlan::settle(int id, int line) {
     const auto it = m_stops.find(id);
     if (it == m_stops.end() || it->second.line == line || line < 1) return false;
@@ -88,6 +103,7 @@ void DebugPlan::moved(const std::string& from, const std::string& to) {
 void DebugPlan::load(const std::string& file) {
     m_stops.clear();
     m_runs.clear();
+    m_watches.clear();
     TextFile raw;
     std::string why;
     if (!read_text_file(file, raw, why)) return;
@@ -106,16 +122,24 @@ void DebugPlan::load(const std::string& file) {
         }
     if (const auto runs = j.find("programs"); runs != j.end() && runs->is_object())
         for (const auto& [folder, line] : runs->items()) if (line.is_string()) m_runs[folder] = line.get<std::string>();
+    if (const auto all = j.find("watches"); all != j.end() && all->is_object())
+        for (const auto& [folder, list] : all->items()) {
+            std::string lines;
+            for (const auto& w : list)
+                if (list.is_array() && w.is_string() && !w.get<std::string>().empty()) lines += (lines.empty() ? "" : "\n") + w.get<std::string>();
+            if (!lines.empty()) m_watches[folder] = lines;
+        }
 }
 
 bool DebugPlan::save(const std::string& file, std::string& why) const {
-    json stops = json::array(), runs = json::object();
+    json stops = json::array(), runs = json::object(), watched = json::object();
     for (const auto& [id, s] : m_stops) stops.push_back({{"path", s.path}, {"line", s.line}});
     for (const auto& [folder, line] : m_runs) runs[folder] = line;
+    for (const auto& [folder, _] : m_watches) watched[folder] = watches(folder);
     std::error_code ec;
     fs::create_directories(fs::path(file).parent_path(), ec);   // a failure shows at the write
     Stamp now;
-    return write_text_file(file, json{{"stops", stops}, {"programs", runs}}.dump(2, ' ', false, json::error_handler_t::replace) + "\n", {}, nullptr, now, why) == Save::Ok;
+    return write_text_file(file, json{{"stops", stops}, {"programs", runs}, {"watches", watched}}.dump(2, ' ', false, json::error_handler_t::replace) + "\n", {}, nullptr, now, why) == Save::Ok;
 }
 
 // ── The line ───────────────────────────────────────────────────────────────

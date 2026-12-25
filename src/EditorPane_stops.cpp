@@ -62,6 +62,18 @@ void EditorPane::Source::look_at_stops() {   // before each drawing
     stand_line = gtk_text_iter_get_line(&it);
 }
 
+std::string EditorPane::name_here() const {
+    const auto in_name = [](gunichar c) { return c == '_' || g_unichar_isalnum(c); };
+    GtkTextIter from = m->caret(), to = from;
+    while (in_name(gtk_text_iter_get_char(&to))) gtk_text_iter_forward_char(&to);
+    for (GtkTextIter before = from; gtk_text_iter_backward_char(&before) && in_name(gtk_text_iter_get_char(&before));) from = before;
+    if (g_unichar_isdigit(gtk_text_iter_get_char(&from))) return "";
+    char* made = gtk_text_iter_get_text(&from, &to);
+    std::string out(made);
+    g_free(made);
+    return out;
+}
+
 void EditorPane::show_line(int line) {
     GtkTextIter it;
     gtk_text_buffer_get_iter_at_line(m->text(), &it, std::clamp(line, 1, lines()) - 1);

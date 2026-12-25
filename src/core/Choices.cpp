@@ -79,6 +79,20 @@ bool run_line(Choices& j, Desk& d, const std::string& folder, const std::string&
     return j.run("Debug " + brief(line), {id}, [&] { d.put(id, line.empty() ? std::nullopt : std::optional(line)); });
 }
 
+bool watch(Choices& j, Desk& d, const std::string& folder, const std::string& what) {
+    const auto id = DebugPlan::watch_id(folder);
+    const auto had = d.plan.watches(folder);
+    if (what.empty() || what.find('\n') != std::string::npos || std::find(had.begin(), had.end(), what) != had.end()) return false;
+    return j.run("Watch " + brief(what), {id}, [&] { d.put(id, had.empty() ? what : d.get(id).value_or("") + "\n" + what); });
+}
+
+bool unwatch(Choices& j, Desk& d, const std::string& folder, const std::string& what) {
+    const auto id = DebugPlan::watch_id(folder);
+    std::string left;
+    for (const auto& w : d.plan.watches(folder)) if (w != what) left += (left.empty() ? "" : "\n") + w;
+    return j.run("Don't Watch " + brief(what), {id}, [&] { d.put(id, left.empty() ? std::nullopt : std::optional(left)); });
+}
+
 bool new_file(Choices& j, Desk& d, const std::string& path) {
     return place(j, d, "New File " + quoted(path), d.files.new_file(), path);
 }
@@ -127,6 +141,8 @@ const std::vector<Verb>& verbs() {
         {"language",   [](Choices& j, Desk& d, const std::string& f) { language(j, d, f + "/a.txt", "python", "Python"); }},
         {"breakpoint", [](Choices& j, Desk& d, const std::string& f) { breakpoint(j, d, f + "/a.txt", 1); }},
         {"run-line",   [](Choices& j, Desk& d, const std::string& f) { run_line(j, d, f, "./a.out"); }},
+        {"watch",      [](Choices& j, Desk& d, const std::string& f) { watch(j, d, f, "argc + 1"); }},
+        {"unwatch",    [](Choices& j, Desk& d, const std::string& f) { unwatch(j, d, f, "old"); }},
         {"new-file",   [](Choices& j, Desk& d, const std::string& f) { new_file(j, d, f + "/new.txt"); }},
         {"new-folder", [](Choices& j, Desk& d, const std::string& f) { new_folder(j, d, f + "/new"); }},
         {"rename",     [](Choices& j, Desk& d, const std::string& f) { rename(j, d, f + "/a.txt", f + "/b.txt"); }},

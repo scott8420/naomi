@@ -146,6 +146,17 @@ window.look .terminal-pane vte-terminal { padding: 6px 10px; }
 
 window.look .debug-pane entry { min-height: 28px; }
 window.look .debug-pane .trouble { color: @ground_text; font-weight: 700; }
+window.look .debug-pane paned > separator { background: transparent; min-width: 6px; }
+window.look .debug-pane listview { background: @code_ground; color: @code_text; border-radius: 10px; padding: 4px; }
+window.look .debug-pane listview > row { padding: 2px 8px; border-radius: 6px; background: transparent; color: @code_text; }
+window.look .debug-pane listview > row:hover { background-color: @code_line; }
+window.look .debug-pane listview > row:selected { background-color: @code_line; color: @code_text; }
+window.look .debug-pane listview > row:focus-visible, window.look .debug-pane listview:focus-within > row:selected { outline: 1px solid @accent; outline-offset: -1px; }
+window.look .debug-pane listview .dim, window.look .debug-pane listview .where { color: @code_comment; }
+window.look .debug-pane listview .name { color: @code_type; }
+window.look .debug-pane listview .value { font-family: monospace; }
+window.look .debug-pane listview .changed { color: @code_string; font-weight: 700; }
+window.look .debug-pane listview button.away { color: @code_comment; padding: 0; min-height: 16px; min-width: 20px; }
 
 /* The preview. What is on the page itself is preview/page.css. */
 window.look .preview { background-color: @code_ground; }
