@@ -2,6 +2,7 @@
 
 #include <gdkmm/clipboard.h>
 #include <giomm/simpleactiongroup.h>
+#include <glibmm/main.h>
 #include <gtkmm/eventcontrollerkey.h>
 #include <gtkmm/gestureclick.h>
 #include <gtkmm/listitem.h>
@@ -70,6 +71,7 @@ VarsPane::VarsPane(std::string_view name)
 }
 
 VarsPane::~VarsPane() {
+    m_back.disconnect();
     m_popover.unparent();
     m_list.set_factory({});
 }
@@ -155,6 +157,12 @@ void VarsPane::build_list() {
     m_popover.set_has_arrow(false);
     m_popover.set_halign(Gtk::Align::START);
     m_popover.set_parent(*this);
+    m_popover.signal_closed().connect([this] {
+        for (const auto& [_, line] : m_lines) if (line->item) paint(*line);
+        // So that Delete and Ctrl+C mean this row, and not the text. Later: a menu that
+        // closes gives the keyboard to whoever had it.
+        m_back = Glib::signal_idle().connect([this] { focus_chosen(); return false; });
+    });
 }
 
 void VarsPane::paint(Line& line) {
@@ -170,7 +178,7 @@ void VarsPane::paint(Line& line) {
     line.value.set_css_classes(v.wrong || v.kind == Kind::Late ? std::vector<Glib::ustring>{"value", "dim"}
                                : v.changed ? std::vector<Glib::ustring>{"value", "changed"} : std::vector<Glib::ustring>{"value"});
     std::string tip = v.kind == Kind::More ? "" : text_of(v.name) + (v.type.empty() ? "" : "\n" + text_of(v.type)) + (value.empty() ? "" : "\n" + value);
-    line.box.set_tooltip_text(tip);
+    if (!m_popover.get_visible()) line.box.set_tooltip_text(tip);
 }
 
 void VarsPane::show(const std::vector<Var>& rows) {
@@ -199,6 +207,12 @@ void VarsPane::show(const std::vector<Var>& rows) {
 Glib::RefPtr<VarsPane::Item> VarsPane::chosen() const {
     const auto at = m_selection->get_selected();
     return at < m_items->get_n_items() ? m_items->get_item(at) : Glib::RefPtr<Item>{};
+}
+
+void VarsPane::focus_chosen() {
+    if (const auto at = m_selection->get_selected(); at < m_items->get_n_items())
+        gtk_list_view_scroll_to(m_list.gobj(), at, GTK_LIST_SCROLL_FOCUS, nullptr);
+    m_list.grab_focus();
 }
 
 void VarsPane::press(guint at) {
@@ -240,7 +254,7 @@ void VarsPane::menu_at(Line& line, double x, double y) {
     if (!line.item || line.item->var.kind == Kind::More) return;
     const auto [found, at] = m_items->find(line.item);
     if (!found) return;
-    m_selection->set_selected(at);
+    gtk_list_view_scroll_to(m_list.gobj(), at, static_cast<GtkListScrollFlags>(GTK_LIST_SCROLL_SELECT | GTK_LIST_SCROLL_FOCUS), nullptr);
     const auto& v = line.item->var;
     m_menu->remove_all();
     if (!v.value.empty() && !v.wrong) m_menu->append("Copy Value", "vars.copy");
@@ -250,6 +264,7 @@ void VarsPane::menu_at(Line& line, double x, double y) {
     double px = 0, py = 0;
     if (!line.box.translate_coordinates(*this, x, y, px, py)) return;
     m_popover.set_pointing_to({static_cast<int>(px), static_cast<int>(py), 1, 1});
+    for (const auto& [_, l] : m_lines) l->box.set_has_tooltip(false);   // they would come up over the menu
     m_popover.popup();
 }
 

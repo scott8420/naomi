@@ -44,6 +44,7 @@ private:
     void paint(Line& line);
     void press(guint at);
     bool key(guint key, Gdk::ModifierType state);
+    void focus_chosen();
     void menu_at(Line& line, double x, double y);
     Glib::RefPtr<Item> chosen() const;
     void copy(const Glib::RefPtr<Item>& item);
@@ -57,6 +58,7 @@ private:
     std::string             m_added;           // a watch typed just now: to be seen when it comes
     Glib::RefPtr<Gio::Menu> m_menu = Gio::Menu::create();
     Gtk::PopoverMenu        m_popover;
+    sigc::connection        m_back;            // of the keyboard, after the menu
 };
 
 }  // namespace naomi
