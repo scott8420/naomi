@@ -118,6 +118,15 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Compare", "", {}, "Enter", "In a comparison: go to this line in the text"},
         {"Compare", "", {}, "Esc",   "In a comparison: back to the text"},
 
+        // ── Debug ─────────────────────────────────────────────────────────────
+        {"Debug", "win.debug",       {"F5"},         "", "Start the program in gdb; then, let it go on"},
+        {"Debug", "win.debug-stop",  {"<Shift>F5"},  "", "End the program"},
+        {"Debug", "win.debug-pause", {"F6"},         "", "Pause it, wherever it is"},
+        {"Debug", "win.debug-over",  {"F10"},        "", "To the next line (while nothing is debugged: the menu)"},
+        {"Debug", "win.debug-into",  {"F11"},        "", "Into the function that is called here"},
+        {"Debug", "win.debug-out",   {"<Shift>F11"}, "", "To where this function returns"},
+        {"Debug", "win.breakpoint",  {"<Ctrl>F9"},   "Ctrl+F9  /  a click left of the numbers", "Stop at this line, or not any more"},
+
         // ── Edit ──────────────────────────────────────────────────────────────
         // Doc-only ON PURPOSE: the text view has these keys itself, and an
         // accelerator would take them from every other text box.

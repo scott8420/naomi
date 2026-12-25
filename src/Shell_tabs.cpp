@@ -239,6 +239,7 @@ void Shell::session_changed() {  // tab: in a moment
 
 void Shell::save_session() {  // tab: now
     m_session_timer.disconnect();
+    save_plan();
     core::Session s = m_window;
     s.tabs.clear();
     s.active = -1;

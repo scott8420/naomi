@@ -1,5 +1,6 @@
 #pragma once
 #include "BuildPane.hpp"
+#include "DebugPane.hpp"
 #include "FindBar.hpp"
 #include "FolderPane.hpp"
 #include "GitWatch.hpp"
@@ -16,6 +17,8 @@
 #include "TerminalPane.hpp"
 #include "WelcomePage.hpp"
 #include "core/Choices.hpp"
+#include "core/Dap.hpp"
+#include "core/DebugPlan.hpp"
 #include "core/OpenTarget.hpp"
 #include "core/Session.hpp"
 #include "core/Trail.hpp"
@@ -30,11 +33,13 @@
 #include <gtkmm/filedialog.h>
 
 #include <chrono>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -52,6 +57,7 @@
 //   edit      src/Shell_edit.cpp      comment, duplicate, go to line, the language, .editorconfig, zoom
 //   find      src/Shell_find.cpp      the find bar, the search panel, replacing
 //   build     src/Shell_build.cpp     the project's scripts, their errors, the space below the text
+//   debug     src/Shell_debug.cpp     gdb: starting, stepping, the breakpoints, where the program stands
 //   terminal  src/Shell_terminal.cpp  your shell below the text, and whose the keys are
 //   format    src/Shell_format.cpp    one key, on save, what to install
 //   git       src/Shell_git.cpp       what changed since the last commit, the branch
@@ -82,6 +88,8 @@
 //   "What offers names while I type?"      EditorPane_offers.cpp; when and which: core/Completion; read by core/Lsp_offers
 //   "What does F12 ask, and of whom?"      core/Lsp: Question, Answer; what comes of it: on_answer
 //   "What does renaming in the code write?"  on_renamed; core/Lsp_answers trusts no edit; core/Contents writes
+//   "What does F5 start?"                  start_debug; the line is core/DebugPlan's; gdb is core/Dap's
+//   "How does a breakpoint keep its line?" a mark in EditorPane_stops.cpp, then settle_stops; for gdb: stops_for_gdb
 //   "Whose is a key in the terminal?"      core/Terminal: terminal_first
 //   "What does git say?"                   core/Git; asked by GitWatch; shown by git_look, mark_lines
 //   "Which file is the info about?"        on_selected; what it says: core/FileInfo
@@ -113,7 +121,7 @@ private:
 
     // ── zones ──────────────────────────────────────────────────────────────
     void build_header();                                         // zone
-    void build_body();                                           // zone: tree | tabs or welcome | preview, over the search, the build or the terminal; the info; the status line
+    void build_body();                                           // zone: tree | tabs or welcome | preview, over the search, the build, the debugger or the terminal; the info; the status line
     Glib::RefPtr<Gio::Menu> build_menu();                        // zone
     Glib::RefPtr<Gio::Menu> build_file_menu();                   // zone
     Glib::RefPtr<Gio::Menu> build_edit_menu();                   // zone
@@ -122,6 +130,7 @@ private:
     Glib::RefPtr<Gio::Menu> build_view_menu();                   // zone
     Glib::RefPtr<Gio::Menu> build_project_menu();                // zone
     Glib::RefPtr<Gio::Menu> build_jobs_menu();                   // zone
+    Glib::RefPtr<Gio::Menu> build_debug_menu();                  // zone
 
     // ── bindings ───────────────────────────────────────────────────────────
     void bind_actions();                                         // bindings
@@ -131,6 +140,7 @@ private:
     void bind_edit();                                            // bindings: the editing keys, their bar and box
     void bind_find();                                            // bindings: the find bar and the search panel
     void bind_build();                                           // bindings: the scripts' keys and their panel
+    void bind_debug();                                           // bindings: the keys, the panel's buttons, gdb's news
     void bind_terminal();                                        // bindings: its key, its button, and the keys it needs
     void bind_git();                                             // bindings: what makes the marks look again, and comparing
     void bind_help();                                            // bindings: the servers' news, and the keys to it
@@ -245,7 +255,36 @@ private:
     void on_built(const std::string& verdict);                   // build
     void on_show_build();                                        // build: Ctrl+Shift+M
     void close_build();                                          // build
-    void show_below(Gtk::Widget* which);                         // build: the search, the build, the terminal or nothing
+    void show_below(Gtk::Widget* which);                         // build: the search, the build, the debugger, the terminal or nothing
+
+    // ── debugging ──────────────────────────────────────────────────────────
+    void on_debug();                                             // debug: F5: start, or go on
+    void start_debug(const std::string& line);                   // debug
+    void on_step(core::Dap::Step how);                           // debug: F10, F11, Shift+F11
+    void on_debug_pause();                                       // debug: F6
+    void on_debug_stop();                                        // debug: Shift+F5
+    void on_show_debug();                                        // debug
+    void open_debug();                                           // debug: the panel, with the best guess in it
+    void close_debug();                                          // debug
+    void follow_debug();                                         // debug: the panel is the open folder's
+    std::string debug_folder() const;                            // debug
+    void on_debug_news();                                        // debug
+    void on_stopped(const core::Dap::Now& now);                  // debug: go there
+    void on_debug_ended(const core::Dap::Now& now);              // debug
+    void on_bound(const std::map<std::pair<std::string, int>, core::Dap::Bound>& bound);   // debug: which lines have code
+    void forget_debugged();                                      // debug
+    void stand_nowhere();                                        // debug
+    void paint_debug();                                          // debug
+    void on_breakpoint(int line);                                // debug: Ctrl+F9, in the tab in front
+    void on_plan_changed(const std::string& id, const std::string& path);   // debug
+    void paint_stops(Tab& tab);                                  // debug
+    void settle_stops(const Tab& tab);                           // debug
+    core::Dap::Stops stops_for_gdb();                            // debug
+    const std::string& built_text(const std::string& path);      // debug: what the program was built from
+    int  line_now(const std::string& path, int line);            // debug
+    std::string debug_file() const;                              // debug
+    void save_plan();                                            // debug
+    bool ask_about_debug();                                      // debug: at quitting
 
     // ── the terminal ───────────────────────────────────────────────────────
     void on_terminal();                                          // terminal: Ctrl+`
@@ -392,9 +431,10 @@ private:
     GoBar               m_go;           // there too, never both
     RenameBar           m_rename;       // and there
     LanguageBox         m_language_box; // floats, as quick open does
-    widgets::Box        m_below;        // one of the next three
+    widgets::Box        m_below;        // one of the next four
     SearchPane          m_search;
     BuildPane           m_build;
+    DebugPane           m_debug_pane;
     TerminalPane        m_terminal;
     widgets::Box        m_status;
     widgets::Label      m_status_left;  // the path, or what say() said
@@ -408,7 +448,8 @@ private:
     core::Files         m_files;
     core::Contents      m_contents;
     core::Languages     m_languages;
-    core::Desk          m_desk{m_settings, m_files, m_contents, m_languages};
+    core::DebugPlan     m_plan;
+    core::Desk          m_desk{m_settings, m_files, m_contents, m_languages, m_plan};
     core::Choices       m_choices{m_desk};       // everything but typing, which has the text's own undo
     core::UnsavedRooms  m_rooms;                 // the kept copies: where,
     std::mutex          m_kept_lock;             // guards the next one
@@ -422,6 +463,28 @@ private:
     std::shared_ptr<const core::Finder> m_finder;   // what the bar last looked for
     core::Project       m_project;               // of the open folder
     std::map<std::string, std::string> m_built;  // path -> the text that was built, of the files opened since
+
+    struct Debugging {
+        std::string folder;                  // where it runs; without a program, the one the panel is about
+        std::string name;                    // the program
+        std::filesystem::file_time_type built{};              // when it was
+        std::string note;                    // what may surprise: lines that don't fit
+        std::map<std::string, std::string> texts;             // path -> what it was built from
+        std::map<int, std::pair<std::string, int>> sent;      // breakpoint -> its line in that
+        std::map<std::pair<std::string, int>, core::Dap::Bound> bound;   // and what gdb made of it
+        std::set<int> settled;               // those that have been moved to where there is code
+        core::Dap::State seen = core::Dap::State::Starting;   // as painted
+        int         stops = 0;               // of Dap::Now, as last seen
+        std::string where;                   // the sentence about it
+        std::string path;                    // where it stands,
+        int         line = 0;                // in the text it was built from; 0: nowhere
+        bool        first = true;            // or only waits, for what it called
+    };
+    Debugging           m_debug;
+    bool                m_plan_due = false;      // to be saved
+    Glib::Dispatcher    m_debug_news;
+    sigc::connection    m_debug_calm;
+    std::unique_ptr<core::Dap> m_dap;            // null: nothing is being debugged
 
     struct Lines {
         std::shared_ptr<const std::string> was;
@@ -469,6 +532,7 @@ private:
 
     bool                m_quitting = false;   // already asked: really close now
     bool                m_end_terminal = false;   // asked too: what runs in it may be stopped
+    bool                m_end_debug = false;      // and what is being debugged
     int                 m_dialogs = 0;        // open dialogs of ours
     std::vector<core::OpenTarget> m_waiting;  // files that arrived while one was open
     sigc::connection    m_say_timer, m_session_timer, m_keep_timer, m_lines_soon, m_info_timer;

@@ -1,4 +1,5 @@
 #include "core/Terminal.hpp"
+#include "core/Shortcuts.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -62,6 +63,13 @@ bool terminal_first(const std::string& key, Held held) {
     if (!held.ctrl) return key.size() > 1 && key[0] == 'F' && std::isdigit(static_cast<unsigned char>(key[1]));   // F1 to F12
     if (std::ranges::find(kKept, key) != std::end(kKept)) return false;
     return !(held.shift && key.size() == 1 && std::isalpha(static_cast<unsigned char>(key[0])));
+}
+
+bool is_debug_key(const std::string& key, Held held) {
+    const std::string typed = std::string(held.ctrl ? "<Ctrl>" : "") + (held.shift ? "<Shift>" : "") + (held.alt ? "<Alt>" : "") + key;
+    return std::ranges::any_of(shortcut_registry(), [&](const ShortcutSpec& s) {
+        return s.section == "Debug" && std::ranges::find(s.accels, typed) != s.accels.end();
+    });
 }
 
 std::optional<std::string> cd_line(const std::string& folder) {

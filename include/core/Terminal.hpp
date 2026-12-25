@@ -31,6 +31,10 @@ std::vector<std::string> terminal_env(const char* const* env);
 struct Held { bool ctrl = false, shift = false, alt = false; };
 bool terminal_first(const std::string& key, Held held);
 
+// The debugger's own keys (core/Shortcuts), which work even in the terminal of the
+// program being debugged.
+bool is_debug_key(const std::string& key, Held held);
+
 // What to type for the shell to go there. None if the name has a control character
 // in it: the shell would act on that as a key.
 std::optional<std::string> cd_line(const std::string& folder);

@@ -50,7 +50,7 @@ GtkSourceStyleScheme* make_scheme(const core::Palette& p) {
 }
 
 GtkSourceStyleScheme* g_scheme = nullptr;   // what mix() made last; ours to keep
-GdkRGBA g_new, g_changed, g_gone, g_dim, g_warning;   // and the margin's
+GdkRGBA g_new, g_changed, g_gone, g_dim, g_warning, g_stop;   // and the margin's
 
 // ── The margin: a strip between the line numbers and the text ──────────────
 struct Margin {
@@ -144,6 +144,73 @@ void dots_class_init(DotsClass* c) {
     G_OBJECT_CLASS(c)->finalize = dots_finalize;
 }
 
+// ── The breakpoints, left of the dots: a click sets one, or takes it away ──
+struct StopStrip {
+    GtkSourceGutterRenderer parent;
+    EditorPane::Source* pane;
+    const std::function<void(int)>* clicked;
+};
+struct StopStripClass { GtkSourceGutterRendererClass parent; };
+G_DEFINE_TYPE(StopStrip, stop_strip, GTK_SOURCE_TYPE_GUTTER_RENDERER)
+
+constexpr int kStops = 18;
+
+void stop_strip_begin(GtkSourceGutterRenderer* self, GtkSourceGutterLines*) {
+    if (auto* pane = reinterpret_cast<StopStrip*>(self)->pane) pane->look_at_stops();
+}
+
+void stop_strip_line(GtkSourceGutterRenderer* self, GtkSnapshot* snapshot, GtkSourceGutterLines* lines, guint at) {
+    const auto* pane = reinterpret_cast<StopStrip*>(self)->pane;
+    if (!pane) return;
+    const int line = static_cast<int>(at);
+    const auto stop = pane->stop_lines.find(line);
+    const bool set = stop != pane->stop_lines.end(), stands = line == pane->stand_line;
+    const bool under = gtk_source_gutter_lines_is_prelit(lines, at);
+    if (!set && !stands && !under) return;
+    int y = 0, height = 0;
+    line_at(lines, at, GTK_SOURCE_GUTTER_RENDERER_ALIGNMENT_MODE_FIRST, y, height);
+    const float middle = static_cast<float>(y) + static_cast<float>(height) / 2;
+    if (set || under) {   // full, or a ring where the program has no code; faint under the mouse
+        constexpr float size = 13;
+        const graphene_rect_t r = GRAPHENE_RECT_INIT((kStops - size) / 2, middle - size / 2, size, size);
+        GskRoundedRect round;
+        gsk_rounded_rect_init_from_rect(&round, &r, size / 2);
+        GdkRGBA colour = g_stop;
+        if (!set) colour.alpha = 0.35f;
+        if (set && !stop->second) {
+            const float wide[4] = {2, 2, 2, 2};
+            const GdkRGBA all[4] = {colour, colour, colour, colour};
+            gtk_snapshot_append_border(snapshot, &round, wide, all);
+        } else {
+            gtk_snapshot_push_rounded_clip(snapshot, &round);
+            gtk_snapshot_append_color(snapshot, &colour, &r);
+            gtk_snapshot_pop(snapshot);
+        }
+    }
+    if (!stands) return;
+    // An arrow, of bars a pixel high. On a breakpoint it is a smaller one, inside it.
+    const GdkRGBA colour = pane->stand_here ? g_warning : g_dim;
+    const int half = set ? 4 : 6;
+    for (int i = -half; i < half; ++i) {
+        const float wide = static_cast<float>(half - std::abs(i + (i < 0 ? 1 : 0))) * 1.5f;
+        const graphene_rect_t r = GRAPHENE_RECT_INIT((kStops - static_cast<float>(half) * 1.5f) / 2 + 0.5f, std::round(middle) + static_cast<float>(i), wide, 1);
+        gtk_snapshot_append_color(snapshot, &colour, &r);
+    }
+}
+
+gboolean stop_strip_clickable(GtkSourceGutterRenderer*, GtkTextIter*, GdkRectangle*) { return TRUE; }
+void stop_strip_click(GtkSourceGutterRenderer* self, GtkTextIter* at, GdkRectangle*, guint button, GdkModifierType, gint presses) {
+    const auto* clicked = reinterpret_cast<StopStrip*>(self)->clicked;
+    if (button == GDK_BUTTON_PRIMARY && presses == 1 && clicked && *clicked) (*clicked)(gtk_text_iter_get_line(at) + 1);
+}
+void stop_strip_init(StopStrip*) {}
+void stop_strip_class_init(StopStripClass* c) {
+    c->parent.begin = stop_strip_begin;
+    c->parent.snapshot_line = stop_strip_line;
+    c->parent.query_activatable = stop_strip_clickable;
+    c->parent.activate = stop_strip_click;
+}
+
 // ── A comparison's line numbers: its file's, and none beside a gap ─────────
 struct Numbers {
     GtkSourceGutterRendererText parent;
@@ -180,6 +247,7 @@ struct CodeView {
     GtkSourceView parent;
     const core::CompareSide* side;                  // the pane's
     const bool* newer;
+    EditorPane::Source* pane;                       // it may have a line where a program stands
 };
 struct CodeViewClass { GtkSourceViewClass parent; };
 G_DEFINE_TYPE(CodeView, code_view, GTK_SOURCE_TYPE_VIEW)
@@ -192,6 +260,18 @@ GdkRGBA thin(GdkRGBA colour, float alpha) {   // so that the code can be read th
 void code_view_layer(GtkTextView* self, GtkTextViewLayer layer, GtkSnapshot* snapshot) {
     GTK_TEXT_VIEW_CLASS(code_view_parent_class)->snapshot_layer(self, layer, snapshot);
     const auto* view = reinterpret_cast<CodeView*>(self);
+    if (layer == GTK_TEXT_VIEW_LAYER_BELOW_TEXT && view->pane && view->pane->stand) {
+        GdkRectangle seen;
+        GtkTextIter at;
+        int y = 0, height = 0;
+        gtk_text_view_get_visible_rect(self, &seen);
+        gtk_text_buffer_get_iter_at_mark(view->pane->text(), &at, view->pane->stand);
+        gtk_text_view_get_line_yrange(self, &at, &y, &height);
+        const GdkRGBA colour = thin(view->pane->stand_here ? g_warning : g_dim, 0.20f);
+        const int left = gtk_text_view_get_left_margin(self);
+        const graphene_rect_t r = GRAPHENE_RECT_INIT(static_cast<float>(seen.x - left), static_cast<float>(y), static_cast<float>(seen.width + 2 * left), static_cast<float>(height));
+        gtk_snapshot_append_color(snapshot, &colour, &r);
+    }
     if (layer != GTK_TEXT_VIEW_LAYER_BELOW_TEXT || !view->side || view->side->kinds.empty()) return;
     GdkRectangle seen;
     GtkTextIter it;
@@ -253,6 +333,13 @@ EditorPane::EditorPane(std::string_view name)
     gtk_widget_set_size_request(m->strip, kDots, -1);
     gtk_widget_set_visible(m->strip, FALSE);
     gtk_source_gutter_insert(gtk_source_view_get_gutter(m->view, GTK_TEXT_WINDOW_LEFT), GTK_SOURCE_GUTTER_RENDERER(m->strip), -50);
+    m->stop_strip = GTK_WIDGET(g_object_new(stop_strip_get_type(), nullptr));
+    reinterpret_cast<StopStrip*>(m->stop_strip)->pane = m.get();
+    reinterpret_cast<StopStrip*>(m->stop_strip)->clicked = &on_stop;
+    gtk_widget_set_size_request(m->stop_strip, kStops, -1);
+    gtk_widget_set_visible(m->stop_strip, FALSE);
+    gtk_source_gutter_insert(gtk_source_view_get_gutter(m->view, GTK_TEXT_WINDOW_LEFT), GTK_SOURCE_GUTTER_RENDERER(m->stop_strip), -60);
+    reinterpret_cast<CodeView*>(m->view)->pane = m.get();
     show_faults();
     watch_names();
     watch_offers();
@@ -330,6 +417,9 @@ EditorPane::~EditorPane() {
     m->undone.disconnect();
     m->rest.disconnect();
     unwatch_offers();
+    reinterpret_cast<StopStrip*>(m->stop_strip)->pane = nullptr;   // the view may outlive us by a moment
+    reinterpret_cast<StopStrip*>(m->stop_strip)->clicked = nullptr;
+    reinterpret_cast<CodeView*>(m->view)->pane = nullptr;
     if (m->bubble) {
         g_signal_handlers_disconnect_by_data(m->bubble, this);
         gtk_widget_unparent(m->bubble);
@@ -354,6 +444,7 @@ bool EditorPane::mix(const core::Palette& p) {
     gdk_rgba_parse(&g_changed, p.at("code_type").c_str());
     gdk_rgba_parse(&g_gone, p.at("code_bad").c_str());
     gdk_rgba_parse(&g_dim, p.at("code_dim").c_str());
+    gdk_rgba_parse(&g_stop, p.at("accent").c_str());
     gdk_rgba_parse(&g_warning, p.at("code_string").c_str());   // as in the build panel
     return ours;
 }
@@ -361,6 +452,7 @@ bool EditorPane::mix(const core::Palette& p) {
 void EditorPane::wear() {
     if (g_scheme) gtk_source_buffer_set_style_scheme(m->buffer, g_scheme);
     gtk_widget_queue_draw(m->margin);
+    gtk_widget_queue_draw(m->stop_strip);
     colour_side();
     colour_faults();
     gtk_widget_queue_draw(GTK_WIDGET(m->view));
@@ -402,6 +494,8 @@ void EditorPane::load(const std::string& text, bool plain) {
     m->seeking = false;
     end_offers();
     set_faults({});
+    set_stops({});   // they are the old text's; the Shell gives them again
+    stand_at(0);
     gtk_source_buffer_set_language(m->buffer, nullptr);   // don't colour the old text on its way out
     gtk_text_buffer_begin_irreversible_action(m->text());
     gtk_text_buffer_set_text(m->text(), text.c_str(), static_cast<int>(text.size()));

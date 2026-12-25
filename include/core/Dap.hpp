@@ -44,6 +44,7 @@ public:
     struct Bound {                           // what became of a line asked for
         bool known = false;                  // gdb found code for it
         int  line = 0;                       // where: it may be further down
+        bool operator==(const Bound&) const = default;
     };
     struct Now {
         State              state = State::Starting;

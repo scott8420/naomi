@@ -24,7 +24,17 @@ Glib::RefPtr<App> App::create() {
     return Glib::make_refptr_for_instance(new App());
 }
 
-App::App() : Gtk::Application("io.github.scott8420.Naomi", Gio::Application::Flags::HANDLES_OPEN) {
+namespace {
+// A second Naomi hands its files to the first and ends: not one that Naomi is
+// debugging (Shell_debug.cpp sets this).
+Gio::Application::Flags how_to_run() {
+    auto flags = Gio::Application::Flags::HANDLES_OPEN;
+    if (g_getenv("NAOMI_OWN_WINDOW")) flags |= Gio::Application::Flags::NON_UNIQUE;
+    return flags;
+}
+}  // namespace
+
+App::App() : Gtk::Application("io.github.scott8420.Naomi", how_to_run()) {
     set_option_context_parameter_string("[FILE[:LINE[:COLUMN]] | FOLDER]...");
     set_option_context_summary("A code editor for GNOME.");
 }

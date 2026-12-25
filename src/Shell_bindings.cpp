@@ -66,6 +66,7 @@ void Shell::bind_tab(const TabPtr& tab) {  // bindings
         t->keep_due = true;
         keep_soon();
         if (t == m_tab.get()) { m_preview.text_changed(); mark_lines_soon(); }
+        settle_stops(*t);
         m_help.changed(t->doc.path);
         if (t == m_tab.get()) names_changed();
         if (m_info.out() && (t == m_tab.get() || t->doc.path == m_info_path)) info_soon();
@@ -78,6 +79,7 @@ void Shell::bind_tab(const TabPtr& tab) {  // bindings
             std::chrono::steady_clock::now() - m_preview_led < std::chrono::milliseconds(300)) return;
         m_preview.scroll_to(t->pane.place());
     };
+    t->pane.on_stop       = [this, t](int line) { if (t == m_tab.get()) on_breakpoint(line); };
     t->pane.on_hover      = [this, t](int at) { on_hover_wanted(*t, at); };
     // From the idle loop: it may open a tab, in the middle of a click in this one.
     t->pane.on_follow     = [this] { Glib::signal_idle().connect_once([this] { on_definition(); }); };
@@ -231,6 +233,38 @@ void Shell::bind_build() {  // bindings
     m_build.on_closed = [this] { close_build(); };
 }
 
+void Shell::bind_debug() {  // bindings
+    using Step = core::Dap::Step;
+    add_action("debug",       sigc::mem_fun(*this, &Shell::on_debug));
+    add_action("debug-pause", sigc::mem_fun(*this, &Shell::on_debug_pause));
+    add_action("debug-stop",  sigc::mem_fun(*this, &Shell::on_debug_stop));
+    add_action("debug-over",  [this] { on_step(Step::Over); });
+    add_action("debug-into",  [this] { on_step(Step::In); });
+    add_action("debug-out",   [this] { on_step(Step::Out); });
+    add_action("show-debug",  [this] { once_menu_shut([this] { on_show_debug(); }); });
+    add_action("breakpoint",  [this] { if (in_the_text()) on_breakpoint(m_tab->pane.line()); });
+    add_action("no-breakpoints", [this] {
+        if (m_plan.stops().empty()) say("There are no breakpoints");
+        else core::choices::no_breakpoints(m_choices, m_desk);
+    });
+    m_debug_news.connect([this] { on_debug_news(); });
+
+    m_debug_pane.on_press = [this](DebugPane::Press p) {
+        using Press = DebugPane::Press;
+        switch (p) {
+            case Press::Start: if (m_dap || m_dialogs > 0) on_debug(); else start_debug(m_debug_pane.line()); return;
+            case Press::Pause: on_debug_pause(); return;
+            case Press::Over:  on_step(Step::Over); return;
+            case Press::Into:  on_step(Step::In); return;
+            case Press::Out:   on_step(Step::Out); return;
+            case Press::Stop:  on_debug_stop(); return;
+        }
+    };
+    m_debug_pane.built     = [this] { return core::built_programs(debug_folder()); };
+    m_debug_pane.on_closed = [this] { close_debug(); };
+    paint_debug();
+}
+
 void Shell::bind_terminal() {  // bindings
     add_action("terminal", sigc::mem_fun(*this, &Shell::on_terminal));
     m_terminal_button.signal_clicked().connect([this] { if (m_terminal.get_visible()) close_terminal(); else on_terminal(); });
@@ -342,6 +376,8 @@ void Shell::bind_choices() {  // bindings
     m_files.set_door(door);
     m_contents.set_door(door);
     m_languages.set_door(door);
+    m_plan.set_door(door);
+    m_plan.set_on_change([this](const std::string& id, const std::string& path) { on_plan_changed(id, path); });
     m_languages.set_on_change([this](const std::string& file) { language_changed(file); });
     m_contents.set_on_change([this] {   // its results are for what was there before
         const bool names = m_search.get_visible() && m_search.showing();
@@ -447,6 +483,7 @@ void Shell::bind_palettes() {  // bindings
         for (const auto& t : m_tabs) t->wear();
         m_preview.wear(p);
         m_build.wear(p);
+        m_debug_pane.program.wear(p);
         m_terminal.wear(p);
         const auto hard = core::palette_hard_to_read(p);
         if (!painted) say("The code's colours could not be written to ~/.cache/naomi");

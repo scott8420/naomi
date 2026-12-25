@@ -1,5 +1,6 @@
 #include "TerminalPane.hpp"
 #include "Log.hpp"
+#include "ProgramView.hpp"
 #include "core/About.hpp"
 #include "core/Terminal.hpp"
 
@@ -11,10 +12,14 @@
 #include <gtkmm/eventcontrollerscroll.h>
 #include <pangomm/fontdescription.h>
 
+#include <cerrno>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 
+#include <fcntl.h>
 #include <sys/wait.h>
+#include <unistd.h>
 #include <vte/vte.h>
 
 namespace naomi {
@@ -33,6 +38,69 @@ std::string with_tilde(const std::string& path) {
     const std::string home = Glib::get_home_dir();
     if (path == home) return "~";
     return path.starts_with(home + "/") ? "~" + path.substr(home.size()) : path;
+}
+
+// ── What the two views have in common ──────────────────────────────────────
+
+VteTerminal* new_view(Gtk::ScrolledWindow& in, const char* name) {
+    auto* view = VTE_TERMINAL(vte_terminal_new());
+    gtk_widget_set_name(GTK_WIDGET(view), name);
+    vte_terminal_set_scrollback_lines(view, kScrollback);
+    vte_terminal_set_scroll_on_output(view, FALSE);
+    vte_terminal_set_scroll_on_keystroke(view, TRUE);
+    vte_terminal_set_mouse_autohide(view, TRUE);
+    gtk_scrolled_window_set_policy(in.gobj(), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_child(in.gobj(), GTK_WIDGET(view));
+    return view;
+}
+
+void menu_for(Gtk::Widget& in, VteTerminal* view) {
+    auto group = Gio::SimpleActionGroup::create();
+    auto can_copy = group->add_action("copy", [view] { vte_terminal_copy_clipboard_format(view, VTE_FORMAT_TEXT); });
+    group->add_action("paste", [view] { vte_terminal_paste_clipboard(view); });
+    group->add_action("select-all", [view] { vte_terminal_select_all(view); });
+    in.insert_action_group("terminal", group);
+    can_copy->set_enabled(false);
+    g_signal_connect_object(view, "selection-changed", G_CALLBACK(+[](VteTerminal* v, gpointer action) {
+        g_simple_action_set_enabled(G_SIMPLE_ACTION(action), vte_terminal_get_has_selection(v));
+    }), can_copy->gobj(), GConnectFlags(0));
+
+    auto menu = Gio::Menu::create();
+    menu->append("Copy", "terminal.copy");
+    menu->append("Paste", "terminal.paste");
+    menu->append("Select All", "terminal.select-all");
+    vte_terminal_set_context_menu_model(view, G_MENU_MODEL(menu->gobj()));
+}
+
+void send_to(VteTerminal* view, Gtk::EventControllerKey& from) {
+    // GTK 4.24 deprecates this for a call that only text entries have. A terminal is not one, and VTE
+    // offers nothing else that takes a key press, so this one warning is turned off, here only.
+    G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+    gtk_event_controller_key_forward(from.gobj(), GTK_WIDGET(view));
+    G_GNUC_END_IGNORE_DEPRECATIONS
+}
+
+void copy_from(VteTerminal* view) {
+    if (vte_terminal_get_has_selection(view)) vte_terminal_copy_clipboard_format(view, VTE_FORMAT_TEXT);
+}
+
+void wear_view(VteTerminal* view, const core::Palette& p) {
+    const auto text = colour(p.at("code_text")), ground = colour(p.at("code_ground"));
+    std::vector<GdkRGBA> sixteen;
+    for (const auto& c : core::terminal_colours(p)) sixteen.push_back(colour(c));
+    vte_terminal_set_colors(view, &text, &ground, sixteen.data(), sixteen.size());
+    const auto caret = colour(p.at("code_keyword")), picked = colour(p.at("code_selection")), on_it = colour(p.at("code_selection_text"));
+    vte_terminal_set_color_cursor(view, &caret);
+    vte_terminal_set_color_cursor_foreground(view, &ground);
+    vte_terminal_set_color_highlight(view, &picked);
+    vte_terminal_set_color_highlight_foreground(view, &on_it);
+}
+
+void font_view(VteTerminal* view, const std::string& name, int zoom) {
+    Pango::FontDescription d(name.empty() ? "Monospace" : name);
+    if (d.get_size() <= 0) d.set_size(11 * PANGO_SCALE);   // 11: naomi.css
+    vte_terminal_set_font(view, d.gobj());
+    vte_terminal_set_font_scale(view, zoom / 100.0);
 }
 }  // namespace
 
@@ -64,7 +132,7 @@ TerminalPane::TerminalPane(std::string_view name)
     widgets::Box::append(m_row);
     m_row.set_size_request(-1, 38);   // the same with and without the button
     build_view();
-    build_menu();
+    menu_for(*this, m_view);
     m_scroll.set_vexpand(true);
     widgets::Box::append(m_scroll);
 
@@ -84,15 +152,7 @@ TerminalPane::~TerminalPane() {
 }
 
 void TerminalPane::build_view() {
-    m_view = VTE_TERMINAL(vte_terminal_new());
-    auto* widget = GTK_WIDGET(m_view);
-    gtk_widget_set_name(widget, "shell.terminal.view");
-    vte_terminal_set_scrollback_lines(m_view, kScrollback);
-    vte_terminal_set_scroll_on_output(m_view, FALSE);
-    vte_terminal_set_scroll_on_keystroke(m_view, TRUE);
-    vte_terminal_set_mouse_autohide(m_view, TRUE);
-    gtk_scrolled_window_set_policy(m_scroll.gobj(), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-    gtk_scrolled_window_set_child(m_scroll.gobj(), widget);
+    m_view = new_view(m_scroll, "shell.terminal.view");
     g_signal_connect(m_view, "child-exited", G_CALLBACK(+[](VteTerminal*, int status, gpointer self) {
         static_cast<TerminalPane*>(self)->ended(status);
     }), this);
@@ -109,24 +169,6 @@ void TerminalPane::build_view() {
         return true;
     }, false);
     m_scroll.add_controller(wheel);
-}
-
-void TerminalPane::build_menu() {
-    auto group = Gio::SimpleActionGroup::create();
-    auto can_copy = group->add_action("copy", [this] { copy(); });
-    group->add_action("paste", [this] { paste(); });
-    group->add_action("select-all", [this] { vte_terminal_select_all(m_view); });
-    insert_action_group("terminal", group);
-    can_copy->set_enabled(false);
-    g_signal_connect_object(m_view, "selection-changed", G_CALLBACK(+[](VteTerminal* view, gpointer action) {
-        g_simple_action_set_enabled(G_SIMPLE_ACTION(action), vte_terminal_get_has_selection(view));
-    }), can_copy->gobj(), GConnectFlags(0));
-
-    auto menu = Gio::Menu::create();
-    menu->append("Copy", "terminal.copy");
-    menu->append("Paste", "terminal.paste");
-    menu->append("Select All", "terminal.select-all");
-    vte_terminal_set_context_menu_model(m_view, G_MENU_MODEL(menu->gobj()));
 }
 
 // ── The shell ──────────────────────────────────────────────────────────────
@@ -228,41 +270,60 @@ bool TerminalPane::has_keyboard() const {
     return gtk_widget_has_focus(GTK_WIDGET(m_view));
 }
 
-void TerminalPane::send_key(Gtk::EventControllerKey& from) {
-    // GTK 4.24 deprecates this for a call that only text entries have. A terminal is not one, and VTE
-    // offers nothing else that takes a key press, so this one warning is turned off, here only.
-    G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-    gtk_event_controller_key_forward(from.gobj(), GTK_WIDGET(m_view));
-    G_GNUC_END_IGNORE_DEPRECATIONS
-}
-
-void TerminalPane::copy() {
-    if (vte_terminal_get_has_selection(m_view)) vte_terminal_copy_clipboard_format(m_view, VTE_FORMAT_TEXT);
-}
-
+void TerminalPane::send_key(Gtk::EventControllerKey& from) { send_to(m_view, from); }
+void TerminalPane::copy() { copy_from(m_view); }
 void TerminalPane::paste() { vte_terminal_paste_clipboard(m_view); }
 
-void TerminalPane::wear(const core::Palette& p) {
-    const auto text = colour(p.at("code_text")), ground = colour(p.at("code_ground"));
-    std::vector<GdkRGBA> sixteen;
-    for (const auto& c : core::terminal_colours(p)) sixteen.push_back(colour(c));
-    vte_terminal_set_colors(m_view, &text, &ground, sixteen.data(), sixteen.size());
-    const auto caret = colour(p.at("code_keyword")), picked = colour(p.at("code_selection")), on_it = colour(p.at("code_selection_text"));
-    vte_terminal_set_color_cursor(m_view, &caret);
-    vte_terminal_set_color_cursor_foreground(m_view, &ground);
-    vte_terminal_set_color_highlight(m_view, &picked);
-    vte_terminal_set_color_highlight_foreground(m_view, &on_it);
-}
-
-void TerminalPane::font(const std::string& name, int zoom) {
-    Pango::FontDescription d(name.empty() ? "Monospace" : name);
-    if (d.get_size() <= 0) d.set_size(11 * PANGO_SCALE);   // 11: naomi.css
-    vte_terminal_set_font(m_view, d.gobj());
-    vte_terminal_set_font_scale(m_view, zoom / 100.0);
-}
+void TerminalPane::wear(const core::Palette& p) { wear_view(m_view, p); }
+void TerminalPane::font(const std::string& name, int zoom) { font_view(m_view, name, zoom); }
 
 std::string TerminalPane::library_version() {
     return core::version_text(vte_get_major_version(), vte_get_minor_version(), vte_get_micro_version());
 }
+
+// ── The terminal of a program being debugged ───────────────────────────────
+
+ProgramView::ProgramView(std::string_view name) : widgets::ScrolledWindow(name), m_view(new_view(*this, "shell.debug.view")) {
+    menu_for(*this, m_view);
+}
+
+ProgramView::~ProgramView() { end(); }
+
+std::string ProgramView::begin(std::string& why) {
+    end();
+    GError* error = nullptr;
+    VtePty* pty = vte_pty_new_sync(VTE_PTY_DEFAULT, nullptr, &error);
+    if (!pty) {
+        why = error->message;
+        g_error_free(error);
+        return "";
+    }
+    char name[128];
+    if (::ptsname_r(vte_pty_get_fd(pty), name, sizeof name) == 0) m_end = ::open(name, O_RDWR | O_NOCTTY | O_CLOEXEC);
+    if (m_end < 0) {
+        why = g_strerror(errno);
+        g_object_unref(pty);
+        return "";
+    }
+    vte_terminal_reset(m_view, TRUE, TRUE);
+    vte_terminal_set_pty(m_view, pty);   // and its size with it
+    vte_terminal_set_input_enabled(m_view, TRUE);
+    g_object_unref(pty);
+    return name;
+}
+
+void ProgramView::end() {
+    if (m_end < 0) return;
+    ::close(m_end);   // VTE reads what is left, and is then done with it
+    m_end = -1;
+    vte_terminal_set_input_enabled(m_view, FALSE);
+}
+
+bool ProgramView::has_keyboard() const { return gtk_widget_has_focus(GTK_WIDGET(m_view)); }
+void ProgramView::send_key(Gtk::EventControllerKey& from) { send_to(m_view, from); }
+void ProgramView::copy() { copy_from(m_view); }
+void ProgramView::paste() { vte_terminal_paste_clipboard(m_view); }
+void ProgramView::wear(const core::Palette& p) { wear_view(m_view, p); }
+void ProgramView::font(const std::string& name, int zoom) { font_view(m_view, name, zoom); }
 
 }  // namespace naomi

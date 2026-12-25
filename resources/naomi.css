@@ -144,6 +144,9 @@ window.look .build-pane textview.output > text > selection { background-color: @
 window.look .terminal-pane { padding: 8px 10px; background-color: alpha(@code_ground, 0.35); color: @ground_text; }
 window.look .terminal-pane vte-terminal { padding: 6px 10px; }
 
+window.look .debug-pane entry { min-height: 28px; }
+window.look .debug-pane .trouble { color: @ground_text; font-weight: 700; }
+
 /* The preview. What is on the page itself is preview/page.css. */
 window.look .preview { background-color: @code_ground; }
 window.look .preview-bar { padding: 5px 8px 5px 14px; background-color: @menu; color: @ground_text; font-size: 0.9em; }

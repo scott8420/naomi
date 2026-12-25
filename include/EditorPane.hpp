@@ -30,7 +30,7 @@
 // src/EditorPane_text.cpp has the half that is any text view's, and
 // src/EditorPane_faults.cpp the errors underlined in it, and src/EditorPane_names.cpp
 // what there is to know of a name in it, and src/EditorPane_offers.cpp what could be
-// written next.
+// written next, and src/EditorPane_stops.cpp the breakpoints.
 //
 // It knows nothing about files on disk. The Shell hands it text and a name to
 // colour by, and asks for the text back.
@@ -95,6 +95,16 @@ public:
     bool complete();                        // at the caret, now. false: there can't be a name here
     void set_offers(int from, const std::vector<core::Offer>& offers, bool ok);   // the answer to on_offer, however late
 
+    struct Source;                          // the GtkSourceView side: src/EditorPane_source.hpp
+
+    // ── debugging ──────────────────────────────────────────────────────────
+    struct StopMark { int id = 0, line = 1; bool known = true; };   // known: not that there is no code there
+    void stoppable(bool on);                // can a program stop in this text? Then there is a strip to click in
+    void set_stops(const std::vector<StopMark>& stops);          // the breakpoints. They move with the text from here on
+    std::vector<std::pair<int, int>> stops() const;              // id and line, as of now
+    void stand_at(int line, bool here = true);                   // the program does, or waits there for what it called; 0: nowhere
+    void show_line(int line);               // the caret to its first word; scrolls only if it is out of sight
+
     // Turns the pane into one side of a comparison, for good: read-only, each line
     // with its own file's number, the gaps shaded. set_language_for comes next.
     void show_side(const core::CompareSide& side, bool newer, bool plain);
@@ -145,6 +155,7 @@ public:
     std::function<bool(int at, int from)> on_offer;   // what fits the word from there to there? set_offers answers; false: it won't
     std::function<void()> on_no_offers;     // complete() found nothing
     std::function<void(const std::string& line)> on_added;       // with one that was taken: its #include or import
+    std::function<void(int line)> on_stop;  // a click in the strip
     std::function<void()> on_follow;        // Ctrl and a click on one: the caret is there now. The same
 
 private:
@@ -176,7 +187,6 @@ private:
     void show_caret();                      // scrolls only if it is out of sight
     void settle();                          // keeps the line scrolled to in place while GTK measures the file
 
-    struct Source;                          // the GtkSourceView side
     std::unique_ptr<Source> m;
 };
 

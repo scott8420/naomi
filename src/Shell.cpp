@@ -54,6 +54,7 @@ Shell::Shell()
       m_below("shell.below"),
       m_search("shell.search"),
       m_build("shell.build"),
+      m_debug_pane("shell.debug"),
       m_terminal("shell.terminal"),
       m_status("shell.status", Gtk::Orientation::HORIZONTAL, 16),
       m_status_left("shell.status.left"),
@@ -78,6 +79,8 @@ Shell::Shell()
 
 Shell::~Shell() {
     for (const auto& t : m_tabs) t->format_run.stop();
+    m_debug_calm.disconnect();
+    m_dap.reset();   // its thread may be about to call
 }
 
 void Shell::build_ui() {
@@ -89,6 +92,7 @@ void Shell::build_ui() {
     bind_edit();
     bind_find();
     bind_build();
+    bind_debug();
     bind_terminal();
     bind_git();
     bind_help();
@@ -102,6 +106,7 @@ void Shell::build_ui() {
     m_recents = core::load_recents(recents_file());
     paint_recents();
     m_languages.load(languages_file());
+    m_plan.load(debug_file());
     load_settings();   // before the tabs: they are born wearing the palette
     load_session();
     find_project();

@@ -145,6 +145,7 @@ add_executable(naomi
     src/Shell_edit.cpp
     src/Shell_find.cpp
     src/Shell_build.cpp
+    src/Shell_debug.cpp
     src/Shell_terminal.cpp
     src/Shell_format.cpp
     src/Shell_git.cpp
@@ -168,12 +169,14 @@ add_executable(naomi
     src/InfoPane.cpp           # Shift+F9: about the selected file
     src/ComparePane.cpp        # the last commit beside the text
     src/BuildPane.cpp          # Ctrl+Shift+B: the project's scripts, and their errors
-    src/TerminalPane.cpp       # Ctrl+`: the only file that includes vte/
+    src/DebugPane.cpp          # F5: the program being debugged
+    src/TerminalPane.cpp       # Ctrl+`: the only file that includes vte/; ProgramView is in it too
     src/Trash.cpp              # the desktop's Trash, for core/Files
     src/EditorPane.cpp         # the only file that includes gtksourceview/
     src/EditorPane_text.cpp    # its other half: scrolling, selecting, changing
     src/EditorPane_faults.cpp  # the errors in it, underlined
     src/EditorPane_names.cpp   # what there is to know of a name in it
+    src/EditorPane_stops.cpp   # the breakpoints
     src/EditorPane_offers.cpp  # what could be written next: when, and taking it
     src/OfferBox.cpp           # the list of that
     src/LanguageHelp.cpp       # the servers the open files need

@@ -29,6 +29,7 @@ DEPS=(
     "opt|cmd:shellcheck|ShellCheck (finds the errors in shell scripts)|ShellCheck|shellcheck|shellcheck"
     "opt|cmd:pylsp|pylsp (knows the names in Python)|python3-lsp-server|python3-pylsp|python-lsp-server"
     "opt|cmd:pyflakes,cmd:pyflakes3|pyflakes (finds the errors in Python)|python3-pyflakes|python3-pyflakes|python-pyflakes"
+    "opt|cmd:gdb|gdb (runs a program step by step)|gdb|gdb|gdb"
     "opt|cmd:clang-format|clang-format (formats C and C++)|clang-tools-extra|clang-format|clang"
     "opt|cmd:black|black (formats Python)|black|black|python-black"
     "opt|cmd:shfmt|shfmt (formats shell scripts)|-|shfmt|shfmt"

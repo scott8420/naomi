@@ -25,17 +25,20 @@ void Shell::close_terminal() {  // terminal: whatever runs goes on
 // The window sees each key first, and its shortcuts would come next: Ctrl+W would
 // close a tab and not take back a word.
 bool Shell::key_for_terminal(Gtk::EventControllerKey& keys, guint key, Gdk::ModifierType state) {  // terminal
-    if (!m_terminal.has_keyboard()) return false;
+    const bool ours = m_debug_pane.program.has_keyboard();
+    if (!ours && !m_terminal.has_keyboard()) return false;
+    auto& program = m_debug_pane.program;
     const auto has = [state](Gdk::ModifierType one) { return (state & one) == one; };
     const core::Held held{has(Gdk::ModifierType::CONTROL_MASK), has(Gdk::ModifierType::SHIFT_MASK), has(Gdk::ModifierType::ALT_MASK)};
     if (held.ctrl && held.shift && !held.alt) {   // as in every terminal; the second is the preview's elsewhere
         const auto low = gdk_keyval_to_lower(key);
-        if (low == GDK_KEY_c) { m_terminal.copy(); return true; }
-        if (low == GDK_KEY_v) { m_terminal.paste(); return true; }
+        if (low == GDK_KEY_c) { if (ours) program.copy(); else m_terminal.copy(); return true; }
+        if (low == GDK_KEY_v) { if (ours) program.paste(); else m_terminal.paste(); return true; }
     }
     const char* name = gdk_keyval_name(key);
     if (!name || !core::terminal_first(name, held)) return false;
-    m_terminal.send_key(keys);
+    if (ours && core::is_debug_key(name, held)) return false;   // F5 to F11 are about the program, and not for it
+    if (ours) program.send_key(keys); else m_terminal.send_key(keys);
     return true;
 }
 

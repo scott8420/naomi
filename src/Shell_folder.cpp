@@ -53,7 +53,7 @@ void Shell::on_close_folder() {  // folder: the tabs stay
     m_tree.open("");
     m_search.clear();
     find_project();
-    if (!m_build.running() && !m_terminal.get_visible()) show_below(nullptr);
+    if (!m_build.running() && !m_dap && !m_terminal.get_visible()) show_below(nullptr);
     show_tree(true);   // for the next one
     focus_text();
     session_changed();
@@ -115,6 +115,8 @@ void Shell::on_file_moved(const std::string& from, const std::string& to) {  // 
         const auto tabs = m_tabs;   // a copy: some may go
         m_languages.moved(was, now);
         save_languages();
+        m_plan.moved(was, now);
+        m_plan_due = true;
         for (const auto& t : tabs) {
             if (t->doc.path.empty() || !core::is_inside(t->doc.path, was)) continue;
             if (to.empty()) {

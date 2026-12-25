@@ -8,6 +8,7 @@
 #include <sigc++/connection.h>
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -44,6 +45,14 @@ struct EditorPane::Source {
     GtkTextTag*      fault_tags[3] = {};    // by Severity; made when first needed
     std::function<std::vector<std::pair<int, core::Severity>>()> fault_lines;
     std::pair<int, int> span(const Mark& f) const;   // where it is now, in characters
+    struct Stop { int id = 0; bool known = true; GtkTextMark* at = nullptr; };
+    std::vector<Stop> stops;            // the breakpoints
+    GtkWidget*       stop_strip = nullptr;  // left of everything; the view's
+    GtkTextMark*     stand = nullptr;   // where the program being debugged is
+    bool             stand_here = true; // or only waits there
+    std::map<int, bool> stop_lines;     // as of this drawing: from 0, and known
+    int              stand_line = -1;
+    void look_at_stops();
     struct Name { int from = 0, to = 0; std::string words; };
     std::optional<Name> hover;          // what is known of the name last asked about, until the text changes
     int              asked = -1;        // where a name starts that has been asked about, or is about to be

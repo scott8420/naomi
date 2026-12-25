@@ -59,7 +59,7 @@ void Shell::build_header() {  // zone
     set_titlebar(*header);
 }
 
-void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the search, the build or the terminal; the info; the status line
+void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the search, the build, the debugger or the terminal; the info; the status line
     m_strip.set_scrollable(true);
     m_strip.set_show_border(false);
     m_strip.set_focusable(false);   // Ctrl+Z must stay the text's after a click on a tab
@@ -87,10 +87,12 @@ void Shell::build_body() {  // zone: tree | tabs or welcome | preview, over the 
     m_split.set_start_child(m_pair);
     m_below.append(m_search);
     m_below.append(m_build);
+    m_below.append(m_debug_pane);
     m_below.append(m_terminal);
     m_below.set_visible(false);
     m_search.set_hexpand(true);
     m_build.set_hexpand(true);
+    m_debug_pane.set_hexpand(true);
     m_terminal.set_hexpand(true);
     m_split.set_end_child(m_below);
     m_split.set_resize_end_child(false);
@@ -145,6 +147,7 @@ Glib::RefPtr<Gio::Menu> Shell::build_menu() {  // zone
     kinds->append_submenu("View", build_view_menu());
     kinds->append_submenu("Project", build_project_menu());
     kinds->append_submenu("Build", build_jobs_menu());
+    kinds->append_submenu("Debug", build_debug_menu());
     menu->append_section(kinds);
 
     auto app = Gio::Menu::create();
@@ -192,6 +195,9 @@ Glib::RefPtr<Gio::Menu> Shell::build_names_menu() {  // zone
     name->append_item(key_shown("Rename in the Code…", "win.rename-name", "F2"));
     name->append("What Is This?", "win.explain");
     menu->append_section(name);
+    auto debug = Gio::Menu::create();
+    debug->append("Breakpoint Here, or Not", "win.breakpoint");
+    menu->append_section(debug);
     return menu;
 }
 
@@ -252,6 +258,7 @@ Glib::RefPtr<Gio::Menu> Shell::build_view_menu() {  // zone
     panels->append("File Info", "win.show-info");
     panels->append("Preview", "win.show-preview");
     panels->append("Build Panel", "win.show-build");
+    panels->append("Debug Panel", "win.show-debug");
     panels->append("Terminal", "win.terminal");
     menu->append_section(panels);
     auto preview = Gio::Menu::create();
@@ -301,6 +308,28 @@ Glib::RefPtr<Gio::Menu> Shell::build_jobs_menu() {  // zone
     typing->append("Next in This File", "win.next-fault");
     typing->append("Previous in This File", "win.prev-fault");
     menu->append_section(typing);
+    return menu;
+}
+
+Glib::RefPtr<Gio::Menu> Shell::build_debug_menu() {  // zone
+    auto menu = Gio::Menu::create();
+    auto run = Gio::Menu::create();
+    run->append("Start or Continue", "win.debug");
+    run->append("Pause", "win.debug-pause");
+    run->append("Stop", "win.debug-stop");
+    menu->append_section(run);
+    auto step = Gio::Menu::create();
+    step->append("Step Over", "win.debug-over");
+    step->append("Step Into", "win.debug-into");
+    step->append("Step Out", "win.debug-out");
+    menu->append_section(step);
+    auto stops = Gio::Menu::create();
+    stops->append("Breakpoint Here, or Not", "win.breakpoint");
+    stops->append("Remove All Breakpoints", "win.no-breakpoints");
+    menu->append_section(stops);
+    auto panel = Gio::Menu::create();
+    panel->append("Debug Panel", "win.show-debug");
+    menu->append_section(panel);
     return menu;
 }
 

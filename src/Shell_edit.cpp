@@ -67,6 +67,7 @@ void Shell::close_go() {  // edit
 void Shell::dress(Tab& tab) {  // edit: once its text is there, and whenever its name changes
     tab.pane.set_rules(core::editor_rules(tab.doc.path));
     tab.pane.set_language_for(tab.doc.path, m_languages.of(known_as(tab)).value_or(""));
+    paint_stops(tab);
 }
 
 void Shell::check_rules() {  // edit: an .editorconfig may have been written
@@ -145,6 +146,7 @@ void Shell::on_zoom(int by) {  // edit: 0 is back to its own size
 
 void Shell::wear_font() {  // edit: the one chosen, at the size it is zoomed to
     look::font(m_settings.get(core::choices::kFont).value_or(""), m_window.zoom);
+    m_debug_pane.program.font(m_settings.get(core::choices::kFont).value_or(""), m_window.zoom);
     m_terminal.font(m_settings.get(core::choices::kFont).value_or(""), m_window.zoom);
 }
 

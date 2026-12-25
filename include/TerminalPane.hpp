@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // TerminalPane -- Ctrl+`: your own shell, in a panel below the text.
 //
-// TerminalPane.cpp is the only file that includes vte/. VTE starts the shell too,
+// TerminalPane.cpp is the only file that includes vte/, and has ProgramView too. VTE starts the shell too,
 // not core/Proc, because it needs what Proc takes away: a terminal. The shell stays
 // when the panel is shut, and ends with Naomi.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -44,7 +44,6 @@ public:
 
 private:
     void build_view();
-    void build_menu();
     void start(const std::string& folder);
     void ended(int status);
     void go_home();
