@@ -250,7 +250,8 @@ void test_real(const fs::path& dir) {
     core::Files trash{[](const std::string&, std::string&, std::string& why) { why = "No Trash."; return false; }};
     core::Contents contents;
     core::Languages languages;
-    core::Desk desk{settings, trash, contents, languages};
+    core::DebugPlan plan;
+    core::Desk desk{settings, trash, contents, languages, plan};
     core::Choices j{desk};
     contents.set_door([&] { return j.open(); });
     const auto rename = [&](const core::Lsp::Answer& r, const std::string& was, const std::string& now) {

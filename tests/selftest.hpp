@@ -26,6 +26,8 @@ void test_languages();     // test_languages.cpp   Go, shell and Python, with th
 void test_names();          // test_help.cpp        language servers: slow, wedged, crashed, and the real clangd
 void test_offers();         // test_offers.cpp      what could be written next: when, which, and what taking it writes
 int  fake_server(const std::string& mode);   // and what it talks to: this program again
+void test_debug();         // test_debug.cpp       breakpoints, the program, and a real gdb
+int  fake_gdb(const std::string& mode);
 void test_info();          // test_info.cpp        what the info panel says of a file
 void test_edit();          // test_edit.cpp        comment, duplicate, .editorconfig, languages by hand
 void test_preview();       // test_preview.cpp     Markdown to HTML and its lines, links, what a page asks for

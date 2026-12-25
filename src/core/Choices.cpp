@@ -59,6 +59,26 @@ bool language(Choices& j, Desk& d, const std::string& file, const std::optional<
     return j.run(id ? "Language “" + title + "”" : "Language by Name", {key}, [&] { d.put(key, id); });
 }
 
+bool breakpoint(Choices& j, Desk& d, const std::string& path, int line) {
+    const std::string where = quoted(path) + " " + std::to_string(line);
+    std::vector<DebugPlan::Id> there;
+    for (const int id : d.plan.at(path, line)) there.push_back(DebugPlan::stop_id(id));
+    if (!there.empty()) return j.run("Remove Breakpoint in " + where, there, [&] { for (const auto& id : there) d.put(id, std::nullopt); });
+    const auto id = DebugPlan::stop_id(d.plan.new_stop());
+    return j.run("Breakpoint in " + where, {id}, [&] { d.put(id, DebugPlan::stop_value(path, line)); });
+}
+
+bool no_breakpoints(Choices& j, Desk& d) {
+    std::vector<DebugPlan::Id> all;
+    for (const auto& [id, s] : d.plan.stops()) all.push_back(DebugPlan::stop_id(id));
+    return j.run("Remove All Breakpoints", all, [&] { for (const auto& id : all) d.put(id, std::nullopt); });
+}
+
+bool run_line(Choices& j, Desk& d, const std::string& folder, const std::string& line) {
+    const auto id = DebugPlan::run_id(folder);
+    return j.run("Debug " + brief(line), {id}, [&] { d.put(id, line.empty() ? std::nullopt : std::optional(line)); });
+}
+
 bool new_file(Choices& j, Desk& d, const std::string& path) {
     return place(j, d, "New File " + quoted(path), d.files.new_file(), path);
 }
@@ -105,6 +125,8 @@ const std::vector<Verb>& verbs() {
         {"offer-typing", [](Choices& j, Desk& d, const std::string&) { offer_typing(j, d, false); }},
         {"format-on-save", [](Choices& j, Desk& d, const std::string&) { format_on_save(j, d, formatters().front(), false); }},
         {"language",   [](Choices& j, Desk& d, const std::string& f) { language(j, d, f + "/a.txt", "python", "Python"); }},
+        {"breakpoint", [](Choices& j, Desk& d, const std::string& f) { breakpoint(j, d, f + "/a.txt", 1); }},
+        {"run-line",   [](Choices& j, Desk& d, const std::string& f) { run_line(j, d, f, "./a.out"); }},
         {"new-file",   [](Choices& j, Desk& d, const std::string& f) { new_file(j, d, f + "/new.txt"); }},
         {"new-folder", [](Choices& j, Desk& d, const std::string& f) { new_folder(j, d, f + "/new"); }},
         {"rename",     [](Choices& j, Desk& d, const std::string& f) { rename(j, d, f + "/a.txt", f + "/b.txt"); }},

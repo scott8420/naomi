@@ -20,6 +20,12 @@ void skip(const std::string& name, const std::string& because) {
 
 int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[1]) == "--server") return fake_server(argv[2]);
+    if (argc == 3 && std::string(argv[1]) == "--gdb") return fake_gdb(argv[2]);
+    if (argc == 2 && std::string(argv[1]) == "debug") {   // these alone: NAOMI_TEST_GDB tries another gdb
+        test_debug();
+        std::cout << g_pass << " pass / " << g_fail << " fail\n";
+        return g_fail == 0 ? 0 : 1;
+    }
     std::cout << "naomi_selftest\n\n-- text codec --\n";
     test_text_codec();
     std::cout << "\n-- text file --\n";
@@ -57,6 +63,8 @@ int main(int argc, char** argv) {
     test_names();
     test_offers();
     test_languages();
+    std::cout << "\n-- debug --\n";
+    test_debug();
     std::cout << "\n-- info --\n";
     test_info();
     std::cout << "\n-- edit --\n";

@@ -1,5 +1,6 @@
 #pragma once
 #include "core/Contents.hpp"
+#include "core/DebugPlan.hpp"
 #include "core/Files.hpp"
 #include "core/Formatters.hpp"
 #include "core/Languages.hpp"
@@ -14,7 +15,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // core/Choices -- everything the app does that isn't typing, behind one undo
 // journal: settings (the palette, the font, what is formatted on save), files (new, rename, duplicate, Trash), what
-// is in them (replace in the folder, renaming in the code), and the language one is coloured as. One Ctrl+Z walks back through them all, in
+// is in them (replace in the folder, renaming in the code), the language one is coloured as, and the breakpoints. One Ctrl+Z walks back through them all, in
 // the order they happened.
 // ─────────────────────────────────────────────────────────────────────────────
 namespace naomi::core {
@@ -24,16 +25,18 @@ class Desk {
 public:
     using Id    = std::string;
     using Value = std::string;
-    Desk(Settings& s, Files& f, Contents& c, Languages& l) : settings(s), files(f), contents(c), languages(l) {}
+    Desk(Settings& s, Files& f, Contents& c, Languages& l, DebugPlan& p)
+        : settings(s), files(f), contents(c), languages(l), plan(p) {}
 
     std::optional<std::string> get(const Id& id) const {
         return Files::is_id(id) ? files.get(id) : Contents::is_id(id) ? contents.get(id)
-             : Languages::is_id(id) ? languages.get(id) : settings.get(id);
+             : Languages::is_id(id) ? languages.get(id) : DebugPlan::is_id(id) ? plan.get(id) : settings.get(id);
     }
     void put(const Id& id, const std::optional<std::string>& v) {
         if (Files::is_id(id)) files.put(id, v);
         else if (Contents::is_id(id)) contents.put(id, v);
         else if (Languages::is_id(id)) languages.put(id, v);
+        else if (DebugPlan::is_id(id)) plan.put(id, v);
         else settings.put(id, v);
     }
 
@@ -41,6 +44,7 @@ public:
     Files&    files;
     Contents& contents;
     Languages& languages;
+    DebugPlan& plan;
 };
 
 using Choices = Journal<Desk>;
@@ -64,6 +68,11 @@ bool offer_typing(Choices& j, Desk& d, bool on);
 bool format_on_save(Choices& j, Desk& d, const Formatter& f, bool on);
 // `file`: its path, or a tab's name for itself. `id` nothing: whatever its name says.
 bool language(Choices& j, Desk& d, const std::string& file, const std::optional<std::string>& id, const std::string& title);
+// Sets one there, or takes away what is there.
+bool breakpoint(Choices& j, Desk& d, const std::string& path, int line);
+bool no_breakpoints(Choices& j, Desk& d);              // all of them, in every file
+// What is to be debugged in this folder, as it was typed.
+bool run_line(Choices& j, Desk& d, const std::string& folder, const std::string& line);
 bool new_file(Choices& j, Desk& d, const std::string& path);
 bool new_folder(Choices& j, Desk& d, const std::string& path);
 bool rename(Choices& j, Desk& d, const std::string& from, const std::string& to);

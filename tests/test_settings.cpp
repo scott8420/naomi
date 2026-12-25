@@ -28,7 +28,8 @@ void test_settings() {
     core::Files none([](const std::string&, std::string&, std::string&) { return false; });
     core::Contents nothing;
     core::Languages no_languages;
-    core::Desk d{s, none, nothing, no_languages};
+    core::DebugPlan no_plan;
+    core::Desk d{s, none, nothing, no_languages, no_plan};
     core::Choices j{d};
     check("settings: no file is a first run", s.load(file, why) && !s.get("palette"));
     core::choices::palette(j, d, "morning", "Morning");

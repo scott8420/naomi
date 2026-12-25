@@ -43,7 +43,8 @@ struct Bench {
     core::Files files;
     core::Contents contents;
     core::Languages languages;
-    core::Desk desk{settings, files, contents, languages};
+    core::DebugPlan plan;
+    core::Desk desk{settings, files, contents, languages, plan};
     core::Choices j{desk};
     std::string log;
 
@@ -68,6 +69,7 @@ struct Bench {
         files.set_door([this] { return j.open(); });
         contents.set_door([this] { return j.open(); });
         languages.set_door([this] { return j.open(); });
+        plan.set_door([this] { return j.open(); });
         files.set_on_change([this](const std::string& from, const std::string& to) {
             const auto name = [](const std::string& p) { return p.empty() ? "-" : fs::path(p).filename().string(); };
             log += name(from) + ">" + name(to) + " ";
@@ -96,6 +98,8 @@ void test_files() {
             all["(all)"] = b.settings.get(choices::kShowAll).value_or("");
             all["(typing)"] = b.settings.get(choices::kCheckTyping).value_or("");
             all["(offers)"] = b.settings.get(choices::kOfferTyping).value_or("");
+            all["(breakpoints)"] = b.plan.at(b.at("a.txt"), 1).empty() ? "" : "one";
+            all["(run line)"] = b.plan.run_line(b.w.string());
             all["(language)"] = b.languages.of(b.at("a.txt")).value_or("");
             return all;
         };
@@ -103,7 +107,7 @@ void test_files() {
         v.run(b.j, b.desk, b.w.string());
         const auto after = now();
         check("gate/" + v.name + ": one step, through the door",
-              b.settings.strays() + b.files.strays() + b.contents.strays() + b.languages.strays() == 0 && b.j.size() == 1 && before != after);
+              b.settings.strays() + b.files.strays() + b.contents.strays() + b.languages.strays() + b.plan.strays() == 0 && b.j.size() == 1 && before != after);
         for (int i = 0; i < 2; ++i) {
             b.j.undo();
             check("gate/" + v.name + ": undo puts it back", now() == before && b.files.trouble().empty() && b.contents.trouble().empty());
