@@ -163,6 +163,14 @@ The line it stands at is marked. If that is deep in a library, Naomi shows where
 it, and the mark is grey. The breakpoints move with their lines and are there again next time. A ring is one in a
 place the program has no code for.
 
+Beside the program's terminal, while it stands still:
+
+- **The variables** of the function, with what is in them: click one to open it, or `Right` and `Left`. What has changed
+  since the last stop is coloured. One whose line isn't reached yet says so. The type is in the tooltip.
+- **The watch list** above them: type an expression and `Enter`, or right-click a name in the text and take Watch.
+  `Delete` or the x takes one away. It is remembered for the folder. A watch only looks: it can't change the program or call its functions.
+- **The call stack.** Click a call to see its line and its variables.
+
 It works for what a compiler made with `-g`: C, C++, Go, Rust and the like. A `build.sh` that uses CMake's
 Debug does that.
 
