@@ -54,6 +54,7 @@ private:
     Glib::RefPtr<Gio::ListStore<Item>> m_items;
     Glib::RefPtr<Gtk::SingleSelection> m_selection;
     std::map<Gtk::Widget*, Line*>      m_lines;
+    std::string             m_added;           // a watch typed just now: to be seen when it comes
     Glib::RefPtr<Gio::Menu> m_menu = Gio::Menu::create();
     Gtk::PopoverMenu        m_popover;
 };

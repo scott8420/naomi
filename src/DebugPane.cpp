@@ -88,8 +88,8 @@ DebugPane::DebugPane(std::string_view name)
         Glib::signal_idle().connect_once([this] {
             const int width = m_split.get_width();
             if (width <= 0 || std::exchange(m_shared, true)) return;
-            m_split.set_position(width * 35 / 100);
-            m_looks.set_position(width * 40 / 100);
+            m_split.set_position(width * 30 / 100);
+            m_looks.set_position(width * 45 / 100);
         });
     });
 

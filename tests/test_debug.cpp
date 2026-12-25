@@ -5,6 +5,7 @@
 #include "json.hpp"
 #include "selftest.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <csignal>
@@ -51,6 +52,7 @@ int fake_gdb(const std::string& mode) {
     core::Frames in;
     char buf[65536];
     bool runs = false;
+    int looks = 0;
     for (;;) {
         const auto n = ::read(0, buf, sizeof buf);
         if (n <= 0) return 0;
@@ -62,7 +64,11 @@ int fake_gdb(const std::string& mode) {
             const auto answer = [&](const json& b, bool ok = true) { put({{"type", "response"}, {"request_seq", m["seq"]}, {"command", c}, {"success", ok}, {"message", ok ? "" : "no such thing"}, {"body", b}}); };
             if (mode == "mute") continue;
             if (mode == "rubbish") { std::cout << "GNU gdb\r\n\r\n" << std::flush; continue; }
-            if (c == "evaluate") answer({{"result", a["expression"] == "output $_gdb_major" ? "17" : "void"}});
+            if (c == "evaluate" && a.value("expression", "").starts_with("python naomi_look")) {
+                json rows = json::array({{{"n", "a"}, {"p", "a"}, {"v", std::to_string(++looks)}, {"t", "int"}}});
+                if (mode == "odd") rows = {5, "x", nullptr, {{"n", 7}, {"c", {1, {{"c", "x"}}}}}, {{"v", {1}}, {"m", 1}}};
+                answer({{"result", mode == "notstopped" ? "Traceback" : "warning: x\nnaomi: is said\nnaomi:" + rows.dump() + "\n"}});
+            } else if (c == "evaluate") answer({{"result", a["expression"] == "output $_gdb_major" ? "17" : "void"}});
             else if (c == "setBreakpoints") {
                 if (mode == "notstopped" && runs) { answer(nullptr, false); continue; }
                 json all = json::array();
@@ -143,6 +149,23 @@ struct Session {
         const auto& f = n.frames;
         return n.reason + " " + (f.empty() ? "?" : fs::path(f[0].path).filename().string() + ":" + std::to_string(f[0].line) + " " + f[0].name);
     }
+    // What is known where it stands: "name=value", a "+" if there is more in it, "!" if it has changed, inside two spaces.
+    std::string vars(core::Dap::Look what = {}) {
+        what.stop = dap->now().stops;
+        dap->look(what);
+        std::string out;
+        for (int calm = 0; calm < 2; ++calm) {   // the first may be the one it took by itself
+            until([](const auto& n) { return n.vars != nullptr; });
+            std::this_thread::sleep_for(150ms);
+        }
+        const auto n = dap->now();
+        if (n.vars) for (const auto& v : *n.vars) {
+            using Kind = core::Dap::Var::Kind;
+            out += std::string(static_cast<std::size_t>(v.depth) * 2, ' ') + (v.kind == Kind::Watch ? "?" : v.kind == Kind::Returned ? "<" : "") + v.name + "=" +
+                   (v.kind == Kind::Late ? "(late)" : v.kind == Kind::More ? "(more)" : v.value) + (v.opens && !v.open ? "+" : "") + (v.changed ? "!" : "") + "\n";
+        }
+        return out;
+    }
     std::string then(Step s) {
         const int had = dap->now().stops;
         return dap->step(s) ? stop(had) : "not standing still";
@@ -197,6 +220,10 @@ void test_plan(const fs::path& dir) {
     core::DebugPlan q;
     q.load(file);
     check("plan: and there again", told(q) == "/p/a.cpp:5 /p/b c.cpp:3 /p/b c.cpp:12 ./x 'a b'", told(q));
+    p.put(core::DebugPlan::watch_id("/p"), "a\nb + \"é\"");
+    p.save(file, why);
+    q.load(file);
+    check("plan: what is watched, too", q.watches("/p") == std::vector<std::string>{"a", "b + \"é\""} && q.watches("/q").empty());
     q.moved("/p/b c.cpp", "/q/b c.cpp");
     check("plan: a renamed file takes them along", told(q) == "/p/a.cpp:5 /q/b c.cpp:3 /q/b c.cpp:12 ./x 'a b'", told(q));
     for (const std::string odd : {"", "[]", "{", "{\"stops\":5,\"programs\":[]}", "{\"stops\":[1,{\"path\":5,\"line\":1},{\"path\":\"/a\",\"line\":\"x\"},{\"path\":\"a\",\"line\":1},{\"path\":\"/a\",\"line\":0},{\"path\":\"/a\",\"line\":99999999999}]}"}) {
@@ -245,8 +272,11 @@ void test_fake() {
         Session s("well", {{"/a", {4, 200}}});
         check("dap: stops, and says where", s.stop(0) == "breakpoint passwd:4 thread 3", s.stop(0));
         auto n = s.dap->now();
+        check("dap: what the variables are worth", s.vars().starts_with("a="), s.vars());
         check("dap: which lines have code", (n.bound[{"/a", 4}].known && n.bound[{"/a", 4}].line == 5 && !n.bound[{"/a", 200}].known), std::to_string(n.bound.size()));
         check("dap: a step", s.then(Step::Over) == "step passwd:4 thread 3");
+        const auto after = s.vars();
+        check("dap: and what has changed by it", after.ends_with("!\n"), after);
         check("dap: one it can't do leaves it where it is", s.then(Step::Out) == "refused passwd:4 thread 3");
         s.dap->stop_at({{"/b", {1}}});
         check("dap: other lines", s.until([](auto now) { return now.bound.size() == 1 && now.bound.contains({"/b", 1}); }));
@@ -264,11 +294,14 @@ void test_fake() {
         std::this_thread::sleep_for(200ms);
         const bool none = s.dap->now().bound.empty();
         s.dap->pause();
+        const auto none_read = s.stop(0).empty() ? "" : s.vars();
+        check("dap: a look that failed says so", none_read.starts_with("=gdb could not read the variables"), none_read);
         check("dap: lines an older gdb won't take now, it gets when it stops", none && s.stop(0).starts_with("pause") && s.until([](auto n) { return n.bound.contains({"/a", 4}); }));
     }
     {
         Session s("odd", {{"/a", {4, 5, 6, 7}}});
         const auto at = s.stop(0);
+        s.vars();
         const auto n = s.dap->now();
         bool any = false;
         for (const auto& [k, b] : n.bound) any = any || b.known;
@@ -332,6 +365,44 @@ int main(int argc, char** argv) {
     char line[50];
     if (argc > 1 && !std::strcmp(argv[1], "ask")) std::printf("got %s", fgets(line, 50, stdin));
     return 5;
+}
+)";
+
+const char* kVars = R"(#include <map>
+#include <string>
+#include <vector>
+struct Shape { virtual ~Shape() = default; int id = 1; };
+struct Round : Shape { double r = 2.5; };
+struct Node { int v; Node* next; };
+int calls = 0;
+int called(int n) { ++calls; return n; }
+int twice(int n) {
+    int r = n * 2;
+    return r;
+}
+template <class T> T& wild(long a, long b) { static long raw[4]; raw[0] = a; raw[1] = raw[2] = b; return *reinterpret_cast<T*>(raw); }
+int main(int argc, char** argv) {
+    int n = 3;
+    std::vector<int> v{1, 2, 3};
+    std::map<std::string, int> m{{"a b", 5}};
+    std::string s = "it's \"é\"";
+    Shape* shape = new Round;
+    Node last{2, nullptr}, node{1, &last};
+    Node* bad = reinterpret_cast<Node*>(16);
+    std::vector<int>& endless = wild<std::vector<int>>(reinterpret_cast<long>(&calls), 0x7ffffffff000);
+    int big[300] = {};
+    n = twice(n);
+    v[1] = 7;
+    {
+        int n = 9;
+        n += called(argc);
+    }
+    auto lambda = [&, n](int q) {
+        return n + q + node.v;
+    };
+    n = lambda(1);
+    delete shape;
+    return argc + big[5] + (argv && bad && endless.data()) + n + calls;
 }
 )";
 
@@ -433,6 +504,69 @@ void test_real(const fs::path& dir, const std::string& gdb) {
     check("gdb: Naomi quits, and the program goes with it", core::run(ps).out.empty(), core::run(ps).out);
 }
 
+void test_vars(const fs::path& dir, const core::Command& gdb) {
+    const std::string src = dir / "vars.cpp";
+    std::ofstream(src) << kVars;
+    const core::Command c{{core::find_program("c++"), "-std=c++17", "-g", "-O0", src, "-o", (dir / "vars").string()}};
+    if (!core::run(c).ok()) { check("vars: compiled", false); return; }
+    const auto line = [](const std::string& what) {
+        const std::string all = kVars;
+        return static_cast<int>(std::count(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(all.find(what)), '\n')) + 1;
+    };
+    const auto has = [](const std::string& all, const std::string& row) { return ("\n" + all).find("\n" + row) != std::string::npos; };
+    const int at_twice = line("n = twice(n)"), in_lambda = line("return n + q");
+    Session s(gdb, {{(dir / "vars").string()}, {"PATH=/usr/bin", "LC_ALL=C.UTF-8"}, dir.string()}, {{src, {at_twice, line("int n = 9"), in_lambda}}});
+    core::Dap::Look look;
+    look.watches = {"n + 1", "n = 5", "called(1)", "nothing", "node.next->v", "n +"};
+    s.stop(0);
+    auto all = s.vars(look);
+    check("vars: a number", has(all, "n=3\n") && has(all, "argc=1\n"), all);
+    check("vars: what is watched comes first", all.starts_with("?n + 1=4\n") && has(all, "?node.next->v=2\n"));
+    check("vars: a watch changes nothing, and calls nothing", has(all, "?n = 5=it would change the program") && has(all, "?called(1)=it would call a function"), all);
+    check("vars: one that makes no sense here", has(all, "?nothing=there is no nothing here\n") && has(all, "?n +=A syntax error"));
+    check("vars: nothing is shut open, or lost", has(all, "node={v = 1, next = 0x") && all.find("\n  ") == std::string::npos);
+    const auto begin = Clock::now();
+    if (has(all, "v=std::vector")) {
+        check("vars: a vector, a map, a string, as they are meant", has(all, "v=std::vector of length 3, capacity 3 = {1, 2, 3}+\n") && has(all, "m=std::map with 1 element = {[\"a b\"] = 5}+\n") && has(all, "s=\"it's \\\""), all);
+        look.open = {{"v", 2}, {"m", 100}, {"endless", 100}};
+        all = s.vars(look);
+        check("vars: what is in them, as much as is wanted", has(all, "  [0]=1\n  [1]=2\n  =(more)\n") && has(all, "  [\"a b\"]=5\n"), all);
+        check("vars: a vector that isn't one, of billions", Clock::now() - begin < 10s && has(all, "endless="));
+    } else skip("vars: a vector, a map, a string", "this gdb has no words for them");
+    look.open = {{"shape", 9}, {"node", 9}, {"node\x1fnext", 9}, {"big", 100}, {"bad", 9}};
+    all = s.vars(look);
+    check("vars: a pointer to a base, and what is really there", has(all, "  Shape={") && has(all, "  r=2.5\n"), all);
+    check("vars: inside of the inside", has(all, "  v=1\n  next=0x") && has(all, "    v=2\n    next=0x0\n"));
+    check("vars: a long array, a hundred at a time", has(all, "  [99]=0\n  =(more)\n"));
+    check("vars: a pointer to nowhere says so", has(all, "  v=Cannot access memory"), all);
+    look = {};
+    s.then(Step::In);
+    all = s.vars(look);
+    check("vars: in another function", has(all, "n=3\n") && !has(all, "v="), all);
+    look.frame = 1;
+    all = s.vars(look);
+    check("vars: of who called it", has(all, "v=") && has(all, "argc=1") && s.dap->now().at == 1, all);
+    s.then(Step::Over);
+    check("vars: at the next stop it is the innermost again", has(s.vars(), "r=6!\n") && s.dap->now().at == 0, s.vars());
+    s.then(Step::Out);
+    all = s.vars();
+    if (all.starts_with("<")) check("vars: what the function gave back", all.starts_with("<returned=6\n"), all);
+    else skip("vars: what the function gave back", "gdb 14 doesn't say");
+    s.then(Step::Over);
+    all = s.vars();
+    check("vars: what has changed since", has(all, "n=6!\n") && has(all, "argc=1\n"), all);
+    s.then(Step::Go);
+    s.then(Step::Over);
+    all = s.vars();
+    check("vars: one name, twice", has(all, "n=9") && has(all, "n (outer)=6"), all);
+    s.then(Step::Go);
+    all = s.vars();
+    check("vars: in a lambda, what it has caught", has(all, "n=6\n") && has(all, "q=1\n") && has(all, "node=") && all.find("n=6\n") == all.rfind("n=6\n"), all);
+    s.dap->step(Step::Go);
+    // 1 + 0 + 1 + (6 + 1 + 1) + calls, which only the program itself has called
+    check("vars: the program never knew", s.ended() && s.dap->now().code == 11, std::to_string(s.dap->now().code.value_or(-1)));
+}
+
 }  // namespace
 
 void test_debug() {
@@ -453,7 +587,13 @@ void test_debug() {
     const char* other = std::getenv("NAOMI_TEST_GDB");
     const std::string gdb = other ? other : core::find_program("gdb");
     if (gdb.empty() || !compiled) skip("gdb: a real one", gdb.empty() ? "it isn't installed" : "no compiler");
-    else test_real(dir, gdb);
+    else {
+        test_real(dir, gdb);
+        core::Command c = core::gdb_command(gdb, "");
+        // One from elsewhere doesn't find the words for std::vector that came with the compiler.
+        if (other) c.args.insert(c.args.begin() + 2, {"-iex", "add-auto-load-safe-path /usr/share/gdb/auto-load", "-iex", "add-auto-load-scripts-directory /usr/share/gdb/auto-load"});
+        test_vars(dir, c);
+    }
     std::error_code ec;
     fs::remove_all(dir, ec);
 }

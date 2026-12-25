@@ -55,7 +55,8 @@ VarsPane::VarsPane(std::string_view name)
         const auto from = what.find_first_not_of(" \t"), to = what.find_last_not_of(" \t");
         if (from == std::string::npos) return;
         m_new.set_text("");
-        if (on_watch) on_watch(what.substr(from, to - from + 1));
+        m_added = what.substr(from, to - from + 1);
+        if (on_watch) on_watch(m_added);
     });
 
     auto keys = Gtk::EventControllerKey::create();
@@ -186,6 +187,13 @@ void VarsPane::show(const std::vector<Var>& rows) {
         m_items->splice(top, had - end - top, fresh);
     }
     for (const auto& [_, line] : m_lines) if (line->item) paint(*line);
+    if (m_added.empty()) return;
+    for (guint i = 0; i < n; ++i)
+        if (rows[i].kind == Kind::Watch && rows[i].depth == 0 && rows[i].name == m_added) {
+            m_added.clear();
+            gtk_list_view_scroll_to(m_list.gobj(), i, GTK_LIST_SCROLL_NONE, nullptr);
+            return;
+        }
 }
 
 Glib::RefPtr<VarsPane::Item> VarsPane::chosen() const {

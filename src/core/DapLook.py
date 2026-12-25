@@ -172,11 +172,12 @@ class NaomiLook:
                 break
         rows.sort(key=lambda r: r[:3])
         for _, _, _, shown, s in rows:
-            if s.name == "__closure":    # a lambda: what it has caught
+            if s.name == "__closure":    # a lambda: what it has caught, if the compiler doesn't say it by name
                 try:
                     for name, value in self.kids(s.value(frame)) or ():
                         name = name[2:] if name.startswith("__") else name
-                        yield self.node(name, name, lambda value=value: value)
+                        if name not in names:
+                            yield self.node(name, name, lambda value=value: value)
                 except Exception:
                     pass
             elif not s.is_argument and s.addr_class != gdb.SYMBOL_LOC_STATIC and s.symtab.filename == file and s.line > sal.line:
