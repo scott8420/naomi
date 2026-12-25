@@ -10,7 +10,7 @@ one CSS file.
   the app repaints.
 
 **Status:** it opens files and a folder, colours them, saves them safely, finds
-and replaces, goes to definitions and renames in C, C++, Go, Python and shell scripts, formats, builds, has a terminal, marks what changed in git, wears a palette, shows Markdown, HTML and SVG beside the text,
+and replaces, goes to definitions and renames in C, C++, Go, Python and shell scripts, formats, builds, debugs, has a terminal, marks what changed in git, wears a palette, shows Markdown, HTML and SVG beside the text,
 and keeps what you haven't saved through a crash.
 
 ## The folder
@@ -144,6 +144,27 @@ the panel.
 Naomi runs the scripts of the folder you opened, or of `NAME` inside a
 `NAME-project`. They have no terminal, so one that asks for a password fails: run
 that one in the terminal.
+
+## Debugging
+
+`F5` runs your program in `gdb` (`sudo dnf install gdb`), in a panel below the text with a terminal
+of its own. The first time it asks which program: type it as in a terminal, with what it is
+given, or pick one that is built. It is remembered for that folder.
+
+| | |
+|---|---|
+| `Ctrl+F9`, or a click left of the line numbers | stop at this line, or not any more |
+| `F5` | start; go on |
+| `F6` | pause |
+| `F10`, `F11`, `Shift+F11` | to the next line; into the function; out of it |
+| `Shift+F5` | end the program |
+
+The line it stands at is marked. If that is deep in a library, Naomi shows where your code called
+it, and the mark is grey. The breakpoints move with their lines and are there again next time. A ring is one in a
+place the program has no code for.
+
+It works for what a compiler made with `-g`: C, C++, Go, Rust and the like. A `build.sh` that uses CMake's
+Debug does that.
 
 ## The terminal
 

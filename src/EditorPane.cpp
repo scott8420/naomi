@@ -188,12 +188,12 @@ void stop_strip_line(GtkSourceGutterRenderer* self, GtkSnapshot* snapshot, GtkSo
         }
     }
     if (!stands) return;
-    // An arrow, of bars a pixel high. On a breakpoint it is a smaller one, inside it.
+    // An arrow, of thin bars. On a breakpoint it is a smaller one, inside it.
     const GdkRGBA colour = pane->stand_here ? g_warning : g_dim;
     const int half = set ? 4 : 6;
-    for (int i = -half; i < half; ++i) {
-        const float wide = static_cast<float>(half - std::abs(i + (i < 0 ? 1 : 0))) * 1.5f;
-        const graphene_rect_t r = GRAPHENE_RECT_INIT((kStops - static_cast<float>(half) * 1.5f) / 2 + 0.5f, std::round(middle) + static_cast<float>(i), wide, 1);
+    for (int i = -2 * half; i < 2 * half; ++i) {   // half a pixel: a sharp screen has them
+        const float wide = (static_cast<float>(half) - std::abs(static_cast<float>(i) + 0.5f) / 2) * 1.5f;
+        const graphene_rect_t r = GRAPHENE_RECT_INIT((kStops - static_cast<float>(half) * 1.5f) / 2 + 0.5f, std::round(middle) + static_cast<float>(i) / 2, wide, 0.5f);
         gtk_snapshot_append_color(snapshot, &colour, &r);
     }
 }
