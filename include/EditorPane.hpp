@@ -110,6 +110,7 @@ public:
     // with its own file's number, the gaps shaded. set_language_for comes next.
     void show_side(const core::CompareSide& side, bool newer, bool plain);
 
+    void wrap(bool on);                     // long lines go on below, at the edge. Not where plain(): GTK is too slow at it
     bool plain() const;                     // shown without colours
 
     void undo();
@@ -165,6 +166,8 @@ private:
     Still still() const;
     void hold(const Still& s);
     void settle_indent();
+    void settle_wrap();
+    void rewrap();
     void tag_side();                        // show_side's colours: where,
     void colour_side();                     // and which
     void copy_without_gaps();

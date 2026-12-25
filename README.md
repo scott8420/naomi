@@ -54,6 +54,8 @@ the open project's file in the tree to see it as text; saving it there uses it a
 
 `Ctrl+/` comments the lines or takes it off, `Shift+Alt+Down` duplicates them,
 `Alt+Up` and `Alt+Down` move them, `Ctrl+G` goes to a line (`120` or `120:7`).
+Lines too long for the window go on below, at its edge; the file stays as it is.
+`Alt+Z`, or Menu > View > Wrap Long Lines, switches that off and on.
 `Ctrl++`, `Ctrl+-` and `Ctrl+0`, or `Ctrl` and the wheel, zoom.
 
 If a file's name doesn't say what it is, `Ctrl+Shift+L` (or a click on the

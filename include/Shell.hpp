@@ -258,6 +258,9 @@ private:
     void save_languages();                                       // edit
     void tidy_for(const TabPtr& tab, const std::string& path);   // edit: what .editorconfig asks of a save
     void on_zoom(int by);                                        // edit
+    bool wraps() const;                                          // edit: the switch
+    void on_wrap();                                              // edit: Alt+Z
+    void wear_wrap();                                            // edit: every tab
     void wear_font();                                            // edit
 
     // ── finding ────────────────────────────────────────────────────────────
@@ -586,7 +589,7 @@ private:
     Glib::RefPtr<Gio::Menu>         m_choice_menu;
     Glib::RefPtr<Gio::SimpleAction> m_recents_clear, m_act_undo, m_act_redo;
     Glib::RefPtr<Gio::SimpleAction> m_act_palette, m_act_undo_choice, m_act_redo_choice;
-    Glib::RefPtr<Gio::SimpleAction> m_act_tree, m_act_show_all, m_act_reopen, m_act_save_project, m_act_close_project;
+    Glib::RefPtr<Gio::SimpleAction> m_act_tree, m_act_show_all, m_act_wrap, m_act_reopen, m_act_save_project, m_act_close_project;
     Glib::RefPtr<Gio::SimpleAction> m_act_preview, m_act_preview_web, m_act_info, m_act_check;
 
     std::vector<std::pair<const core::Formatter*, Glib::RefPtr<Gio::SimpleAction>>> m_act_format;   // on save, by language

@@ -44,6 +44,10 @@ bool show_all(Choices& j, Desk& d, bool on) {
     return choose(j, d, on ? "Show Build Folders" : "Hide Build Folders", kShowAll, on ? std::optional<std::string>("yes") : std::nullopt);
 }
 
+bool wrap(Choices& j, Desk& d, bool on) {
+    return choose(j, d, on ? "Wrap Long Lines" : "Don't Wrap Long Lines", kWrap, on ? std::nullopt : std::optional<std::string>("no"));
+}
+
 bool check_typing(Choices& j, Desk& d, bool on) {
     return choose(j, d, on ? "Mark Errors While Typing" : "Don't Mark Errors While Typing", kCheckTyping,
                   on ? std::nullopt : std::optional<std::string>("no"));
@@ -150,6 +154,7 @@ const std::vector<Verb>& verbs() {
         {"palette",    [](Choices& j, Desk& d, const std::string&)   { palette(j, d, "harbor", "Harbor"); }},
         {"font",       [](Choices& j, Desk& d, const std::string&)   { font(j, d, "Hack 13"); }},
         {"show-all",   [](Choices& j, Desk& d, const std::string&)   { show_all(j, d, true); }},
+        {"wrap",       [](Choices& j, Desk& d, const std::string&)   { wrap(j, d, false); }},
         {"check-typing", [](Choices& j, Desk& d, const std::string&) { check_typing(j, d, false); }},
         {"offer-typing", [](Choices& j, Desk& d, const std::string&) { offer_typing(j, d, false); }},
         {"indent",     [](Choices& j, Desk& d, const std::string&)   { indent(j, d, "2"); }},

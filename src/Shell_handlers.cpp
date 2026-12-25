@@ -145,6 +145,7 @@ void Shell::on_settings() {  // handler
         auto w = std::make_unique<SettingsWindow>(*this);
         w->palette_chosen  = [this](const std::string& id) { on_palette(id); };
         w->font_chosen     = [this](const std::optional<std::string>& name) { core::choices::font(m_choices, m_desk, name); };
+        w->wrap_chosen = [this](bool on) { core::choices::wrap(m_choices, m_desk, on); };
         w->show_all_chosen = [this](bool on) { core::choices::show_all(m_choices, m_desk, on); };
         w->check_typing_chosen = [this](bool on) { core::choices::check_typing(m_choices, m_desk, on); };
         w->offer_typing_chosen = [this](bool on) { core::choices::offer_typing(m_choices, m_desk, on); };

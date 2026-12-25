@@ -30,6 +30,7 @@ public:
         std::vector<core::ShelfItem> palettes;
         std::string                  palette;    // its id
         std::optional<std::string>   font;
+        bool                         wrap = true;
         bool                         show_all = false;
         bool                         check_typing = true;
         bool                         offer_typing = true;
@@ -46,6 +47,7 @@ public:
 
     std::function<void(const std::string& id)>                palette_chosen;
     std::function<void(const std::optional<std::string>&)>    font_chosen;
+    std::function<void(bool)>                                 wrap_chosen;
     std::function<void(bool)>                                 show_all_chosen;
     std::function<void(bool)>                                 check_typing_chosen;
     std::function<void(bool)>                                 offer_typing_chosen;
@@ -63,6 +65,7 @@ private:
     widgets::Named<Gtk::DropDown> m_palette;
     widgets::Button               m_font_back;
     std::unique_ptr<Gtk::FontDialogButton> m_font;
+    widgets::Switch               m_wrap;
     widgets::Switch               m_show_all;
     widgets::Switch               m_check_typing;
     widgets::Switch               m_offer_typing;

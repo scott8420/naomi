@@ -161,6 +161,7 @@ void Shell::paint_settings() {  // helper
     s.palette = chosen_palette();
     s.font = m_settings.get(core::choices::kFont);
     s.show_all = show_all();
+    s.wrap = wraps();
     s.check_typing = checks_typing();
     s.offer_typing = offers_typing();
     s.indent = m_settings.get(core::choices::kIndent);

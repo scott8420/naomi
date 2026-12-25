@@ -244,10 +244,29 @@ void EditorPane::reshape(const std::vector<core::Edit>& edits) {
     gtk_text_buffer_select_range(m->text(), &a, &b);
     if (m->plain && core::longest_line(now) <= core::kLongLine) {   // JSON that was all on one line
         m->plain = false;
+        settle_wrap();
         recolour();
     }
     s.top = gtk_text_iter_get_line(&t);
     hold(s);
+}
+
+void EditorPane::wrap(bool on) {
+    if (m->wrap == on) return;
+    m->wrap = on;
+    rewrap();
+}
+
+GtkWrapMode EditorPane::Source::wrapping() const { return wrap && !plain ? GTK_WRAP_WORD_CHAR : GTK_WRAP_NONE; }   // between words; a word wider than the window, between letters
+
+void EditorPane::settle_wrap() { gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(m->view), m->wrapping()); }
+
+// With the place kept, which only works in sight: GTK doesn't measure a tab that is
+// behind another, and it came back at the end of its text. Those wait until they are shown.
+void EditorPane::rewrap() {
+    if (gtk_text_view_get_wrap_mode(GTK_TEXT_VIEW(m->view)) == m->wrapping()) return;
+    if (get_vadjustment()->get_page_size() <= 0) settle_wrap();   // never shown yet: no place to keep
+    else if (get_mapped()) resize([this] { settle_wrap(); });
 }
 
 void EditorPane::show_caret() {

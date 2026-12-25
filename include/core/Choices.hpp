@@ -57,6 +57,7 @@ namespace choices {
 inline constexpr const char* kPalette = "palette";
 inline constexpr const char* kFont    = "font";       // "JetBrains Mono 12"; nothing: the desktop's own, at 11
 inline constexpr const char* kShowAll = "show_all";   // "yes": the tree shows build and .git too
+inline constexpr const char* kWrap    = "wrap";       // "no": long lines run past the right edge
 inline constexpr const char* kCheckTyping = "check_typing";   // "no": errors aren't marked while typing
 inline constexpr const char* kIndent  = "indent";     // "2", "tab": where neither the file nor an .editorconfig says; nothing: 4 spaces
 inline constexpr const char* kBuild   = "build";      // a project's: what Build runs, as typed; nothing: its build.sh
@@ -65,6 +66,7 @@ inline constexpr const char* kOfferTyping = "offer_typing";   // "no": names are
 bool palette(Choices& j, Desk& d, const std::string& id, const std::string& title);
 bool font(Choices& j, Desk& d, const std::optional<std::string>& name);
 bool show_all(Choices& j, Desk& d, bool on);
+bool wrap(Choices& j, Desk& d, bool on);
 bool check_typing(Choices& j, Desk& d, bool on);
 bool offer_typing(Choices& j, Desk& d, bool on);
 bool indent(Choices& j, Desk& d, const std::optional<std::string>& how);

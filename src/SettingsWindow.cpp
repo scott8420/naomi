@@ -23,6 +23,7 @@ SettingsWindow::SettingsWindow(Gtk::Window& parent)
     : m_names(Gtk::StringList::create({})),
       m_palette("shell.settings.palette"),
       m_font_back("shell.settings.font_back", "Standard"),
+      m_wrap("shell.settings.wrap"),
       m_show_all("shell.settings.show_all"),
       m_check_typing("shell.settings.check_typing"),
       m_offer_typing("shell.settings.offer_typing"),
@@ -86,6 +87,10 @@ SettingsWindow::SettingsWindow(Gtk::Window& parent)
     fonts->append(m_font_back);
     fonts->append(*m_font);
     row(look, "Font", "For the code", *fonts);
+    row(look, "Wrap long lines", "At the window's edge. The file stays as it is", m_wrap);
+    m_wrap.property_active().signal_changed().connect([this] {
+        if (!m_painting && wrap_chosen) wrap_chosen(m_wrap.get_active());
+    });
 
     auto& folder = card("FOLDER", m_page);
     row(folder, "Show build folders", "build, .git and the like, in the tree and when searching", m_show_all);
@@ -201,6 +206,7 @@ void SettingsWindow::paint(const State& s) {
     m_palette.set_selected(it == m_shelf.end() ? GTK_INVALID_LIST_POSITION : static_cast<guint>(it - m_shelf.begin()));
     m_font->set_font_desc(Pango::FontDescription(s.font.value_or(kStandard)));
     m_font_back.set_visible(s.font.has_value());
+    m_wrap.set_active(s.wrap);
     m_show_all.set_active(s.show_all);
     m_check_typing.set_active(s.check_typing);
     m_offer_typing.set_active(s.offer_typing);

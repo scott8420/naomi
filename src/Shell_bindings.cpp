@@ -60,6 +60,7 @@ void Shell::bind_tab(const TabPtr& tab) {  // bindings
         update_title();
         info_soon();
     };
+    t->pane.wrap(wraps());
     t->pane.on_caret      = [this, t] { if (t == m_tab.get()) update_status(); };
     t->pane.on_undo_state = [this, t] { if (t == m_tab.get()) update_undo(); };
     t->pane.on_text   = [this, t] {
@@ -180,6 +181,7 @@ void Shell::bind_edit() {  // bindings
     add_action("duplicate-up",   [this] { on_duplicate(false); });
     add_action("go-to-line",     sigc::mem_fun(*this, &Shell::on_go_to_line));
     add_action("language",       [this] { once_menu_shut([this] { on_language(); }); });
+    m_act_wrap = add_action_bool("wrap", [this] { on_wrap(); }, true);
     add_action("zoom-in",        [this] { on_zoom(1); });
     add_action("zoom-out",       [this] { on_zoom(-1); });
     add_action("zoom-reset",     [this] { on_zoom(0); });

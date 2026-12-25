@@ -360,6 +360,7 @@ EditorPane::EditorPane(std::string_view name)
     set_vexpand(true);
     gtk_scrolled_window_set_child(gobj(), GTK_WIDGET(m->view));
 
+    signal_map().connect([this] { rewrap(); });
     m->sized = get_vadjustment()->signal_changed().connect([this] {
         settle();
         if (m->driven < 0 && on_scroll) on_scroll();   // it has a size now, or another
@@ -372,7 +373,12 @@ EditorPane::EditorPane(std::string_view name)
     const auto stop = [this] { m->seeking = false; };
     auto keys = Gtk::EventControllerKey::create();
     keys->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
-    keys->signal_key_pressed().connect([stop](guint, guint, Gdk::ModifierType) { stop(); return false; }, false);
+    // Not Alt or Ctrl by itself: with what follows it may be a key that keeps the place, as Alt+Z does.
+    keys->signal_key_pressed().connect([stop, k = keys.get()](guint, guint, Gdk::ModifierType) {
+        auto* event = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(k->gobj()));
+        if (!event || !gdk_key_event_is_modifier(event)) stop();
+        return false;
+    }, false);
     add_controller(keys);
     auto wheel = Gtk::EventControllerScroll::create();
     wheel->set_flags(Gtk::EventControllerScroll::Flags::BOTH_AXES);
@@ -391,6 +397,15 @@ EditorPane::EditorPane(std::string_view name)
     press->set_propagation_phase(Gtk::PropagationPhase::CAPTURE);
     press->signal_pressed().connect([stop](int, double, double) { stop(); });
     add_controller(press);
+
+    // Where a word is cut, Pango would draw a hyphen that isn't in the file.
+    m->no_hyphens = gtk_text_buffer_create_tag(m->text(), nullptr, "insert-hyphens", FALSE, nullptr);
+    const auto inserted = +[](GtkTextBuffer* buffer, GtkTextIter* end, char* text, int bytes, gpointer tag) {
+        GtkTextIter start = *end;
+        gtk_text_iter_backward_chars(&start, static_cast<int>(g_utf8_strlen(text, bytes)));
+        gtk_text_buffer_apply_tag(buffer, GTK_TEXT_TAG(tag), &start, end);
+    };
+    m->signals.push_back(g_signal_connect_after(m->buffer, "insert-text", G_CALLBACK(inserted), m->no_hyphens));
 
     const auto watch = [this](const char* signal, std::function<void()>& slot) {
         m->signals.push_back(g_signal_connect_swapped(m->buffer, signal, G_CALLBACK(call), &slot));
@@ -493,6 +508,7 @@ void EditorPane::set_changes(const std::vector<core::LineChange>& changes) {
 
 void EditorPane::load(const std::string& text, bool plain) {
     m->plain = plain;
+    settle_wrap();
     m->seeking = false;
     end_offers();
     set_faults({});

@@ -65,7 +65,7 @@ bool Shell::read_into(Tab& tab, const std::string& path, std::string& note, std:
     }
 
     const bool plain = core::longest_line(file.text) > core::kLongLine;
-    if (plain) note = "Very long lines: colouring is off for this file";
+    if (plain) note = wraps() ? "Very long lines: colouring and wrapping are off for this file" : "Very long lines: colouring is off for this file";
     else if (!fresh && ::access(path.c_str(), W_OK) != 0) note = "This file is read-only: Save As keeps your changes elsewhere";
     else if (file.format.eol == core::Eol::Mixed) note = "This file mixes line endings: each line keeps its own";
 

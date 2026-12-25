@@ -273,6 +273,7 @@ Glib::RefPtr<Gio::Menu> Shell::build_view_menu() {  // zone
     zoom->append("Smaller", "win.zoom-out");
     zoom->append("Its Own Size", "win.zoom-reset");
     look->append_submenu("Zoom", zoom);
+    look->append("Wrap Long Lines", "win.wrap");
     menu->append_section(look);
     return menu;
 }

@@ -201,6 +201,7 @@ const std::vector<ShortcutSpec>& shortcut_registry() {
         {"Terminal", "", {}, "Ctrl+Shift+C  /  Ctrl+Shift+V", "In the terminal: copy, paste"},
 
         // ── View ──────────────────────────────────────────────────────────────
+        {"View", "win.wrap",       {"<Alt>z"}, "", "Wrap long lines at the window's edge, or let them run on"},
         {"View", "win.zoom-in",    {"<Ctrl>plus", "<Ctrl>equal", "<Ctrl>KP_Add"}, "Ctrl++  /  Ctrl+wheel up", "Bigger text"},
         {"View", "win.zoom-out",   {"<Ctrl>minus", "<Ctrl>KP_Subtract"}, "Ctrl+\u2212  /  Ctrl+wheel down", "Smaller text"},
         {"View", "win.zoom-reset", {"<Ctrl>0", "<Ctrl>KP_0"}, "Ctrl+0", "The font's own size again"},

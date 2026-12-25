@@ -280,6 +280,7 @@ void Shell::project_saved(const std::string& path) {  // project
 void Shell::wear_settings() {  // project
     m_palettes.wear(chosen_palette());
     wear_font();
+    wear_wrap();
     m_act_show_all->change_state(show_all());
     m_tree.show_all(show_all());
     m_act_check->change_state(checks_typing());
@@ -298,6 +299,7 @@ void Shell::on_setting(const std::string& id) {  // project: do it, then remembe
         m_tree.show_all(show_all());
     }
     if (id == core::choices::kFont) wear_font();
+    if (id == core::choices::kWrap) wear_wrap();
     if (id == core::choices::kIndent) check_rules();
     if (id == core::choices::kBuild) find_project();
     if (id == core::choices::kCheckTyping) {

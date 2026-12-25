@@ -29,6 +29,9 @@ struct EditorPane::Source {
     GtkSourceBuffer* buffer = nullptr;
     GtkSourceView*   view = nullptr;
     bool             plain = false;
+    GtkTextTag*      no_hyphens = nullptr;   // on all of the text
+    bool             wrap = false;      // wanted; not done while plain
+    GtkWrapMode      wrapping() const;
     GtkWidget*       margin = nullptr;  // the marks beside the lines; the view's
     std::vector<core::LineChange> changes;
     GtkWidget*       numbers = nullptr; // a comparison's; the view's too

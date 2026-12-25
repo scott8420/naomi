@@ -130,6 +130,22 @@ void Shell::tidy_for(const TabPtr& tab, const std::string& path) {  // edit
     if (now != text) tab->pane.reshape(core::edits_between(text, now));
 }
 
+// ── Wrapping ───────────────────────────────────────────────────────────────
+
+bool Shell::wraps() const { return m_settings.get(core::choices::kWrap) != "no"; }  // edit
+
+void Shell::on_wrap() {  // edit: Alt+Z, or the menu
+    core::choices::wrap(m_choices, m_desk, !wraps());
+    // Where nothing is to be seen of it, why.
+    if (m_tab && m_tab->comparing) say("In a comparison lines are never wrapped: its rows stand side by side");
+    else if (m_tab && m_tab->pane.plain() && wraps()) say("Not in this file: its lines are too long to wrap");
+}
+
+void Shell::wear_wrap() {  // edit
+    m_act_wrap->change_state(wraps());
+    for (const auto& t : m_tabs) t->pane.wrap(wraps());
+}
+
 // ── Zoom ───────────────────────────────────────────────────────────────────
 
 void Shell::on_zoom(int by) {  // edit: 0 is back to its own size
