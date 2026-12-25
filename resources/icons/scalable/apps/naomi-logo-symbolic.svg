@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-  <!-- The icon's N and I-beam, for where one colour is all there is. currentColor, so GTK recolours it. -->
-  <path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M2 12.5V3.5L8 12.5V3.5"/>
+  <!-- The icon's N and I-beam, for where one colour is all there is. currentColor, so GTK recolours it.
+       Filled shapes only, no strokes: newer GTK (4.24) fills the paths and leaves strokes out, and a stroked N became a bow tie. -->
+  <path fill="currentColor" d="M2.95 12.5V6.638L7.21 13.027A.95 .95 0 0 0 8.95 12.5V3.5A.95 .95 0 0 0 7.05 3.5V9.362L2.79 2.973A.95 .95 0 0 0 1.05 3.5V12.5A.95 .95 0 0 0 2.95 12.5z"/>
   <path fill="currentColor" d="M11 2h4v1.2h-4zM11 12.8h4V14h-4zM12.3 4.2h1.4v1h-1.4zM12.3 6h1.4v1.3h-1.4zM12.3 8.1h1.4v4.7h-1.4z"/>
 </svg>

@@ -57,4 +57,9 @@ void test_about() {
     check("licence: whose it is", core::copyright_line(file) == "\u00a9 2026 Scott Combs" && core::copyright_line("MIT").empty(), core::copyright_line(file));
     check("licence: a line for each paragraph", shown.starts_with("MIT License\n\nCopyright (c) ") && shown.find("a copy of this software") != std::string::npos
           && shown.find("\n\n\n") == std::string::npos);
+
+    // Newer GTK leaves strokes out of a symbolic icon and fills the paths: a stroked N was a bow tie there.
+    const auto logo = slurp(std::string(NAOMI_SOURCE_DIR) + "/resources/icons/scalable/apps/naomi-logo-symbolic.svg");
+    check("logo: filled shapes only, no strokes", logo.find("<path") != std::string::npos && logo.find("stroke=") == std::string::npos
+          && logo.find("fill=\"none\"") == std::string::npos);
 }
